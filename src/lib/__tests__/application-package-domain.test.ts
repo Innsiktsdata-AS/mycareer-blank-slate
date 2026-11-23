@@ -83,6 +83,36 @@ const parse = (
   blocks: import("../application-package/contract").PackageBlock[] = [],
 ) => parsePackageOutput(step, JSON.stringify(o), b, blocks);
 describe("package evidence and consent boundaries", () => {
+  test.each([
+    "",
+    "h",
+    "https://",
+    "linkedin.com/in/test",
+    "http://www.linkedin.com/in/test",
+    "https://linkedin.com.example.org/in/test",
+    "https://notlinkedin.com/in/test",
+  ])("incomplete or invalid LinkedIn URL %j returns validation without throwing", (url) => {
+    const result = intakeSchema.safeParse({
+      ...basis.intake,
+      linkedin: { choice: "provided", url },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success)
+      expect(result.error.issues).toContainEqual(
+        expect.objectContaining({
+          path: ["linkedin", "url"],
+          message: "Bruk en gyldig LinkedIn-adresse.",
+        }),
+      );
+  });
+  test("all three LinkedIn choices accept their valid values", () => {
+    for (const linkedin of [
+      { choice: "provided", url: "https://www.linkedin.com/in/test" },
+      { choice: "none", url: null },
+      { choice: "withheld", url: null },
+    ])
+      expect(intakeSchema.safeParse({ ...basis.intake, linkedin }).success).toBe(true);
+  });
   test("10k Unicode ad boundary, explicit LinkedIn and strict command contract", () => {
     expect(intakeSchema.safeParse({ ...basis.intake, adText: "😀".repeat(10000) }).success).toBe(
       true,

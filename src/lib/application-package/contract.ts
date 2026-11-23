@@ -28,13 +28,14 @@ export const intakeSchema = z
       z
         .object({
           choice: z.literal("provided"),
-          url: z
-            .string()
-            .url()
-            .refine((s) => {
+          url: z.string().refine((s) => {
+            try {
               const u = new URL(s);
               return u.protocol === "https:" && /(^|\.)linkedin\.com$/i.test(u.hostname);
-            }, "Bruk en gyldig LinkedIn-adresse."),
+            } catch {
+              return false;
+            }
+          }, "Bruk en gyldig LinkedIn-adresse."),
         })
         .strict(),
       z.object({ choice: z.literal("none"), url: z.null() }).strict(),

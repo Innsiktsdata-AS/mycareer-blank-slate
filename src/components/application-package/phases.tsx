@@ -128,6 +128,8 @@ export function IntakePhase({
   const problems = check.success
     ? []
     : check.error.issues.map((i) => {
+        if (i.path[0] === "linkedin" && i.path[1] === "url")
+          return "Oppgi en gyldig LinkedIn-adresse som starter med https://.";
         if (i.path[0] === "linkedin")
           return "Velg hvordan LinkedIn-adressen skal vises i dokumentet.";
         if (i.path[0] === "processingConfirmed")
