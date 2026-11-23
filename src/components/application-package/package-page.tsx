@@ -30,12 +30,7 @@ export function PackagePage({
           .eq("id", user!.id)
           .maybeSingle(),
         id
-          ? supabase
-              .from("job_ads")
-              .select("raw_text")
-              .eq("application_id", id)
-              .eq("user_id", user!.id)
-              .maybeSingle()
+          ? supabase.from("job_ads").select("raw_text").eq("application_id", id).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
       ]);
       return {
@@ -97,6 +92,14 @@ export function PackagePage({
   }
   return (
     <main className="mx-auto max-w-5xl p-4">
+      {available.data?.previewMode && (
+        <Alert className="my-3">
+          <AlertDescription>
+            <strong>Privat testkopi.</strong> Du bruker en kopi av karriereprofilen din på
+            agentmaskinen. Endringer og dokumenter lagres bare i denne testen.
+          </AlertDescription>
+        </Alert>
+      )}
       {id ? (
         <Link to="/applications/$id" params={{ id }} className="text-sm underline">
           Tilbake til søknaden

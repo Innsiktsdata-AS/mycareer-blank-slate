@@ -229,6 +229,11 @@ GRANT ALL ON public.atom_enrichment_proposals TO service_role;
 GRANT SELECT ON public.atom_enrichment_proposals TO authenticated;
 CREATE POLICY fixture_owner_read ON public.atom_enrichment_proposals FOR SELECT TO authenticated USING ((select auth.uid())=user_id);
 GRANT ALL ON public.job_ads TO service_role;
+-- job_ads owns data through application_id, not a nonexistent user_id column.
+ALTER TABLE public.job_ads ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.job_ads TO authenticated;
+CREATE POLICY fixture_job_ad_owner_read ON public.job_ads FOR SELECT TO authenticated
+ USING (EXISTS (SELECT 1 FROM public.applications a WHERE a.id=job_ads.application_id AND a.user_id=(select auth.uid())));
 GRANT USAGE ON SCHEMA ai TO service_role;
 GRANT ALL ON ALL TABLES IN SCHEMA ai TO service_role;
 CREATE TRIGGER documents_default_own_group BEFORE INSERT ON public.documents FOR EACH ROW EXECUTE FUNCTION public.documents_default_own_group();

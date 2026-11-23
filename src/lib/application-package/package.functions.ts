@@ -3,7 +3,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { packageCommandSchema } from "./contract";
 export const packageAvailability = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => ({ enabled: process.env.APPLICATION_PACKAGE_ENABLED === "true" }));
+  .handler(async () => ({
+    enabled: process.env.APPLICATION_PACKAGE_ENABLED === "true",
+    previewMode: process.env.APPLICATION_PACKAGE_PREVIEW_MODE === "true",
+  }));
 export const packageCommand = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => packageCommandSchema.parse(input))

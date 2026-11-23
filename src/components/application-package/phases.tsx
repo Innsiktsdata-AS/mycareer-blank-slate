@@ -125,7 +125,19 @@ export function IntakePhase({
     processingConfirmed,
   };
   const check = intakeSchema.safeParse(candidate);
-  const problems = check.success ? [] : check.error.issues.map((i) => i.message);
+  const problems = check.success
+    ? []
+    : check.error.issues.map((i) => {
+        if (i.path[0] === "linkedin")
+          return "Velg hvordan LinkedIn-adressen skal vises i dokumentet.";
+        if (i.path[0] === "processingConfirmed")
+          return "Bekreft at annonsen og profilen kan brukes til å lage dokumentene.";
+        if (i.path[0] === "contact")
+          return i.path[1] === "email"
+            ? "Kontroller at e-postadressen er gyldig."
+            : "Kontroller kontaktopplysningene dine.";
+        return i.message;
+      });
   const canSave = !busy && check.success;
 
   const save = (startAnalysis: boolean) =>
