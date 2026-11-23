@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AdInputLengthNotice } from "@/components/ai-input-limit-notice";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
@@ -395,7 +396,8 @@ function ImportJobAdModal({ applicationId, existing, onSaved }: any) {
           <div><Label>Søknadsfrist</Label><Input type="date" value={deadline ?? ""} onChange={(e) => setDeadline(e.target.value)} /></div>
           <div>
             <Label>Annonsetekst</Label>
-            <Textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder="Lim inn hele annonsen, eller importer PDF…" />
+            <Textarea aria-describedby="saved-ad-input-length" rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder="Lim inn hele annonsen, eller importer PDF…" />
+            <div id="saved-ad-input-length"><AdInputLengthNotice text={text} /></div>
             <p className="text-xs text-muted-foreground mt-1">Frist og nøkkelord forsøkes hentet automatisk.</p>
           </div>
         </div>

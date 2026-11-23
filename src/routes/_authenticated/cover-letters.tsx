@@ -23,6 +23,8 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { coverLetterJobs, type CoverLetterStage, type InputSource } from "@/lib/cover-letter-job-store";
 import { effectiveCareerjetCardUrl } from "@/lib/careerjet-links";
+import { useInputLimitConfirmation } from "@/components/ai-input-limit-notice";
+import { characterCount, inspectCoverLetterInput } from "@/lib/cover-letter-input";
 
 const STAGE_LABELS: Record<CoverLetterStage, string> = {
   preparing: "Forbereder data…",
@@ -306,6 +308,7 @@ function detectLanguage(raw: string): "no" | "en" | null {
 }
 
 function CoverLettersPage() {
+  const inputLimits = useInputLimitConfirmation();
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -471,7 +474,7 @@ function CoverLettersPage() {
           jobAd = ja;
           if (jobAd?.raw_text) {
             coverLetterJobs.addInputSources(key, [
-              { label: "Annonsetekst", kind: "ad", meta: `${(jobAd.raw_text as string).length} tegn` },
+              { label: "Annonsetekst", kind: "ad", meta: `${characterCount(jobAd.raw_text as string).toLocaleString("nb-NO")} tegn` },
             ]);
           }
         } else if (selected.kind === "lead") {
@@ -518,6 +521,22 @@ function CoverLettersPage() {
         };
 
         if (abort.signal.aborted) return;
+        const inspected = inspectCoverLetterInput({ adText: job.ad_text, profile });
+        coverLetterJobs.addInputSources(key, [
+          { label: "Profilgrunnlag", kind: "profile", meta: `${characterCount(inspected.profileText).toLocaleString("nb-NO")} tegn` },
+        ]);
+        if (inspected.warnings.length > 0) {
+          const accepted = await inputLimits.confirmLetter(inspected.warnings, abort.signal);
+          if (!accepted || abort.signal.aborted) {
+            coverLetterJobs.cancel(key);
+            return;
+          }
+          coverLetterJobs.addInputSources(key, inspected.warnings.map((w) => ({
+            label: w.field === "ad_text" ? "Avkortet annonsetekst" : "Avkortet profilgrunnlag",
+            kind: w.field === "ad_text" ? "ad" as const : "profile" as const,
+            meta: `${w.limit.toLocaleString("nb-NO")} av ${w.characters.toLocaleString("nb-NO")} tegn brukes etter ditt valg`,
+          })));
+        }
         coverLetterJobs.setStage(key, "calling_ai");
         const t1 = setTimeout(() => coverLetterJobs.setStage(key, "web_research"), 4000);
         const t2 = setTimeout(() => coverLetterJobs.setStage(key, "structuring"), 25000);
@@ -527,6 +546,7 @@ function CoverLettersPage() {
             language, length, letter_type: letterType, focus, guidance,
             job: { ...job, company_website: appRow?.company_website ?? null },
             profile,
+            allow_truncated_input: inspected.warnings.length > 0,
             application_id: applicationId,
           },
         });
@@ -686,6 +706,7 @@ function CoverLettersPage() {
 
   return (
     <div className="p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 min-w-0">
+      {inputLimits.dialog}
       <div className="min-w-0">
         <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
           <Sparkles className="h-5 w-5 sm:h-6 sm:w-6 text-primary shrink-0" /> Søknader

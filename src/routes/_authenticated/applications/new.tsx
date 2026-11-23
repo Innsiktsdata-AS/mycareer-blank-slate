@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AdInputLengthNotice } from "@/components/ai-input-limit-notice";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -94,6 +95,7 @@ function NewApplicationPage() {
       if (error) throw error;
       const ex = data?.extracted ?? {};
       setExtracted({ ...ex, raw_text: data?.raw_text ?? importText });
+      setImportText(data?.raw_text ?? importText);
       // Prefill form
       form.reset({
         ...form.getValues(),
@@ -249,11 +251,13 @@ function NewApplicationPage() {
             <div className="space-y-1.5">
               <Label>eller lim inn annonsetekst</Label>
               <Textarea
+                aria-describedby="new-ad-input-length"
                 rows={6}
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder="Lim inn hele stillingsannonsen her…"
               />
+              <div id="new-ad-input-length"><AdInputLengthNotice text={importText} /></div>
             </div>
             <div className="flex gap-3 justify-end pt-2">
               <Button type="button" variant="ghost" onClick={skipImport}>
@@ -276,6 +280,7 @@ function NewApplicationPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={form.handleSubmit((v) => mut.mutate(v))} className="space-y-4">
+              {extracted && <AdInputLengthNotice text={extracted.ad_markdown || extracted.raw_text || ""} />}
               <Field label="Bedrift" error={form.formState.errors.company_name?.message}>
                 <Input {...form.register("company_name")} />
               </Field>

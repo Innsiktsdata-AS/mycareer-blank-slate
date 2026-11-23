@@ -1,6 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 // Generate a tailored cover letter + structured company analysis via the configured AI provider.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { prepareCoverLetterInput } from "../_shared/cover-letter-input.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +18,7 @@ type Payload = {
   focus?: string;
   guidance?: string;
   application_id?: string | null;
+  allow_truncated_input?: boolean;
   job: {
     company_name?: string | null;
     role_title?: string | null;
@@ -121,12 +123,11 @@ const LENGTH_EN: Record<string, string> = {
   lang: "approx. 450-600 words",
 };
 
-function buildUserMessage(p: Payload): string {
+function buildUserMessage(p: Payload, prepared: { adText: string; profileText: string }): string {
   const lang = p.language === "en" ? "English" : "norsk (bokmål)";
   const typeLabel = (p.language === "en" ? TYPE_LABELS_EN : TYPE_LABELS_NO)[p.letter_type];
   const lengthLabel = (p.language === "en" ? LENGTH_EN : LENGTH_NO)[p.length];
   const job = p.job;
-  const profile = p.profile ?? {};
 
   const jobBlock = [
     `Company: ${job.company_name ?? "(unknown)"}`,
@@ -140,10 +141,10 @@ function buildUserMessage(p: Payload): string {
     job.ideal_candidate && `\nIdeal candidate:\n${job.ideal_candidate}`,
     job.key_requirements?.length && `\nKey requirements: ${job.key_requirements.join(", ")}`,
     job.must_have_keywords?.length && `\nMust-have keywords: ${job.must_have_keywords.join(", ")}`,
-    job.ad_text && `\n--- Full ad text ---\n${job.ad_text.slice(0, 6000)}`,
+    prepared.adText && `\n--- Ad text ---\n${prepared.adText}`,
   ].filter(Boolean).join("\n");
 
-  const profileBlock = JSON.stringify(profile, null, 2).slice(0, 8000);
+  const profileBlock = prepared.profileText;
 
   return `Write a **${typeLabel}** in ${lang}, length ${lengthLabel}.
 
@@ -247,7 +248,18 @@ Deno.serve(async (req) => {
     const user_id = user.id;
 
     const payload = (await req.json()) as Payload;
-    const userMessage = buildUserMessage(payload);
+    const prepared = prepareCoverLetterInput(
+      { adText: payload.job?.ad_text, profile: payload.profile },
+      payload.allow_truncated_input,
+    );
+    if (!prepared.ok) {
+      return new Response(JSON.stringify({
+        error: "input_too_long",
+        message: "Annonsetekst eller profilgrunnlag er over 10 000 tegn. Forkort grunnlaget eller bekreft at du vil bruke en avkortet versjon.",
+        input_warnings: prepared.warnings,
+      }), { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const userMessage = buildUserMessage(payload, prepared);
 
     const aiRes = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -457,6 +469,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         letter,
+        input_warnings: prepared.warnings,
         job_analysis,
         company_research,
         match_assessment,
