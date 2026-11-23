@@ -1,0 +1,1578 @@
+{
+  "version": "1.0",
+  "date": "2026-11-23",
+  "project_id": "4cf3d398-92d8-4618-910c-9be52ac97cf5",
+  "read_only": true,
+  "metadata": {
+    "rows": [
+      {
+        "kind": "columns",
+        "metadata": [
+          {
+            "column_default": "gen_random_uuid()",
+            "column_name": "id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": null,
+            "column_name": "profile_key",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": null,
+            "column_name": "task_key",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": null,
+            "column_name": "model_id",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": null,
+            "column_name": "prompt_version",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": null,
+            "column_name": "max_tokens",
+            "data_type": "integer",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": "'{}'::jsonb",
+            "column_name": "request_options",
+            "data_type": "jsonb",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": "'{}'::jsonb",
+            "column_name": "capabilities",
+            "data_type": "jsonb",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": "'standard'::text",
+            "column_name": "cost_tier",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": "true",
+            "column_name": "is_active",
+            "data_type": "boolean",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "created_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "updated_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "model_profiles",
+            "table_schema": "ai"
+          },
+          {
+            "column_default": "gen_random_uuid()",
+            "column_name": "id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "user_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "company_name",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "role_title",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'identifisert'::application_status",
+            "column_name": "status",
+            "data_type": "USER-DEFINED",
+            "is_nullable": "NO",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'middels'::priority_level",
+            "column_name": "priority",
+            "data_type": "USER-DEFINED",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "job_url",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "location",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "work_type",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "notes",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "applied_date",
+            "data_type": "date",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "industry",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "company_size",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "company_website",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "company_linkedin",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "recruiter_name",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "recruiter_email",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "contact_name",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "contact_email",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "contact_linkedin",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "salary_currency",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "salary_range_min",
+            "data_type": "numeric",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "salary_range_max",
+            "data_type": "numeric",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "available_from",
+            "data_type": "date",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "internal_assessment",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "false",
+            "column_name": "is_starred",
+            "data_type": "boolean",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "rating",
+            "data_type": "numeric",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "role_type",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "created_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "updated_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "contact_phone",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "recruiter_phone",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "company_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "ai_score",
+            "data_type": "smallint",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "ai_reasoning",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "ai_match_highlights",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "ai_concerns",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "salary_text",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "posted_text",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "raw_snippet",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source_subject",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source_email_from",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "cv_used_path",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "cv_used_language",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "letter_generated_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "letter_sent_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "next_followup_at",
+            "data_type": "date",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "followup_notes",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "reminder_sent_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "application_due",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "applications",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "gen_random_uuid()",
+            "column_name": "id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "user_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "atom_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "document_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "origin",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "proposal_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source_quote",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "approved_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "approved_by",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "created_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "career_atom_sources",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "gen_random_uuid()",
+            "column_name": "id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "user_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "atom_kind",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "atom_type",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "atom_class",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "parent_atom_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "content_no",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "content_en",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'{}'::jsonb",
+            "column_name": "structured_data",
+            "data_type": "jsonb",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source_type",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source_ref",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source_quote",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'{}'::uuid[]",
+            "column_name": "evidence_atom_ids",
+            "data_type": "ARRAY",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'imported'::text",
+            "column_name": "confidence",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "attestation",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "viktighet",
+            "data_type": "smallint",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "false",
+            "column_name": "user_confirmed",
+            "data_type": "boolean",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "false",
+            "column_name": "user_locked",
+            "data_type": "boolean",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "true",
+            "column_name": "is_active",
+            "data_type": "boolean",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "refreshed_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "stale_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "last_seen_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "created_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "updated_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "due_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "state",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "mangel_state",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "valid_from",
+            "data_type": "date",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "valid_to",
+            "data_type": "date",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "target_position_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "target_requirement_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "event_start",
+            "data_type": "date",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "event_end",
+            "data_type": "date",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "event_precision",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "career_atoms",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "gen_random_uuid()",
+            "column_name": "id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "document_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "claim_id",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "attested_by_user_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "attested_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "attested_claim_text",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "attested_claim_hash",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "note",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "external_source_name",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "external_source_year",
+            "data_type": "integer",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "false",
+            "column_name": "external_document_available",
+            "data_type": "boolean",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "withdrawn_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "withdrawn_reason",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "invalidated_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "invalidated_reason",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "created_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "updated_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'{}'::jsonb",
+            "column_name": "provenance",
+            "data_type": "jsonb",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "1",
+            "column_name": "attested_claim_version",
+            "data_type": "integer",
+            "is_nullable": "NO",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "verification_at_attestation",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "document_output_hash",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "cv_claim_attestations",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "gen_random_uuid()",
+            "column_name": "id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "user_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "application_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "title",
+            "data_type": "text",
+            "is_nullable": "NO",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "document_type",
+            "data_type": "USER-DEFINED",
+            "is_nullable": "NO",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "content_text",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "file_path",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "file_name",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "file_size_bytes",
+            "data_type": "bigint",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "false",
+            "column_name": "is_base_version",
+            "data_type": "boolean",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "tailored_for",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "customization_notes",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "1",
+            "column_name": "version",
+            "data_type": "integer",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "created_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "now()",
+            "column_name": "updated_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "NO",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "company_name",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "mime_type",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "atom_ids",
+            "data_type": "ARRAY",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "atom_snapshot",
+            "data_type": "jsonb",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "render_template_version",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "ats_rules_version",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "guard_version",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "guard_result",
+            "data_type": "jsonb",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "quality_result",
+            "data_type": "jsonb",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "render_language",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "documentation_category",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "documentation_subcategory",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'active'::text",
+            "column_name": "documentation_status",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'private'::text",
+            "column_name": "visibility",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'normal'::text",
+            "column_name": "confidentiality_level",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "source_context",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "extracted_text",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "ai_summary",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "ai_processed_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "'not_started'::text",
+            "column_name": "embedding_status",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "career_stage_relevance",
+            "data_type": "ARRAY",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "role_relevance_tags",
+            "data_type": "ARRAY",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "0",
+            "column_name": "evidence_strength",
+            "data_type": "numeric",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "false",
+            "column_name": "is_portfolio_featured",
+            "data_type": "boolean",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "deleted_at",
+            "data_type": "timestamp with time zone",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": "gen_random_uuid()",
+            "column_name": "document_group_id",
+            "data_type": "uuid",
+            "is_nullable": "NO",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "cv_variant",
+            "data_type": "text",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          },
+          {
+            "column_default": null,
+            "column_name": "opportunity_id",
+            "data_type": "uuid",
+            "is_nullable": "YES",
+            "table_name": "documents",
+            "table_schema": "public"
+          }
+        ]
+      },
+      {
+        "kind": "constraints",
+        "metadata": [
+          {
+            "conname": "model_profiles_capabilities_obj",
+            "definition": "CHECK ((jsonb_typeof(capabilities) = 'object'::text))",
+            "table_name": "ai.model_profiles"
+          },
+          {
+            "conname": "model_profiles_cost_tier_check",
+            "definition": "CHECK ((cost_tier = ANY (ARRAY['cheap'::text, 'standard'::text, 'expensive'::text])))",
+            "table_name": "ai.model_profiles"
+          },
+          {
+            "conname": "model_profiles_max_tokens_check",
+            "definition": "CHECK (((max_tokens > 0) AND (max_tokens <= 200000)))",
+            "table_name": "ai.model_profiles"
+          },
+          {
+            "conname": "model_profiles_pkey",
+            "definition": "PRIMARY KEY (id)",
+            "table_name": "ai.model_profiles"
+          },
+          {
+            "conname": "model_profiles_profile_key_key",
+            "definition": "UNIQUE (profile_key)",
+            "table_name": "ai.model_profiles"
+          },
+          {
+            "conname": "model_profiles_request_options_obj",
+            "definition": "CHECK ((jsonb_typeof(request_options) = 'object'::text))",
+            "table_name": "ai.model_profiles"
+          },
+          {
+            "conname": "career_atoms_atom_kind_check",
+            "definition": "CHECK ((atom_kind = ANY (ARRAY['evidens'::text, 'mangel'::text, 'onske'::text, 'maal'::text, 'begrensning'::text, 'verdi'::text])))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_atom_type_check",
+            "definition": "CHECK ((atom_type = ANY (ARRAY['role'::text, 'achievement'::text, 'metric'::text, 'context'::text, 'tool'::text, 'education'::text, 'skill'::text, 'domain'::text, 'language'::text, 'certification'::text, 'course'::text, 'project'::text, 'volunteer'::text, 'summary_fragment'::text])))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_attestation_check",
+            "definition": "CHECK ((attestation = ANY (ARRAY['selvrapportert'::text, 'dokumentert'::text, 'bekreftet_av_leder'::text, 'bekreftet_tredjepart'::text])))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_attestation_ck",
+            "definition": "CHECK (((attestation IS NULL) OR (atom_kind = 'evidens'::text)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_begrensning_ck",
+            "definition": "CHECK (((atom_kind <> 'begrensning'::text) OR (valid_from IS NOT NULL)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_confidence_check",
+            "definition": "CHECK ((confidence = ANY (ARRAY['imported'::text, 'inferred'::text, 'verified'::text])))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_event_needs_precision_chk",
+            "definition": "CHECK (((event_start IS NULL) = (event_precision IS NULL)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_event_order_chk",
+            "definition": "CHECK (((event_end IS NULL) OR (event_start IS NULL) OR (event_end >= event_start)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_event_precision_chk",
+            "definition": "CHECK (((event_precision IS NULL) OR (event_precision = ANY (ARRAY['day'::text, 'month'::text, 'year'::text]))))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_kompetanse_verified_ck",
+            "definition": "CHECK (((NOT ((atom_type = 'skill'::text) AND (confidence = 'verified'::text))) OR (COALESCE(array_length(evidence_atom_ids, 1), 0) >= 1)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_maal_state_ck",
+            "definition": "CHECK (((atom_kind <> 'maal'::text) OR (state IS NOT NULL)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_mangel_state_check",
+            "definition": "CHECK ((mangel_state = ANY (ARRAY['identifisert'::text, 'i_arbeid'::text, 'lukket'::text, 'forkastet'::text])))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_mangel_state_ck",
+            "definition": "CHECK (((atom_kind <> 'mangel'::text) OR (mangel_state IS NOT NULL)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_parent_atom_id_fkey",
+            "definition": "FOREIGN KEY (parent_atom_id) REFERENCES career_atoms(id) ON DELETE CASCADE",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_parent_ck",
+            "definition": "CHECK (((parent_atom_id IS NULL) OR (atom_kind = 'evidens'::text)))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_pkey",
+            "definition": "PRIMARY KEY (id)",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_state_check",
+            "definition": "CHECK ((state = ANY (ARRAY['planlagt'::text, 'i_arbeid'::text, 'oppnadd'::text, 'forkastet'::text])))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_type_kind_ck",
+            "definition": "CHECK ((((atom_kind = 'evidens'::text) AND (atom_type IS NOT NULL)) OR ((atom_kind <> 'evidens'::text) AND (atom_type IS NULL))))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_user_id_fkey",
+            "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "career_atoms_viktighet_ck",
+            "definition": "CHECK ((((viktighet IS NULL) AND (atom_kind <> ALL (ARRAY['onske'::text, 'verdi'::text, 'begrensning'::text]))) OR ((atom_kind = ANY (ARRAY['onske'::text, 'verdi'::text, 'begrensning'::text])) AND ((viktighet IS NULL) OR ((viktighet >= 1) AND (viktighet <= 6))))))",
+            "table_name": "career_atoms"
+          },
+          {
+            "conname": "documents_application_id_fkey",
+            "definition": "FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE SET NULL",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_confidentiality_level_check",
+            "definition": "CHECK ((confidentiality_level = ANY (ARRAY['normal'::text, 'sensitive'::text, 'confidential'::text])))",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_cv_variant_check",
+            "definition": "CHECK (((cv_variant IS NULL) OR (cv_variant = ANY (ARRAY['generell'::text, 'tilpasset'::text]))))",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_cv_variant_only_for_cv",
+            "definition": "CHECK (((cv_variant IS NULL) OR (document_type = 'cv'::document_type)))",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_document_group_id_fkey",
+            "definition": "FOREIGN KEY (document_group_id) REFERENCES documents(id) ON DELETE RESTRICT",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_documentation_status_check",
+            "definition": "CHECK ((documentation_status = ANY (ARRAY['active'::text, 'archived'::text, 'deleted'::text])))",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_embedding_status_check",
+            "definition": "CHECK ((embedding_status = ANY (ARRAY['not_started'::text, 'queued'::text, 'processing'::text, 'completed'::text, 'failed'::text])))",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_opportunity_user_fkey",
+            "definition": "FOREIGN KEY (opportunity_id, user_id) REFERENCES user_opportunities(id, user_id) ON DELETE SET NULL (opportunity_id)",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_pkey",
+            "definition": "PRIMARY KEY (id)",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_render_language_check",
+            "definition": "CHECK (((render_language IS NULL) OR (render_language = ANY (ARRAY['no'::text, 'en'::text]))))",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_user_id_fkey",
+            "definition": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+            "table_name": "documents"
+          },
+          {
+            "conname": "documents_visibility_check",
+            "definition": "CHECK ((visibility = ANY (ARRAY['private'::text, 'shared'::text, 'public'::text, 'restricted'::text])))",
+            "table_name": "documents"
+          }
+        ]
+      }
+    ]
+  }
+}
