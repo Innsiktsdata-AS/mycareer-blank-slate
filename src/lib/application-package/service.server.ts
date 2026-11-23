@@ -214,6 +214,8 @@ export function errorMessage(code: string) {
         invalid_model_output:
           "AI-svaret bestod ikke faktakontrollen. Ingen ukontrollert tekst er godkjent.",
         model_response_incomplete: "AI-svaret ble avbrutt før det var ferdig.",
+        model_output_limit:
+          "AI-svaret nådde lengdegrensen før det var ferdig. Grunnlaget ditt er bevart.",
         attempts_exhausted: "Steget har nådd grensen på to forsøk.",
       } as Record<string, string>
     )[code] ?? "Steget ble ikke fullført. Lagrede opplysninger er bevart."

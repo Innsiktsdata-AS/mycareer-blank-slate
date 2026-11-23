@@ -167,6 +167,7 @@ export async function runPackageStep(
       stopReason: response.stopReason,
       durationMs: response.durationMs,
     };
+    if (response.stopReason === "max_tokens") throw new Error("model_output_limit");
     if (response.stopReason !== "end_turn") throw new Error("model_response_incomplete");
     let parsed: unknown;
     try {
@@ -324,6 +325,7 @@ export async function runPackageStep(
       "model_not_configured",
       "model_profile_policy_mismatch",
       "model_response_incomplete",
+      "model_output_limit",
       "invalid_model_output",
       "model_timeout",
       "model_provider_error",

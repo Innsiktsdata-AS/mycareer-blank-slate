@@ -1,5 +1,5 @@
 // Versioned task policy. Existing general-CV/letter task profiles are untouched.
-export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-23.2";
+export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-23.3";
 export const PACKAGE_BUDGET_USD = 2;
 export const PACKAGE_MAX_MODEL_CALLS = 24;
 export const PACKAGE_MAX_ATTEMPTS_PER_STEP = 2;
@@ -35,7 +35,7 @@ export const PACKAGE_MODEL_POLICIES: Record<PackageModelTask, Policy> = {
   ad_analysis: {
     ...fast,
     taskKey: "application_package_ad_analysis",
-    maxTokens: 4000,
+    maxTokens: 8000,
     effort: "low",
     maxWebSearches: 0,
   },
@@ -106,7 +106,7 @@ export function packageProfileSpec(task: PackageModelTask) {
     prompt_version: "1.0.0",
     max_tokens: policy.maxTokens,
     request_options: {
-      thinking: { type: "adaptive" },
+      thinking: { type: task === "ad_analysis" ? "disabled" : "adaptive" },
       output_config: { effort: policy.effort },
       ...(policy.maxWebSearches
         ? {

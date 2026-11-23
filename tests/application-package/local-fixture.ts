@@ -147,7 +147,7 @@ export function syntheticModel() {
     configured: async () => true,
     call: async (input: any) => {
       const d = JSON.parse(input.messages[0].content.slice(6));
-      const f = d.context.facts;
+      const f = d.context?.facts ?? [];
       const req = d.analysis?.requirements ?? [];
       let out: any;
       if (input.system.includes("Extract only explicit new career facts"))

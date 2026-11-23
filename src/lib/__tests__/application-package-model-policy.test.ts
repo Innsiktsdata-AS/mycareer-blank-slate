@@ -9,6 +9,12 @@ import {
 } from "../../../supabase/functions/_shared/application-package/model-policy";
 
 describe("oppgavespesifikk kvalitet og kostnad", () => {
+  it("gives ad extraction room for complete JSON without consuming output on thinking", () => {
+    const ad = packageProfileSpec("ad_analysis");
+    expect(ad.max_tokens).toBe(8000);
+    expect(ad.request_options.thinking).toEqual({ type: "disabled" });
+    expect(packageProfileSpec("matching").request_options.thinking).toEqual({ type: "adaptive" });
+  });
   it("holder dyreste modell til den kritiske vurderingen og alle oppgaver eksplisitte", () => {
     const tasks = Object.keys(PACKAGE_MODEL_POLICIES) as PackageModelTask[];
     expect(tasks).toHaveLength(9);

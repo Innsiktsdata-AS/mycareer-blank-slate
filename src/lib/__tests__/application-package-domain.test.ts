@@ -83,6 +83,13 @@ const parse = (
   blocks: import("../application-package/contract").PackageBlock[] = [],
 ) => parsePackageOutput(step, JSON.stringify(o), b, blocks);
 describe("package evidence and consent boundaries", () => {
+  test("ad extraction receives only the ad and language; matching retains the full approved profile", () => {
+    const data = JSON.parse(buildPackagePrompt("ad_analysis", basis).data);
+    expect(data).toEqual({
+      intake: { purpose: "tailored", adText: basis.intake.adText, language: "no" },
+    });
+    expect(JSON.parse(buildPackagePrompt("matching", basis).data).context).toEqual(basis.context);
+  });
   test.each([
     "",
     "h",
