@@ -2,7 +2,9 @@
 CREATE TABLE public.application_packages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  application_id uuid NOT NULL REFERENCES public.applications(id) ON DELETE CASCADE,
+  application_id uuid REFERENCES public.applications(id) ON DELETE CASCADE,
+  purpose text NOT NULL DEFAULT 'tailored' CHECK (purpose IN ('tailored','general')),
+  CHECK ((purpose='general' AND application_id IS NULL) OR (purpose='tailored' AND application_id IS NOT NULL)),
   current_revision integer NOT NULL DEFAULT 0 CHECK (current_revision >= 0),
   version integer NOT NULL DEFAULT 0 CHECK (version >= 0),
   phase integer NOT NULL DEFAULT 0 CHECK (phase BETWEEN 0 AND 4),
@@ -18,6 +20,8 @@ CREATE TABLE public.application_packages (
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (user_id, application_id), UNIQUE (id,user_id)
 );
+--> statement-breakpoint
+CREATE UNIQUE INDEX application_packages_one_general_per_user ON public.application_packages(user_id) WHERE purpose='general';
 --> statement-breakpoint
 CREATE TABLE public.application_package_revisions (
   package_id uuid NOT NULL, user_id uuid NOT NULL, revision integer NOT NULL CHECK (revision > 0),
@@ -47,7 +51,7 @@ CREATE TABLE public.application_package_runs (
   worker_id uuid, lease_until timestamptz, fence bigint NOT NULL DEFAULT 0,
   reserved_usd numeric(12,6) NOT NULL DEFAULT 0 CHECK (reserved_usd >= 0),
   spent_usd numeric(12,6) NOT NULL DEFAULT 0 CHECK (spent_usd >= 0),
-  profile_snapshot jsonb, result jsonb, error_code text,
+  profile_snapshot jsonb, model_run_id uuid REFERENCES ai.model_runs(id), result jsonb, error_code text,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (package_id,revision,step,operation_key),
   FOREIGN KEY (package_id,user_id,revision) REFERENCES public.application_package_revisions(package_id,user_id,revision) ON DELETE CASCADE
@@ -174,7 +178,7 @@ INSERT INTO ai.model_profiles(profile_key,task_key,model_id,prompt_version,max_t
 ('application_package_questions_v1','application_package_questions','claude-sonnet-5-5','1.0.0',4000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"medium"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'standard',true),
 ('application_package_company_research_v1','application_package_company_research','claude-haiku-5-5','1.0.0',5000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"medium"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'standard',true),
 ('application_package_cv_v1','application_package_cv','claude-sonnet-5-5','1.0.0',14000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"high"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'standard',true),
-('application_package_claim_review_v1','application_package_claim_review','claude-sonnet-5-5','1.0.0',4000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"high"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'standard',true),
+('application_package_claim_review_v1','application_package_claim_review','claude-sonnet-5-5','1.0.0',8000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"high"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'standard',true),
 ('application_package_assessment_v1','application_package_assessment','claude-opus-5-5','1.0.0',6000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"medium"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'expensive',true),
 ('application_package_letter_v1','application_package_letter','claude-sonnet-5-5','1.0.0',5000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"medium"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'standard',true),
 ('application_package_rewrite_v1','application_package_rewrite','claude-sonnet-5-5','1.0.0',8000,'{"thinking":{"type":"adaptive"},"output_config":{"effort":"high"}}'::jsonb,'{"supportsTemperature":false,"supportsTopP":false,"supportsTopK":false,"supportsThinking":true,"supportsPrefill":false}'::jsonb,'standard',true)
@@ -212,6 +216,7 @@ BEGIN
  SELECT * INTO p FROM public.application_packages WHERE id=r.package_id;
  -- An abandoned request is not assumed free. Its reservation becomes conservative spend.
  IF r.reserved_usd>0 THEN
+  UPDATE ai.model_runs SET status='failed',error_code='lease_expired_outcome_unknown',cost_usd=r.reserved_usd,cost_complete=false,finished_at=now() WHERE id=r.model_run_id AND status='running';
   UPDATE public.application_packages SET spent_usd=spent_usd+r.reserved_usd,reserved_usd=GREATEST(0,reserved_usd-r.reserved_usd) WHERE id=p.id;
   UPDATE public.application_package_runs SET spent_usd=spent_usd+r.reserved_usd,reserved_usd=0 WHERE id=r.id;
  END IF;
@@ -230,7 +235,7 @@ GRANT EXECUTE ON FUNCTION public.application_package_claim(uuid,uuid,uuid) TO se
 --> statement-breakpoint
 CREATE FUNCTION public.application_package_reserve(p_run_id uuid,p_worker_id uuid,p_fence bigint,p_amount numeric,p_profile_snapshot jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$
-DECLARE r public.application_package_runs%ROWTYPE; p public.application_packages%ROWTYPE; v_package uuid;
+DECLARE r public.application_package_runs%ROWTYPE; p public.application_packages%ROWTYPE; v_package uuid; v_model_run uuid;
 BEGIN
  SELECT package_id INTO v_package FROM public.application_package_runs WHERE id=p_run_id;
  SELECT * INTO p FROM public.application_packages WHERE id=v_package FOR UPDATE;
@@ -245,7 +250,11 @@ BEGIN
   RETURN jsonb_build_object('status','budget_exceeded');
  END IF;
  UPDATE public.application_packages SET reserved_usd=reserved_usd+p_amount,model_calls=model_calls+1,updated_at=now() WHERE id=p.id;
- UPDATE public.application_package_runs SET reserved_usd=p_amount,profile_snapshot=p_profile_snapshot,updated_at=now() WHERE id=r.id;
+ IF p_profile_snapshot?'modelId' THEN
+  INSERT INTO ai.model_runs(correlation_id,user_id,profile_id,profile_snapshot,task_key,model_id,api_version,status,estimated_cost_usd)
+  VALUES(r.id,r.user_id,(p_profile_snapshot->>'profileId')::uuid,p_profile_snapshot||jsonb_build_object('attempt',r.attempt,'package_id',r.package_id),p_profile_snapshot->>'taskKey',p_profile_snapshot->>'modelId','2023-06-01','running',p_amount) RETURNING id INTO v_model_run;
+ END IF;
+ UPDATE public.application_package_runs SET model_run_id=v_model_run,reserved_usd=p_amount,profile_snapshot=p_profile_snapshot,updated_at=now() WHERE id=r.id;
  RETURN jsonb_build_object('status','reserved');
 END; $$;
 REVOKE ALL ON FUNCTION public.application_package_reserve(uuid,uuid,bigint,numeric,jsonb) FROM PUBLIC,anon,authenticated;
@@ -268,6 +277,12 @@ BEGIN
  v_cost:=COALESCE(p_cost_usd,r.reserved_usd);
  UPDATE public.application_packages SET reserved_usd=GREATEST(0,reserved_usd-r.reserved_usd),spent_usd=spent_usd+v_cost WHERE id=p.id;
  UPDATE public.application_package_runs SET reserved_usd=0,spent_usd=spent_usd+v_cost,lease_until=NULL,updated_at=now() WHERE id=r.id;
+ UPDATE ai.model_runs SET status=CASE WHEN p_error_code IS NULL THEN 'succeeded' ELSE 'failed' END,error_code=p_error_code,
+ request_id=p_result->'modelReceipt'->>'requestId', input_tokens=(p_result->'modelReceipt'->'usage'->>'inputTokens')::integer,
+ output_tokens=(p_result->'modelReceipt'->'usage'->>'outputTokens')::integer,cache_read_tokens=(p_result->'modelReceipt'->'usage'->>'cacheReadTokens')::integer,
+ cache_write_tokens=(p_result->'modelReceipt'->'usage'->>'cacheWriteTokens')::integer,duration_ms=(p_result->'modelReceipt'->>'durationMs')::integer,
+ cost_usd=v_cost,cost_complete=p_cost_usd IS NOT NULL,finished_at=now() WHERE id=r.model_run_id;
+
  IF p.current_revision<>r.revision OR r.status='superseded' THEN
   UPDATE public.application_package_runs SET status='superseded' WHERE id=r.id;
   RETURN jsonb_build_object('status','superseded');
@@ -316,12 +331,6 @@ BEGIN
    f:=c->'fact'; v_hash:=c->>'fact_hash';
    IF jsonb_typeof(f)<>'object' OR f->>'key' IS DISTINCT FROM v_key OR v_hash IS NULL OR v_hash!~'^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'invalid_fact_change'; END IF;
    IF f->>'atomType' NOT IN ('role','achievement','metric','education','certification','course','project','volunteer','language') THEN RAISE EXCEPTION 'invalid_fact_type'; END IF;
-   v_parent:=NULLIF(f->>'parentId','')::uuid;
-   parent_type:=NULL;
-   IF NULLIF(f->>'parentFactKey','') IS NOT NULL THEN
-    SELECT atom_id INTO v_parent FROM public.application_package_fact_receipts WHERE package_id=p.id AND fact_key=f->>'parentFactKey';
-    IF v_parent IS NULL THEN RAISE EXCEPTION 'fact_parent_not_resolved'; END IF;
-   END IF;
    IF length(btrim(COALESCE(f->>'content','')))=0 OR length(f->>'content')>2000 THEN RAISE EXCEPTION 'invalid_fact_content'; END IF;
    v_parent:=NULLIF(f->>'parentId','')::uuid;
    IF NULLIF(f->>'parentFactKey','') IS NOT NULL THEN
@@ -373,3 +382,125 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.application_package_confirm_facts(uuid,uuid,integer,text,text,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.application_package_confirm_facts(uuid,uuid,integer,text,text,jsonb) TO service_role;
+--> statement-breakpoint
+-- One transaction: immutable document version, existing block store, artifact and job receipt.
+CREATE FUNCTION public.application_package_store_document(
+ p_package_id uuid,p_user_id uuid,p_expected_version integer,p_kind text,p_hash text,p_blocks jsonb,p_metadata jsonb,
+ p_run_id uuid DEFAULT NULL,p_worker_id uuid DEFAULT NULL,p_fence bigint DEFAULT NULL,p_cost_usd numeric DEFAULT NULL
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE p public.application_packages%ROWTYPE; r public.application_package_runs%ROWTYPE; a public.application_package_artifacts%ROWTYPE;
+ v_doc uuid; v_group uuid; v_version integer; b jsonb; n integer:=0; v_text text; v_result jsonb;
+BEGIN
+ SELECT * INTO p FROM public.application_packages WHERE id=p_package_id AND user_id=p_user_id FOR UPDATE;
+ IF p.id IS NULL THEN RAISE EXCEPTION 'package_not_found'; END IF;
+ IF p_run_id IS NOT NULL THEN
+  SELECT * INTO r FROM public.application_package_runs WHERE id=p_run_id AND package_id=p.id FOR UPDATE;
+  IF r.status='completed' AND r.worker_id=p_worker_id AND r.fence=p_fence THEN RETURN r.result; END IF;
+  IF r.worker_id IS DISTINCT FROM p_worker_id OR r.fence IS DISTINCT FROM p_fence OR r.status<>'running' OR r.lease_until<=now() OR r.revision<>p.current_revision THEN RAISE EXCEPTION 'stale_lease'; END IF;
+ ELSE
+  IF p.version<>p_expected_version THEN RAISE EXCEPTION 'package_version_conflict'; END IF;
+ END IF;
+ IF p_kind NOT IN ('cv','letter') OR p_hash !~ '^[0-9a-f]{64}$' OR jsonb_typeof(p_blocks)<>'array' OR jsonb_array_length(p_blocks)=0 THEN RAISE EXCEPTION 'invalid_document'; END IF;
+ SELECT * INTO a FROM public.application_package_artifacts WHERE package_id=p.id AND revision=p.current_revision AND kind=p_kind AND content_hash=p_hash;
+ IF a.id IS NOT NULL THEN RETURN jsonb_build_object('documentId',a.document_id,'contentHash',p_hash); END IF;
+ SELECT count(*)+1 INTO v_version FROM public.application_package_artifacts WHERE package_id=p.id AND kind=p_kind;
+ SELECT d.document_group_id INTO v_group FROM public.application_package_artifacts x JOIN public.documents d ON d.id=x.document_id WHERE x.package_id=p.id AND x.kind=p_kind ORDER BY x.created_at LIMIT 1;
+ v_doc:=gen_random_uuid();
+ SELECT string_agg(value->>'text',E'\n\n' ORDER BY ord) INTO v_text FROM jsonb_array_elements(p_blocks) WITH ORDINALITY t(value,ord);
+ INSERT INTO public.documents(id,user_id,application_id,title,document_type,content_text,version,document_group_id,cv_variant,render_language,source_context)
+ VALUES(v_doc,p.user_id,p.application_id,CASE WHEN p_kind='cv' THEN 'Tilpasset CV' ELSE 'Søknadsbrev' END,
+ CASE WHEN p_kind='cv' THEN 'cv'::public.document_type ELSE 'søknadsbrev'::public.document_type END,
+ v_text,v_version,COALESCE(v_group,v_doc),CASE WHEN p_kind='cv' THEN 'tilpasset' ELSE NULL END,p.intake->>'language','application_package');
+ FOR b IN SELECT value FROM jsonb_array_elements(p_blocks) LOOP
+  INSERT INTO public.cv_document_blocks(document_id,user_id,block_id,section,ordinal,text,supporting_atom_ids,package_requirement_ids,user_locked,source_snapshot_hash)
+  VALUES(v_doc,p.user_id,b->>'id',b->>'section',n,b->>'text',ARRAY(SELECT jsonb_array_elements_text(b->'factIds')::uuid),ARRAY(SELECT jsonb_array_elements_text(b->'requirementIds')),COALESCE((b->>'locked')::boolean,false),p_hash);
+  n:=n+1;
+ END LOOP;
+ INSERT INTO public.application_package_artifacts(package_id,user_id,revision,kind,document_id,content_hash,metadata)
+ VALUES(p.id,p.user_id,p.current_revision,p_kind,v_doc,p_hash,COALESCE(p_metadata,'{}'::jsonb)||jsonb_build_object('version',v_version,'assessed',false,'issues',jsonb_build_array(jsonb_build_object('code','review_required','message','Dokumentet må kontrolleres.','blocking',true))));
+ v_result:=jsonb_build_object('documentId',v_doc,'contentHash',p_hash,'modelReceipt',p_metadata->'modelReceipt');
+ IF p_run_id IS NOT NULL THEN
+  PERFORM public.application_package_finish_run(p_run_id,p_worker_id,p_fence,v_result,(jsonb_build_object(p_kind||'DocumentId',v_doc)||CASE WHEN p_kind='cv' THEN '{"letterDocumentId":null}'::jsonb ELSE '{}'::jsonb END),CASE WHEN p_kind='cv' THEN 2 ELSE 4 END,'running','wait',jsonb_build_object('step','claim_review','input',v_result),NULL,p_cost_usd);
+ ELSE
+  UPDATE public.application_packages SET workflow=workflow||jsonb_build_object(p_kind||'DocumentId',v_doc)||CASE WHEN p_kind='cv' THEN '{"letterDocumentId":null}'::jsonb ELSE '{}'::jsonb END,version=version+1,status='running',next_action='wait',updated_at=now() WHERE id=p.id;
+  PERFORM public.application_package_enqueue(p.id,p.user_id,p.current_revision,'claim_review','edit-'||v_doc::text,v_result);
+ END IF;
+ RETURN v_result;
+END; $$;
+REVOKE ALL ON FUNCTION public.application_package_store_document(uuid,uuid,integer,text,text,jsonb,jsonb,uuid,uuid,bigint,numeric) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.application_package_store_document(uuid,uuid,integer,text,text,jsonb,jsonb,uuid,uuid,bigint,numeric) TO service_role;
+--> statement-breakpoint
+--> statement-breakpoint
+CREATE FUNCTION public.application_package_approve_document(p_package_id uuid,p_user_id uuid,p_document_id uuid,p_hash text,p_revision integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE p public.application_packages%ROWTYPE; a public.application_package_artifacts%ROWTYPE;
+BEGIN
+ SELECT * INTO p FROM public.application_packages WHERE id=p_package_id AND user_id=p_user_id FOR UPDATE;
+ SELECT * INTO a FROM public.application_package_artifacts WHERE package_id=p.id AND user_id=p_user_id AND document_id=p_document_id AND content_hash=p_hash AND revision=p_revision FOR UPDATE;
+ IF a.id IS NULL OR p.current_revision<>p_revision THEN RAISE EXCEPTION 'package_document_version_conflict'; END IF;
+ IF a.approved_at IS NOT NULL THEN RETURN jsonb_build_object('approved',true); END IF;
+ IF COALESCE((a.metadata->>'layoutVerified')::boolean,false)=false OR COALESCE((a.metadata->>'assessed')::boolean,false)=false OR NOT (a.metadata?'claims') OR EXISTS(SELECT 1 FROM jsonb_array_elements(a.metadata->'issues') i WHERE COALESCE((i->>'blocking')::boolean,true)) THEN RAISE EXCEPTION 'package_document_not_reviewed'; END IF;
+ UPDATE public.application_package_artifacts SET approved_at=now(),approved_hash=content_hash WHERE id=a.id;
+ UPDATE public.application_packages SET version=version+1,status='ready_for_review',next_action=CASE WHEN a.kind='cv' THEN 'choose_letter' ELSE 'export' END,updated_at=now() WHERE id=p.id;
+ RETURN jsonb_build_object('approved',true);
+END; $$;
+REVOKE ALL ON FUNCTION public.application_package_approve_document(uuid,uuid,uuid,text,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.application_package_approve_document(uuid,uuid,uuid,text,integer) TO service_role;
+--> statement-breakpoint
+CREATE FUNCTION public.application_package_retry(p_package_id uuid,p_user_id uuid,p_run_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE p public.application_packages%ROWTYPE; r public.application_package_runs%ROWTYPE;
+BEGIN
+ SELECT * INTO p FROM public.application_packages WHERE id=p_package_id AND user_id=p_user_id FOR UPDATE;
+ SELECT * INTO r FROM public.application_package_runs WHERE id=p_run_id AND package_id=p.id FOR UPDATE;
+ IF r.id IS NULL OR r.revision<>p.current_revision OR r.attempt>=2 THEN RAISE EXCEPTION 'package_retry_unavailable'; END IF;
+ IF r.status='queued' THEN RETURN jsonb_build_object('status','queued'); END IF;
+ IF r.status<>'failed' THEN RAISE EXCEPTION 'package_retry_unavailable'; END IF;
+ UPDATE public.application_package_runs SET status='queued',error_code=NULL,updated_at=now() WHERE id=r.id;
+ UPDATE public.application_packages SET status='running',next_action='wait',version=version+1,updated_at=now() WHERE id=p.id;
+ RETURN jsonb_build_object('status','queued');
+END; $$;
+REVOKE ALL ON FUNCTION public.application_package_retry(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.application_package_retry(uuid,uuid,uuid) TO service_role;
+--> statement-breakpoint
+CREATE FUNCTION public.application_package_store_review(p_run_id uuid,p_worker_id uuid,p_fence bigint,p_document_id uuid,p_hash text,p_review jsonb,p_cost_usd numeric)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE p public.application_packages%ROWTYPE; r public.application_package_runs%ROWTYPE; a public.application_package_artifacts%ROWTYPE; c jsonb; n integer:=0;
+BEGIN
+ SELECT * INTO p FROM public.application_packages WHERE id=(SELECT package_id FROM public.application_package_runs WHERE id=p_run_id) FOR UPDATE;
+ SELECT * INTO r FROM public.application_package_runs WHERE id=p_run_id FOR UPDATE;
+ IF r.status='completed' AND r.worker_id=p_worker_id AND r.fence=p_fence THEN RETURN r.result; END IF;
+ IF r.worker_id IS DISTINCT FROM p_worker_id OR r.fence IS DISTINCT FROM p_fence OR r.status<>'running' OR r.lease_until<=now() OR r.revision<>p.current_revision THEN RAISE EXCEPTION 'stale_lease'; END IF;
+ SELECT * INTO a FROM public.application_package_artifacts WHERE package_id=p.id AND user_id=p.user_id AND revision=r.revision AND document_id=p_document_id AND content_hash=p_hash FOR UPDATE;
+ IF a.id IS NULL THEN RAISE EXCEPTION 'package_document_version_conflict'; END IF;
+ IF p_review?'assessment' AND (NOT (a.metadata?'claims') OR EXISTS(SELECT 1 FROM jsonb_array_elements(a.metadata->'issues') i WHERE (i->>'blocking')::boolean)) THEN RAISE EXCEPTION 'package_claim_review_required'; END IF;
+ UPDATE public.application_package_artifacts SET metadata=metadata||p_review,approved_at=NULL,approved_hash=NULL WHERE id=a.id;
+ IF p_review?'claims' THEN
+  DELETE FROM public.cv_document_claims WHERE document_id=p_document_id AND user_id=p.user_id;
+  FOR c IN SELECT value FROM jsonb_array_elements(p_review->'claims') LOOP
+   n:=n+1;
+   INSERT INTO public.cv_document_claims(document_id,user_id,claim_id,block_id,claim_type,value,supporting_atom_ids,verification)
+   VALUES(p_document_id,p.user_id,'pkg_'||n::text,c->>'blockId','hard',c->>'text',ARRAY(SELECT jsonb_array_elements_text(c->'factIds')::uuid),CASE WHEN c->>'verdict'='partial' THEN 'partially_supported' ELSE c->>'verdict' END);
+  END LOOP;
+ END IF;
+ RETURN public.application_package_finish_run(p_run_id,p_worker_id,p_fence,jsonb_build_object('documentId',p_document_id,'modelReceipt',p_review->'modelReceipt'),
+ CASE WHEN p_review?'assessment' THEN jsonb_build_object('assessment',p_review->'assessment') ELSE '{}'::jsonb END,
+ CASE WHEN a.kind='cv' THEN 3 ELSE 4 END,
+ CASE WHEN p_review?'claims' AND (COALESCE((p_review->>'repairAllowed')::boolean,false) OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p_review->'issues') i WHERE (i->>'blocking')::boolean)) THEN 'running' ELSE 'ready_for_review' END,
+ CASE WHEN COALESCE((p_review->>'assessed')::boolean,false) THEN 'approve_document' ELSE 'get_assessment' END,
+ CASE WHEN COALESCE((p_review->>'repairAllowed')::boolean,false) THEN jsonb_build_object('step','rewrite','input',jsonb_build_object('documentId',p_document_id,'contentHash',p_hash,'issues',p_review->'issues')) WHEN p_review?'claims' AND NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p_review->'issues') i WHERE (i->>'blocking')::boolean) THEN jsonb_build_object('step','assessment','input',jsonb_build_object('documentId',p_document_id,'contentHash',p_hash)) ELSE NULL END,NULL,p_cost_usd);
+END; $$;
+REVOKE ALL ON FUNCTION public.application_package_store_review(uuid,uuid,bigint,uuid,text,jsonb,numeric) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.application_package_store_review(uuid,uuid,bigint,uuid,text,jsonb,numeric) TO service_role;
+
+--> statement-breakpoint
+CREATE FUNCTION public.application_package_create_general(p_user_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $$
+DECLARE p public.application_packages%ROWTYPE;
+BEGIN
+ INSERT INTO public.application_packages(user_id,purpose) VALUES(p_user_id,'general') ON CONFLICT (user_id) WHERE purpose='general' DO NOTHING;
+ SELECT * INTO STRICT p FROM public.application_packages WHERE user_id=p_user_id AND purpose='general';
+ RETURN to_jsonb(p);
+END; $$;
+REVOKE ALL ON FUNCTION public.application_package_create_general(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.application_package_create_general(uuid) TO service_role;

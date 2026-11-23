@@ -1,40 +1,15 @@
-# Søknadspakke – gjennomføring og kontroller
+# Søknadspakke gjennomføringsstatus
 
-Versjon 1.0 · 23. november 2026 · Arbeidet pågår
+Versjon 1.1 · 23. november 2026 · Første lokale testleveranse klar
 
-## Mandat og ramme
+Det autoriserte arbeidet er gjennomført som en lokal kode- og testleveranse. Dette omfatter oppgavespesifikke modellprofiler, godkjent faktagrunnlag, eksplisitt brukerinput og faktabekreftelse, kø og budsjett, CV, vurdering, valgfritt brev, versjonsgodkjenning og Word. Generell CV og stillingstilpasset CV bruker eksisterende menyinnganger. Lovables komponentutkast er gjennomgått og integrert av Codex mot én kontrakt; ingen backend er delegert til Lovable.
 
-Henrik har uttrykkelig bedt om oppgavespesifikke modellvalg etter funksjonalitet/pris og videre gjennomføring av den nye søknadspakken gjennom testing. Planforbedring, kode, lokale testdata og relevante rettinger gjennomføres autonomt. Produksjonspublisering/-migrering er ikke utført. Lovable har fortsatt frontendansvar; et verktøy for SQL-lesing fra Codex er ikke en delegering av backend til Lovable-agenten.
+[Full leveranse og kjente avgrensninger](../operations/soknadspakke-testleveranse-v1-2026-11-23.md), [modellvalg og token-/kostnadsgrenser](soknadspakke-modellvalg-v1-2026-11-23.md), [maskinlesbar evidens](../operations/soknadspakke-testevidens-v1-2026-11-23.json).
 
-Aktivt worktree: `/Users/henrikvaage/.codex/worktrees/karrierenmin-soknadspakke-implementation-2026-11-23`, branch `codex/soknadspakke-implementation-2026-11-23`. Det bygger på tegnendringen `f3c07d1` og inneholder de tidligere planene som lokale dokumentcommiter. Hovedrepoets main og nettsiden er ikke oppdatert med disse endringene.
+Separate worktree og branch: `/Users/henrikvaage/.codex/worktrees/karrierenmin-soknadspakke-implementation-2026-11-23`, `codex/soknadspakke-implementation-2026-11-23`. Tegnendring `f3c07d1` og fundament `a2c546d` inngår. Originalt hovedrepo og nettsiden er uendret.
 
-## Ferdig delarbeid
+Kontroller: 52 enhets-/lokale integrasjonskontroller, 17 SQL-kontrollgrupper, ny migrasjon i et ferskt legacy-testskjema, autentisert nettlesertest på desktop/mobil, ekte norsk CV/brev med brukerretting, ekte generell engelsk CV, og faktisk Word-rendering/sidetall/visuell kontroll. TypeScript, målrettet ESLint og bygg kjøres på siste kode. Rapporten skiller syntetisk modellport fra ekte modellkall, og komplett produksjonsskjema fra den avgrensede fixturen.
 
-- Tegngrenser og varsling: [leveranserapport](../operations/inputgrenser-10000-test-og-leveranse-2026-11-23.md). 12 målrettede tester, TypeScript, bygg og lokal komponentkontroll er bestått. Historiske original-PDF-er kunne ikke måles; CV-importens strukturerte utdata er særskilt merket som dette.
-- [Modellpolicy](soknadspakke-modellvalg-v1-2026-11-23.md) for ni oppgaver, med separate maksverdier, nye task keys, tenkeinnstillinger og prisreferanser. Kandidatmodellene er ikke testet med ekte API-kall eller aktivert i produksjon.
-- Felles godkjent faktaleser er utvidet til full paginering av fakta, godkjenninger og kildekoblinger, og dokumentoppslag utover tidligere grenser. Eksakt antall og stabile sider kontrolleres; lesefeil gir stopp. Den gamle serverfunksjonen bruker samme leser. Nye kontekstfelt bevarer roller, prestasjoner, metrics, anslag, dato-presisjon, kvalifikasjoner og separate ønsker/mål.
-- Opprettet kanoniske, strenge skjemaer for innlesing, analyse, matching, spørsmål/svar, konkrete faktatillegg, dokumentblokker, påstandskontroll, vurdering, research og brukerkommandoer.
-- [Read-only skjema](evidence/soknadspakke-p0-skjema-2026-11-23.json) er bevart uten brukerrader. [Migrasjonsspor](evidence/soknadspakke-migrasjonsspor-2026-11-23.json) viser at alle 13 eksisterende Drizzle-SQL-filer har SHA-256 som matcher den aktive Drizzle-historikken. Ny migrasjon er opprettet med `drizzle-kit generate --custom --name application_packages` som `0013_application_packages`.
-- Eget lokalt Supabase-miljø med tomt/syntetisk datagrunnlag er startet i `/Users/henrikvaage/.codex/test-envs/karrierenmin-soknadspakke-2026-11-23`, API-port 55321. Ingen produksjonsbrukere, dokumenter eller hemmeligheter er kopiert. Test-runtimeverdier er lagret privat utenfor git og vises ikke i chat eller rapport.
-- Relevante eksisterende tabeller, enum-typer, genererte kolonner, check constraints og noen funksjoner er gjenskapt fra katalogmetadata i en testfixture. Dette er et avgrenset skjema for integrasjonstest, ikke en full produksjonsklone. Øvrige fremmednøkler/sideeffekter fra det gamle systemet er ikke simulert som om de var kjørt.
-- Ny lagringsmodell, uforanderlige grunnlagsrevisjoner, kommandomottak med idempotens/versjonskontroll, private kjøringer og eierkontroll for dokumentkobling er prøvd i lokal Postgres. Ni nye modellprofiler er seedet bare i denne lokale databasen.
+Henrik valgte egen testnøkkel og registrerte den gjennom et skjult lokalt felt. Nøkkelen ble akseptert av Anthropic; alle tre modellene er tilgjengelige og ble brukt i ekte tester. Nøkkelen er privat utenfor Git, og er ikke kopiert til produksjon. Mobilvarslingskanal er fortsatt utsatt etter Henriks valg.
 
-## Kontroller ved dette kontrollpunktet
-
-- 36 Vitest-kontroller bestått: eksisterende fakta-/datoregler, komplett godkjent kontekst, modellpolicy og tegnendringen.
-- TypeScript `tsc --noEmit` og produksjonsbygg: bestått.
-- 15 SQL-kontrollgrupper med syntetiske brukere: idempotent pakkeopprettelse, feil søknadseier, retry/endrede payloads, stale versjon, uforanderlig grunnlag, ny revisjon som avløser gammel jobb, feil dokumenteier, RLS for to brukere og avslag på anonym-/direkteskrivetilgang. Køtestene dekker dessuten eksklusiv leasing, kostnadsreservasjon, foreldede arbeidere, faktisk oppgjør og kostnadsgrenser. Faktatestene dekker atomisk bekreftelse av rolle/resultat/metric, idempotens og eierkontroll. Kontrollene rulles tilbake.
-- Dette er fundament- og kontrakttester. Ingen påstand om ferdig F0–F9, faktisk modellkvalitet, Word-layout eller publisert produkt.
-
-## Pågående og gjenstående
-
-1. Atomiske jobber, kostnadsreservasjon og bekreftet faktaskriving er implementert og lokalt kontrollert. Dokumentpersistens mot eksisterende blokker/påstander gjenstår.
-2. Implementere domeneflyten F0–F9, trygge kilde-/kravkoblinger, seleksjon, spørsmål, redigering/låser, kontroll og konkrete godkjenninger.
-3. Koble serverfunksjoner og Lovable-frontenden til samme kontrakt, med fem forståelige faser og tydelig gjenopptakelse.
-4. Implementere/verifisere DOCX-runtime og faktisk layoutkontroll; PDF tilbys bare dersom renderer er tilgjengelig og kontrollert. Bilde er valgfritt og brukerbekreftet.
-5. Teste hele flyten lokalt med autentiserte syntetiske brukere, faktiske eksportfiler, feil/retry og representative profiler. Gjennomføre ekte modelltester når testnøkkel/testprosjekt er konfigurert.
-6. Levere konkret test-/lanseringsrapport og nødvendige driftssteg. Ingen produksjonsovergang følger av at lokale kontroller består.
-
-## Tidlig avklaring som er sendt Henrik
-
-Agentens lokale runtime har ingen Anthropic-nøkkel. Henrik er spurt om sikker egen testnøkkel eller et eksisterende isolert testprosjekt; nøkkelen skal aldri limes inn i chatten. Ingen nødvendig kode-/lagringskontroll stopper mens dette spørsmålet er åpent. Mobilvarslingskanal er fortsatt utsatt etter Henriks tidligere valg.
+Før produksjonsaktivering gjenstår komplette stagingkontroller, renderer-/workeroppsett og eksplisitt autorisert migrering/publisering. PDF, bilde og ekstern selskapsresearch er ikke aktivert i denne versjonen. Representative større profiler, brukerprøving og en sammenlignende kvalitetsmåling må gjøres før en påstand om markedets beste generator er begrunnet.

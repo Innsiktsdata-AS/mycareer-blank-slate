@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { characterCount } from "@/lib/cover-letter-input";
 
-export const PACKAGE_CONTRACT_VERSION = "1.0";
+export const PACKAGE_CONTRACT_VERSION = "1.1";
 export const PACKAGE_PHASES = [
   "Grunnlag",
   "Treff og spørsmål",
@@ -19,12 +19,9 @@ const localId = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,79}$/);
 
 export const intakeSchema = z
   .object({
-    adText: z
-      .string()
-      .refine(
-        (s) => characterCount(s.trim()) >= 50 && characterCount(s) <= 10000,
-        "Bruk 50–10 000 tegn fra annonsen.",
-      ),
+    purpose: z.enum(["tailored", "general"]).default("tailored"),
+    goal: z.string().trim().max(1500).nullable().default(null),
+    adText: z.string(),
     sourceUrl: z.string().url().nullable(),
     language: z.enum(["no", "en"]),
     linkedin: z.discriminatedUnion("choice", [
@@ -54,7 +51,24 @@ export const intakeSchema = z
       .strict(),
     processingConfirmed: z.literal(true),
   })
-  .strict();
+  .strict()
+  .superRefine((i, ctx) => {
+    if (
+      i.purpose === "tailored" &&
+      (characterCount(i.adText.trim()) < 50 || characterCount(i.adText) > 10000)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["adText"],
+        message: "Bruk 50–10 000 tegn fra annonsen.",
+      });
+    if (i.purpose === "general" && (i.adText !== "" || !i.goal?.trim()))
+      ctx.addIssue({
+        code: "custom",
+        path: ["goal"],
+        message: "Beskriv kort hvilken retning den generelle CV-en skal vise.",
+      });
+  });
 export type PackageIntake = z.infer<typeof intakeSchema>;
 
 export const requirementSchema = z
@@ -170,7 +184,15 @@ export const factChangeSchema = z
     eventStart: nullableDate,
     eventEnd: nullableDate,
     eventPrecision: z.enum(["day", "month", "year"]).nullable(),
-    structuredData: z.record(z.unknown()),
+    structuredData: z.record(
+      z.union([
+        z.string().max(5000),
+        z.number().finite(),
+        z.boolean(),
+        z.null(),
+        z.array(z.string().max(1000)).max(50),
+      ]),
+    ),
     isEstimate: z.boolean(),
   })
   .strict()
@@ -269,13 +291,15 @@ export type PackageDocumentVersion = {
   issues: PackageIssue[];
   approved: boolean;
   assessed: boolean;
+  assessment: PackageAssessment | null;
   createdAt: string;
 };
 
 export type ApplicationPackageView = {
   contractVersion: typeof PACKAGE_CONTRACT_VERSION;
   id: string;
-  applicationId: string;
+  applicationId: string | null;
+  purpose: "tailored" | "general";
   revision: number;
   version: number;
   phase: number;
@@ -307,6 +331,7 @@ export type ApplicationPackageView = {
 };
 
 export const packageCommandSchema = z.discriminatedUnion("command", [
+  z.object({ command: z.literal("createOrResumeGeneralPackage") }).strict(),
   z.object({ command: z.literal("createOrResumePackage"), applicationId: id }).strict(),
   z.object({ command: z.literal("getPackage"), packageId: id }).strict(),
   z
@@ -315,6 +340,7 @@ export const packageCommandSchema = z.discriminatedUnion("command", [
       packageId: id,
       expectedVersion: z.number().int().nonnegative(),
       intake: intakeSchema,
+      startAnalysis: z.boolean().default(false),
     })
     .strict(),
   z
@@ -359,7 +385,7 @@ export const packageCommandSchema = z.discriminatedUnion("command", [
       command: z.literal("updateBlock"),
       packageId: id,
       documentId: id,
-      contentHash: text(64),
+      contentHash: z.string().regex(/^[0-9a-f]{64}$/),
       block: documentBlockSchema,
     })
     .strict(),
@@ -368,7 +394,7 @@ export const packageCommandSchema = z.discriminatedUnion("command", [
       command: z.literal("reviewClaims"),
       packageId: id,
       documentId: id,
-      contentHash: text(64),
+      contentHash: z.string().regex(/^[0-9a-f]{64}$/),
     })
     .strict(),
   z
@@ -376,7 +402,7 @@ export const packageCommandSchema = z.discriminatedUnion("command", [
       command: z.literal("getAssessment"),
       packageId: id,
       documentId: id,
-      contentHash: text(64),
+      contentHash: z.string().regex(/^[0-9a-f]{64}$/),
     })
     .strict(),
   z
@@ -384,7 +410,7 @@ export const packageCommandSchema = z.discriminatedUnion("command", [
       command: z.literal("approveDocumentVersion"),
       packageId: id,
       documentId: id,
-      contentHash: text(64),
+      contentHash: z.string().regex(/^[0-9a-f]{64}$/),
       revision: z.number().int().positive(),
     })
     .strict(),
@@ -407,7 +433,7 @@ export const packageCommandSchema = z.discriminatedUnion("command", [
       command: z.literal("requestExport"),
       packageId: id,
       documentId: id,
-      contentHash: text(64),
+      contentHash: z.string().regex(/^[0-9a-f]{64}$/),
       withoutPhoto: z.boolean(),
     })
     .strict(),

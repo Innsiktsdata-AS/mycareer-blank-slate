@@ -46,6 +46,7 @@ export type ModelCallResult =
   | {
       ok: true;
       text: string;
+      stopReason?: string | null;
       requestId: string | null;
       usage: ModelUsage;
       modelId: string;

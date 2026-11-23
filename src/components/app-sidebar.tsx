@@ -192,7 +192,9 @@ function groupForPath(pathname: string, groups: GroupNode[]): string | null {
   return null;
 }
 
-function isSubItemActive(pathname: string, to: string): boolean {
+function isSubItemActive(pathname: string, to: string, itemSearch?: Record<string, unknown>, currentSearch?: Record<string, unknown>): boolean {
+  if (/^\/applications\/[^/]+\/pakke$/.test(pathname)) return to === "/cv-builder" && itemSearch?.type === "tailored";
+  if (to === "/cv-builder" && itemSearch?.type) return (pathname === to || pathname.startsWith(to + "/")) && itemSearch.type === currentSearch?.type;
   return pathname === to || pathname.startsWith(to + "/");
 }
 
@@ -202,6 +204,7 @@ export function AppSidebar() {
   const qc = useQueryClient();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const currentSearch = useRouterState({ select: (s) => s.location.search as Record<string, unknown> });
 
   const { data: admin } = useQuery({
     queryKey: ["is-admin", user?.id],
@@ -399,7 +402,7 @@ export function AppSidebar() {
       <nav className="flex-1 overflow-y-auto p-2">
         <ul className="flex flex-col gap-1">
           {activeGroup.items!.map((item) => {
-            const active = isSubItemActive(pathname, item.to);
+            const active = isSubItemActive(pathname, item.to, item.search, currentSearch);
             return (
               <li key={`${item.to}-${item.label}`}>
                 <Link
@@ -486,7 +489,7 @@ export function AppSidebar() {
           {mobileGroup && mobileGroup.items ? (
             <ul className="flex flex-col gap-1">
               {mobileGroup.items.map((item) => {
-                const active = isSubItemActive(pathname, item.to);
+                const active = isSubItemActive(pathname, item.to, item.search, currentSearch);
                 return (
                   <li key={`${item.to}-${item.label}`}>
                     <button

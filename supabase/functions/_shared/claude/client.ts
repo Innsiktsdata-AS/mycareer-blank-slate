@@ -67,6 +67,7 @@ export type ClaudeCallResult =
   | {
       ok: true;
       text: string;
+      stopReason?: string | null;
       requestId: string | null;
       usage: ClaudeUsage;
       modelId: string;
@@ -308,6 +309,7 @@ export async function callClaude(input: ClaudeCallInput): Promise<ClaudeCallResu
       return {
         ok: true,
         text: readText(payload),
+        stopReason: payload.stop_reason ?? null,
         requestId: lastRequestId,
         usage,
         modelId: profile.modelId,

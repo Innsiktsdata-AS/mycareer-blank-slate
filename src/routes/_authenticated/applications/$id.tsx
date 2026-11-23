@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { PackageEntryCard } from "@/components/application-package/package-entry-card";
 import { completeActivity, upsertActivity } from "@/lib/network.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
@@ -164,6 +165,7 @@ function ApplicationDetail() {
         </Button>
       </div>
 
+      <PackageEntryCard applicationId={id} />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="oversikt">Oversikt</TabsTrigger>

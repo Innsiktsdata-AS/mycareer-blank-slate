@@ -1,5 +1,5 @@
 // Versioned task policy. Existing general-CV/letter task profiles are untouched.
-export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-23.1";
+export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-23.2";
 export const PACKAGE_BUDGET_USD = 2;
 export const PACKAGE_MAX_MODEL_CALLS = 24;
 export const PACKAGE_MAX_ATTEMPTS_PER_STEP = 2;
@@ -70,7 +70,7 @@ export const PACKAGE_MODEL_POLICIES: Record<PackageModelTask, Policy> = {
   claim_review: {
     ...balanced,
     taskKey: "application_package_claim_review",
-    maxTokens: 4000,
+    maxTokens: 8000,
     effort: "high",
     maxWebSearches: 0,
   },
@@ -135,8 +135,9 @@ export function reserveCallUsd(task: PackageModelTask, inputUtf8Bytes: number): 
   // Search max_uses is not a bound on billable model/context iterations.
   if (p.maxWebSearches) throw new Error("bounded_research_adapter_required");
   return (
-    ((inputUtf8Bytes + 2048) * p.inputUsdPerMillion + p.maxTokens * p.outputUsdPerMillion) /
-    1_000_000
+    Math.ceil(
+      (inputUtf8Bytes + 2048) * p.inputUsdPerMillion + p.maxTokens * p.outputUsdPerMillion,
+    ) / 1_000_000
   );
 }
 

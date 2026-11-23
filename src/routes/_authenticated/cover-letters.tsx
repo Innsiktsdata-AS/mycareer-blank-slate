@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { PackageEntryCard } from "@/components/application-package/package-entry-card";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -707,6 +708,8 @@ function CoverLettersPage() {
   return (
     <div className="p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 min-w-0">
       {inputLimits.dialog}
+      {search.application && <PackageEntryCard applicationId={search.application} />}
+      {search.application && <PackageEntryCard applicationId={search.application} />}
       <div className="min-w-0">
         <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
           <Sparkles className="h-5 w-5 sm:h-6 sm:w-6 text-primary shrink-0" /> Søknader

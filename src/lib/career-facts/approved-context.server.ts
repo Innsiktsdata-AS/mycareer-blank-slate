@@ -1,3 +1,17 @@
+/** Narrow read port avoids pretending the SDK's dynamic-select result is statically complete. */
+type ReadQuery = {
+  eq(column: string, value: unknown): ReadQuery;
+  not(column: string, operator: string, value: unknown): ReadQuery;
+  in(column: string, values: unknown[]): ReadQuery;
+  order(column: string, options: { ascending: boolean }): ReadQuery;
+  range(
+    from: number,
+    to: number,
+  ): PromiseLike<{ data: unknown[] | null; error: unknown; count: number | null }>;
+};
+type ReadClient = {
+  from(table: string): { select(columns: string, options: { count: "exact" }): ReadQuery };
+};
 /** Complete, user-scoped approved context; never raw import/document text. */
 import {
   isUserConfirmedFact,
@@ -48,32 +62,44 @@ export type ApprovedCareerContext = {
 
 /** Supabase's row cap is not a completeness guarantee. Fail closed on every page. */
 export async function readAllUserRows<T>(
-  client: any,
+  client: unknown,
   table: string,
   userId: string,
   select: string,
-  apply: (query: any) => any = (q) => q,
+  apply: (query: ReadQuery) => ReadQuery = (q) => q,
 ): Promise<T[]> {
   const result: T[] = [];
   const seen = new Set<string>();
   let expected: number | null = null;
   for (let offset = 0; ;) {
     const { data, error, count } = await apply(
-      client.from(table).select(select, { count: "exact" }).eq("user_id", userId),
+      (client as ReadClient).from(table).select(select, { count: "exact" }).eq("user_id", userId),
     )
       .order("id", { ascending: true })
       .range(offset, offset + PAGE_SIZE - 1);
-    if (error || !Array.isArray(data) || !Number.isSafeInteger(count) || count < 0)
+    if (
+      error ||
+      !Array.isArray(data) ||
+      typeof count !== "number" ||
+      !Number.isSafeInteger(count) ||
+      count < 0
+    )
       throw new Error(`approved_context_read_failed:${table}`);
     if (expected !== null && expected !== count)
       throw new Error(`approved_context_unstable_read:${table}`);
-    const totalCount = Number(count);
+    const totalCount: number = Number(count);
     expected = totalCount;
     for (const row of data) {
-      if (typeof row.id !== "string" || seen.has(row.id))
+      if (
+        !row ||
+        typeof row !== "object" ||
+        !("id" in row) ||
+        typeof row.id !== "string" ||
+        seen.has(row.id)
+      )
         throw new Error(`approved_context_unstable_read:${table}`);
       seen.add(row.id);
-      result.push(row);
+      result.push(row as T);
     }
     offset += data.length;
     if (offset === totalCount) return result;
@@ -93,7 +119,7 @@ function roleOf(atom: RichAtom, atoms: Map<string, RichAtom>): string | null {
   return null;
 }
 
-export async function readApprovedCareerRows(client: any, userId: string) {
+export async function readApprovedCareerRows(client: unknown, userId: string) {
   const [atoms, proposals, links] = await Promise.all([
     readAllUserRows<RichAtom>(
       client,
@@ -146,7 +172,7 @@ export async function readApprovedCareerRows(client: any, userId: string) {
 }
 
 export async function loadApprovedCareerContext(
-  client: any,
+  client: unknown,
   userId: string,
 ): Promise<ApprovedCareerContext> {
   const { atoms, approved, sources } = await readApprovedCareerRows(client, userId);

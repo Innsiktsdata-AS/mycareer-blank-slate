@@ -236,7 +236,7 @@ function GeneralGeneratedCard({ userId }: { userId: string }) {
                 {count > 0 && <Badge variant="secondary" className="text-[10px]">{count}</Badge>}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Bygges fra Karriereoversikten via CV-bygger. Skriv på ett språk og oversett automatisk til det andre.
+                Bygges fra Karriereoversikten via CV-bygger. Velg språk og godkjenn en egen versjon for hvert språk.
               </p>
             </div>
             <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -439,20 +439,10 @@ function LangAndTranslatePanel({
           </label>
         </RadioGroup>
       </div>
-      <label className="flex items-start gap-2 text-sm cursor-pointer">
-        <Checkbox
-          checked={translate}
-          onCheckedChange={(v) => setTranslate(!!v)}
-          className="mt-0.5"
-        />
-        <span>
-          Oversett automatisk til <strong>{otherLang}</strong> med formelt
-          forretningsspråk, så begge versjoner holdes synkronisert.
-        </span>
-      </label>
+      <p className="text-xs text-muted-foreground">Velg språk for denne CV-versjonen. En ny versjon på det andre språket kontrolleres og godkjennes separat.</p>
       {helper && <p className="text-xs text-muted-foreground">{helper}</p>}
       <Button asChild size="sm">
-        <Link to="/cv-builder" search={search as any}>
+        <Link to="/cv-builder" search={{...search,translate:false} as any}>
           <Sparkles className="h-3.5 w-3.5 mr-1" />
           {ctaLabel}
         </Link>

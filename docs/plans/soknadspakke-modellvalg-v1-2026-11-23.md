@@ -1,6 +1,6 @@
 # Oppgavespesifikke modellprofiler for søknadspakken
 
-Versjon 1.0 · 23. november 2026 · Gjennomføringsmandat fra Henrik samme dag
+Versjon 1.1 · 23. november 2026 · Gjennomføringsmandat fra Henrik samme dag
 
 Henrik har gitt klarsignal til modellvalg ut fra funksjonalitet/pris og videre implementering gjennom testing. Dette er nye profiler for søknadspakken. Dagens generelle CV- og brevgenerator skiftes ikke globalt. Produksjonsmigrering/publisering og eventuell overtakelse av backendoppgaver fra Lovable omfattes ikke av et automatisk generelt mandat.
 
@@ -13,7 +13,7 @@ Henrik har gitt klarsignal til modellvalg ut fra funksjonalitet/pris og videre i
 | Målrettede spørsmål | Claude Sonnet 5.5 | 4 000 | Kort, relevant sparring uten oppdiktede tall eller gjentatte spørsmål. |
 | Selskapsresearch | Claude Haiku 5.5 | 5 000 | Tilgjengelige kildeopplysninger, med dato og tydelig begrenset research uten tilkoblet søkeadapter. |
 | CV-utkast | Claude Sonnet 5.5 | 14 000 | God tekst og streng struktur med plass til dokumentblokker, belegg og intern tenking. |
-| Påstandskontroll | Claude Sonnet 5.5 | 4 000 per avgrenset kall | Deterministiske regler først; sterkere vurdering der teksten kan overdrive grunnlaget. |
+| Påstandskontroll | Claude Sonnet 5.5 | 8 000 per avgrenset kall | Deterministiske regler først; sterkere vurdering der teksten kan overdrive grunnlaget. |
 | Kritisk helhetsvurdering | Claude Opus 5.5 | 6 000 | En avgrenset ekstra kvalitetskontroll av relevans, troverdighet og argumentasjon. |
 | Søknadsbrev | Claude Sonnet 5.5 | 5 000 | Personlig motivasjon og ett hovedspor; skjemavalidering og kildekontroll etterpå. |
 | Brukerstyrt omskriving | Claude Sonnet 5.5 | 8 000 | Bevarer bekreftede fakta og låser, med ny kontroll etter endring. |
@@ -26,10 +26,14 @@ Offisielle standardpriser kontrollert 23.11.2026, USD per million input-/outputt
 
 Første interne hardgrense settes til 2 USD og maksimalt 24 modellkall per pakke, samlet over revisjoner. Dette er et teknisk vern, ikke utsalgspris. Research bruker den rimelige modellen på tilgjengelige kildeopplysninger. Native nettsøk er av som standard: antall søk begrenser ikke alene kostnaden ved providerens interne modellrunder. En separat, avgrenset søkeadapter må avklares før dette aktiveres; uten den vises research ærlig som begrenset. En jobb reserverer kostnadsramme atomisk før betalt kall; faktisk forbruk avregnes fra leverandørens usage. Feil med ukjent forbruk frigir ikke reservasjonen som om forsøket var gratis. Eksplisitt nytt budsjett må ikke skjules i retry eller ny revisjon. Maksimalt to forsøk per steg; ingen automatiske ubegrensede forbedringssløyfer.
 
-All klassifisering av datoer, formelle kvalifikasjoner, eierskap, revisjoner og endelig godkjenning håndheves i kode/database. Slike regler får ingen modellkostnad og kan ikke overstyres av høyere modellkvalitet.
+Eierskap, revisjoner, dato-presisjon, budsjett og endelig dokumentgodkjenning håndheves i kode/database. Semantisk tolkning av erfaring, kvalifikasjoner og formuleringer vurderes fortsatt av modellene og brukeren; dette er ikke en garanti mot alle faktafeil.
 
 ## Klargjøring og teststatus
 
-Ny oppgavespesifikk policy er skrevet; den er ikke aktivert i produksjon. Modellene er funnet i offisiell dokumentasjon, men deres tilgjengelighet med prosjektets faktiske API-konto er ennå ikke prøvd. API-nøkkel finnes ikke i agentens lokale runtime. Henrik er spurt tidlig om sikker tilkobling av en egen testnøkkel eller et eksisterende isolert testprosjekt; nøkkelen skal aldri limes inn i chat.
+Policyversjon `2026-11-23.2` er implementert og testet lokalt. Alle tre modell-ID-ene er bekreftet tilgjengelige med Henriks egen, privat lagrede testnøkkel. Ekte tester er kjørt på syntetiske profiler: norsk stillingstilpasset CV og brev med brukerretting, samt generell engelsk CV uten annonse. Begge løp er vurdert, konkret godkjent i testen og eksportert som kontrollerte Word-filer. Produksjonen er ikke endret.
 
-Uavhengig implementering og syntetiske tester fortsetter mens dette avklares. Ingen fake-modelltest skal rapporteres som bestått ekte AI-kall. Nye profiler bruker adaptive thinking/effort og sender ikke samplingparametre som modellene avviser. Maks svartokens inkluderer også tenkebudsjett; et avbrutt/ufullstendig svar kan ikke godkjennes.
+Påstandskontrollen ble økt fra 4 000 til 8 000 tokens etter at et ekte brevsvar stoppet på tokenbegrensningen. Ufullstendige svar avvises. En kontroll som finner et annet godkjent belegg enn forfatterens referanser gir nå en synlig henvisningsfeil, fremfor å forveksle dette med ødelagt JSON. Maks én automatisk retting per generert versjon; deretter må brukeren eventuelt redigere eller ta stilling. Låser beskytter teksten, men fritar den ikke for kontroll.
+
+Målte kostnader i ferdige testpakker, inklusive forsøks-/rettingsrunder innen pakken: 0,583958 USD for norsk CV og brev (15 kall), 0,227784 USD for generell engelsk CV (7 kall). Dette er små syntetiske profiler, ikke prisgarantier for alle brukere. En tidligere feilsøkingspakke kommer i tillegg; se leveranserapporten. Researchprofilen er klargjort, men ekstern nettsøk-research er ikke aktivert.
+
+[Leveranse, avgrensninger og driftssteg](../operations/soknadspakke-testleveranse-v1-2026-11-23.md).

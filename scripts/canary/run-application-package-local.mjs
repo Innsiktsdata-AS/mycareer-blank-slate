@@ -52,3 +52,5 @@ execute(readFileSync(new URL("./application-package-storage-tests.sql", import.m
 execute(readFileSync(new URL("./application-package-queue-tests.sql", import.meta.url), "utf8"));
 
 execute(readFileSync(new URL("./application-package-fact-tests.sql", import.meta.url), "utf8"));
+
+execute(readFileSync(new URL("./application-package-document-tests.sql", import.meta.url), "utf8"));

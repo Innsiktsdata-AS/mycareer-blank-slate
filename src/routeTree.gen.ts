@@ -103,6 +103,7 @@ import { Route as ApiAiIntegrationsSetupSessionRouteImport } from './routes/api/
 import { Route as ApiCvAtomizationJobsRouteImport } from './routes/api/cv/atomization-jobs'
 import { Route as ApiCvGenerationsRouteImport } from './routes/api/cv/generations'
 import { Route as ApiCvProposeCvAtomsRouteImport } from './routes/api/cv/propose-cv-atoms'
+import { Route as ApiInternalApplicationPackageWorkerRouteImport } from './routes/api/internal/application-package-worker'
 import { Route as ApiInternalCvGenerationWorkerRouteImport } from './routes/api/internal/cv-generation-worker'
 import { Route as ApiInternalLinkedinImportWorkerRouteImport } from './routes/api/internal/linkedin-import-worker'
 import { Route as ApiInternalLinkedinReconciliationWorkerRouteImport } from './routes/api/internal/linkedin-reconciliation-worker'
@@ -116,6 +117,7 @@ import { Route as RekruttererundersokelseResultaterIndexRouteImport } from './ro
 import { Route as RekruttererundersokelseResultaterFullRouteImport } from './routes/rekruttererundersokelse.resultater.full'
 import { Route as SelskapsanalyseAnalysedatabaseIndexRouteImport } from './routes/selskapsanalyse.analysedatabase.index'
 import { Route as SelskapsanalyseAnalysedatabaseIdRouteImport } from './routes/selskapsanalyse.analysedatabase.$id'
+import { Route as AuthenticatedApplicationsIdPakkeRouteImport } from './routes/_authenticated/applications/$id_.pakke'
 import { Route as AuthenticatedNettverkAktiviteterIndexRouteImport } from './routes/_authenticated/nettverk.aktiviteter.index'
 import { Route as AuthenticatedNettverkKontakterIndexRouteImport } from './routes/_authenticated/nettverk.kontakter.index'
 import { Route as AuthenticatedNettverkKontakterIdRouteImport } from './routes/_authenticated/nettverk.kontakter.$id'
@@ -673,6 +675,12 @@ const ApiCvProposeCvAtomsRoute = ApiCvProposeCvAtomsRouteImport.update({
   path: '/api/cv/propose-cv-atoms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalApplicationPackageWorkerRoute =
+  ApiInternalApplicationPackageWorkerRouteImport.update({
+    id: '/api/internal/application-package-worker',
+    path: '/api/internal/application-package-worker',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInternalCvGenerationWorkerRoute =
   ApiInternalCvGenerationWorkerRouteImport.update({
     id: '/api/internal/cv-generation-worker',
@@ -745,6 +753,12 @@ const SelskapsanalyseAnalysedatabaseIdRoute =
     id: '/analysedatabase/$id',
     path: '/analysedatabase/$id',
     getParentRoute: () => SelskapsanalyseRoute,
+  } as any)
+const AuthenticatedApplicationsIdPakkeRoute =
+  AuthenticatedApplicationsIdPakkeRouteImport.update({
+    id: '/applications/$id_/pakke',
+    path: '/applications/$id/pakke',
+    getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedNettverkAktiviteterIndexRoute =
   AuthenticatedNettverkAktiviteterIndexRouteImport.update({
@@ -997,6 +1011,7 @@ export interface FileRoutesByFullPath {
   '/api/cv/atomization-jobs': typeof ApiCvAtomizationJobsRouteWithChildren
   '/api/cv/generations': typeof ApiCvGenerationsRouteWithChildren
   '/api/cv/propose-cv-atoms': typeof ApiCvProposeCvAtomsRoute
+  '/api/internal/application-package-worker': typeof ApiInternalApplicationPackageWorkerRoute
   '/api/internal/cv-generation-worker': typeof ApiInternalCvGenerationWorkerRoute
   '/api/internal/linkedin-import-worker': typeof ApiInternalLinkedinImportWorkerRoute
   '/api/internal/linkedin-reconciliation-worker': typeof ApiInternalLinkedinReconciliationWorkerRoute
@@ -1026,6 +1041,7 @@ export interface FileRoutesByFullPath {
   '/api/ai-integrations/': typeof ApiAiIntegrationsIndexRoute
   '/rekruttererundersokelse/resultater/': typeof RekruttererundersokelseResultaterIndexRoute
   '/selskapsanalyse/analysedatabase/': typeof SelskapsanalyseAnalysedatabaseIndexRoute
+  '/applications/$id/pakke': typeof AuthenticatedApplicationsIdPakkeRoute
   '/nettverk/kontakter/$id': typeof AuthenticatedNettverkKontakterIdRoute
   '/nettverk/kontakter/import': typeof AuthenticatedNettverkKontakterImportRoute
   '/nettverk/muligheter/$id': typeof AuthenticatedNettverkMuligheterIdRoute
@@ -1131,6 +1147,7 @@ export interface FileRoutesByTo {
   '/api/cv/atomization-jobs': typeof ApiCvAtomizationJobsRouteWithChildren
   '/api/cv/generations': typeof ApiCvGenerationsRouteWithChildren
   '/api/cv/propose-cv-atoms': typeof ApiCvProposeCvAtomsRoute
+  '/api/internal/application-package-worker': typeof ApiInternalApplicationPackageWorkerRoute
   '/api/internal/cv-generation-worker': typeof ApiInternalCvGenerationWorkerRoute
   '/api/internal/linkedin-import-worker': typeof ApiInternalLinkedinImportWorkerRoute
   '/api/internal/linkedin-reconciliation-worker': typeof ApiInternalLinkedinReconciliationWorkerRoute
@@ -1160,6 +1177,7 @@ export interface FileRoutesByTo {
   '/api/ai-integrations': typeof ApiAiIntegrationsIndexRoute
   '/rekruttererundersokelse/resultater': typeof RekruttererundersokelseResultaterIndexRoute
   '/selskapsanalyse/analysedatabase': typeof SelskapsanalyseAnalysedatabaseIndexRoute
+  '/applications/$id/pakke': typeof AuthenticatedApplicationsIdPakkeRoute
   '/nettverk/kontakter/$id': typeof AuthenticatedNettverkKontakterIdRoute
   '/nettverk/kontakter/import': typeof AuthenticatedNettverkKontakterImportRoute
   '/nettverk/muligheter/$id': typeof AuthenticatedNettverkMuligheterIdRoute
@@ -1271,6 +1289,7 @@ export interface FileRoutesById {
   '/api/cv/atomization-jobs': typeof ApiCvAtomizationJobsRouteWithChildren
   '/api/cv/generations': typeof ApiCvGenerationsRouteWithChildren
   '/api/cv/propose-cv-atoms': typeof ApiCvProposeCvAtomsRoute
+  '/api/internal/application-package-worker': typeof ApiInternalApplicationPackageWorkerRoute
   '/api/internal/cv-generation-worker': typeof ApiInternalCvGenerationWorkerRoute
   '/api/internal/linkedin-import-worker': typeof ApiInternalLinkedinImportWorkerRoute
   '/api/internal/linkedin-reconciliation-worker': typeof ApiInternalLinkedinReconciliationWorkerRoute
@@ -1300,6 +1319,7 @@ export interface FileRoutesById {
   '/api/ai-integrations/': typeof ApiAiIntegrationsIndexRoute
   '/rekruttererundersokelse/resultater/': typeof RekruttererundersokelseResultaterIndexRoute
   '/selskapsanalyse/analysedatabase/': typeof SelskapsanalyseAnalysedatabaseIndexRoute
+  '/_authenticated/applications/$id_/pakke': typeof AuthenticatedApplicationsIdPakkeRoute
   '/_authenticated/nettverk/kontakter/$id': typeof AuthenticatedNettverkKontakterIdRoute
   '/_authenticated/nettverk/kontakter/import': typeof AuthenticatedNettverkKontakterImportRoute
   '/_authenticated/nettverk/muligheter/$id': typeof AuthenticatedNettverkMuligheterIdRoute
@@ -1411,6 +1431,7 @@ export interface FileRouteTypes {
     | '/api/cv/atomization-jobs'
     | '/api/cv/generations'
     | '/api/cv/propose-cv-atoms'
+    | '/api/internal/application-package-worker'
     | '/api/internal/cv-generation-worker'
     | '/api/internal/linkedin-import-worker'
     | '/api/internal/linkedin-reconciliation-worker'
@@ -1440,6 +1461,7 @@ export interface FileRouteTypes {
     | '/api/ai-integrations/'
     | '/rekruttererundersokelse/resultater/'
     | '/selskapsanalyse/analysedatabase/'
+    | '/applications/$id/pakke'
     | '/nettverk/kontakter/$id'
     | '/nettverk/kontakter/import'
     | '/nettverk/muligheter/$id'
@@ -1545,6 +1567,7 @@ export interface FileRouteTypes {
     | '/api/cv/atomization-jobs'
     | '/api/cv/generations'
     | '/api/cv/propose-cv-atoms'
+    | '/api/internal/application-package-worker'
     | '/api/internal/cv-generation-worker'
     | '/api/internal/linkedin-import-worker'
     | '/api/internal/linkedin-reconciliation-worker'
@@ -1574,6 +1597,7 @@ export interface FileRouteTypes {
     | '/api/ai-integrations'
     | '/rekruttererundersokelse/resultater'
     | '/selskapsanalyse/analysedatabase'
+    | '/applications/$id/pakke'
     | '/nettverk/kontakter/$id'
     | '/nettverk/kontakter/import'
     | '/nettverk/muligheter/$id'
@@ -1684,6 +1708,7 @@ export interface FileRouteTypes {
     | '/api/cv/atomization-jobs'
     | '/api/cv/generations'
     | '/api/cv/propose-cv-atoms'
+    | '/api/internal/application-package-worker'
     | '/api/internal/cv-generation-worker'
     | '/api/internal/linkedin-import-worker'
     | '/api/internal/linkedin-reconciliation-worker'
@@ -1713,6 +1738,7 @@ export interface FileRouteTypes {
     | '/api/ai-integrations/'
     | '/rekruttererundersokelse/resultater/'
     | '/selskapsanalyse/analysedatabase/'
+    | '/_authenticated/applications/$id_/pakke'
     | '/_authenticated/nettverk/kontakter/$id'
     | '/_authenticated/nettverk/kontakter/import'
     | '/_authenticated/nettverk/muligheter/$id'
@@ -1769,6 +1795,7 @@ export interface RootRouteChildren {
   ApiCvAtomizationJobsRoute: typeof ApiCvAtomizationJobsRouteWithChildren
   ApiCvGenerationsRoute: typeof ApiCvGenerationsRouteWithChildren
   ApiCvProposeCvAtomsRoute: typeof ApiCvProposeCvAtomsRoute
+  ApiInternalApplicationPackageWorkerRoute: typeof ApiInternalApplicationPackageWorkerRoute
   ApiInternalCvGenerationWorkerRoute: typeof ApiInternalCvGenerationWorkerRoute
   ApiInternalLinkedinImportWorkerRoute: typeof ApiInternalLinkedinImportWorkerRoute
   ApiInternalLinkedinReconciliationWorkerRoute: typeof ApiInternalLinkedinReconciliationWorkerRoute
@@ -2459,6 +2486,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCvProposeCvAtomsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/application-package-worker': {
+      id: '/api/internal/application-package-worker'
+      path: '/api/internal/application-package-worker'
+      fullPath: '/api/internal/application-package-worker'
+      preLoaderRoute: typeof ApiInternalApplicationPackageWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/internal/cv-generation-worker': {
       id: '/api/internal/cv-generation-worker'
       path: '/api/internal/cv-generation-worker'
@@ -2549,6 +2583,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/selskapsanalyse/analysedatabase/$id'
       preLoaderRoute: typeof SelskapsanalyseAnalysedatabaseIdRouteImport
       parentRoute: typeof SelskapsanalyseRoute
+    }
+    '/_authenticated/applications/$id_/pakke': {
+      id: '/_authenticated/applications/$id_/pakke'
+      path: '/applications/$id/pakke'
+      fullPath: '/applications/$id/pakke'
+      preLoaderRoute: typeof AuthenticatedApplicationsIdPakkeRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/nettverk/aktiviteter/': {
       id: '/_authenticated/nettverk/aktiviteter/'
@@ -2865,6 +2906,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedOfferAnalysisIndexRoute: typeof AuthenticatedOfferAnalysisIndexRoute
   AuthenticatedOnboardingIndexRoute: typeof AuthenticatedOnboardingIndexRoute
   AuthenticatedVurderingAvArbeidsgivereIndexRoute: typeof AuthenticatedVurderingAvArbeidsgivereIndexRoute
+  AuthenticatedApplicationsIdPakkeRoute: typeof AuthenticatedApplicationsIdPakkeRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -2942,6 +2984,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedOnboardingIndexRoute: AuthenticatedOnboardingIndexRoute,
   AuthenticatedVurderingAvArbeidsgivereIndexRoute:
     AuthenticatedVurderingAvArbeidsgivereIndexRoute,
+  AuthenticatedApplicationsIdPakkeRoute: AuthenticatedApplicationsIdPakkeRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
@@ -3069,6 +3112,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCvAtomizationJobsRoute: ApiCvAtomizationJobsRouteWithChildren,
   ApiCvGenerationsRoute: ApiCvGenerationsRouteWithChildren,
   ApiCvProposeCvAtomsRoute: ApiCvProposeCvAtomsRoute,
+  ApiInternalApplicationPackageWorkerRoute:
+    ApiInternalApplicationPackageWorkerRoute,
   ApiInternalCvGenerationWorkerRoute: ApiInternalCvGenerationWorkerRoute,
   ApiInternalLinkedinImportWorkerRoute: ApiInternalLinkedinImportWorkerRoute,
   ApiInternalLinkedinReconciliationWorkerRoute:
