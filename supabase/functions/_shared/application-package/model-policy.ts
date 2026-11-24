@@ -1,10 +1,11 @@
 // Versioned task policy. Existing general-CV/letter task profiles are untouched.
-export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-23.3";
+export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-24.1";
 export const PACKAGE_BUDGET_USD = 2;
 export const PACKAGE_MAX_MODEL_CALLS = 24;
 export const PACKAGE_MAX_ATTEMPTS_PER_STEP = 2;
 
 export type PackageModelTask =
+  | "answer_refinement"
   | "ad_analysis"
   | "matching"
   | "questions"
@@ -32,6 +33,13 @@ const balanced = { modelId: "claude-sonnet-5-5", inputUsdPerMillion: 2, outputUs
 const critical = { modelId: "claude-opus-5-5", inputUsdPerMillion: 4, outputUsdPerMillion: 20 };
 
 export const PACKAGE_MODEL_POLICIES: Record<PackageModelTask, Policy> = {
+  answer_refinement: {
+    ...fast,
+    taskKey: "application_package_answer_refinement",
+    maxTokens: 8000,
+    effort: "low",
+    maxWebSearches: 0,
+  },
   ad_analysis: {
     ...fast,
     taskKey: "application_package_ad_analysis",
@@ -106,7 +114,9 @@ export function packageProfileSpec(task: PackageModelTask) {
     prompt_version: "1.0.0",
     max_tokens: policy.maxTokens,
     request_options: {
-      thinking: { type: task === "ad_analysis" ? "disabled" : "adaptive" },
+      thinking: {
+        type: ["ad_analysis", "answer_refinement"].includes(task) ? "disabled" : "adaptive",
+      },
       output_config: { effort: policy.effort },
       ...(policy.maxWebSearches
         ? {

@@ -17,7 +17,7 @@ describe("oppgavespesifikk kvalitet og kostnad", () => {
   });
   it("holder dyreste modell til den kritiske vurderingen og alle oppgaver eksplisitte", () => {
     const tasks = Object.keys(PACKAGE_MODEL_POLICIES) as PackageModelTask[];
-    expect(tasks).toHaveLength(9);
+    expect(tasks).toHaveLength(10);
     expect(tasks.filter((t) => PACKAGE_MODEL_POLICIES[t].modelId.includes("opus"))).toEqual([
       "assessment",
     ]);

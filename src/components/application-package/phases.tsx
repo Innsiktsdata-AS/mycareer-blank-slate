@@ -34,8 +34,13 @@ function useCommandSender(onCommand: (command: PackageCommand) => Promise<void>)
       return false;
     }
     setError(null);
-    await onCommand(parsed.data);
-    return true;
+    try {
+      await onCommand(parsed.data);
+      return true;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Handlingen kunne ikke fullføres.");
+      return false;
+    }
   };
   return { send, error };
 }

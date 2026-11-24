@@ -1,10 +1,10 @@
 # Søknadspakke: brukerstyrt gjennomgang av treff og svar
 
-Versjon 3.0 · 24. november 2026 · Gjennomgått løsningsforslag, ikke implementert
+Versjon 3.1 · 24. november 2026 · Godkjent av Henrik; implementert lokalt med kontrakt 1.2
 
 Dette tillegget konkretiserer Henriks gjennomgang av egenbrukertesten: brukeren skal kunne korrigere og supplere høydepunkter og treff, svare på ett spørsmål om gangen og godkjenne AI-forslag til formulering og klassifisering etter hvert svar. Det bygger på [implementeringsplan v2](soknadspakke-implementeringsplan-v2-2026-11-23.md) og erstatter beskrivelsen av den lange samlede spørsmålsflaten. Eksisterende fem hovedfaser og faktaregler beholdes.
 
-## Hva som faktisk finnes
+## Utgangspunkt før gjennomføring
 
 Gjennomgått lokal kode: `2cdd0c9`, gren `codex/egenbruker-test-2026-11-23`. `MatchingPhase` i `src/components/application-package/package-workspace.tsx` viser høydepunkter som avkrysningsvalg, treff som lesetekst og alle spørsmål samtidig. Faktagrunnlaget vises to ganger. Svar ligger i komponenttilstand frem til samlet `submitAnswers`. Etter samlet innsending foreslår `fact_changes` nye fakta; `confirmFactChanges` gir eksplisitt bekreftelse og tillater redigering. Dette oppfyller ikke kravene nedenfor.
 
@@ -44,19 +44,21 @@ Vis valgte fremhevinger, godkjente formuleringer, nye/rettede fakta og det som f
 
 ## Klassifisering og hva godkjenningen betyr
 
+**Henriks bindende presisering ved godkjenning:** Brukerbekreftelse er tilstrekkelig til at kompetanse, resultater, sertifiseringer/løyver og erfaring kan brukes i CV og søknadsbrev. Det kreves ikke eksternt dokument, resultatrapport eller tredjepartsbekreftelse. Opplysningen merkes internt som «Brukerbekreftet». Dokumentasjon kan knyttes til senere, for eksempel sertifikat, resultatrapport eller referat fra leder, kunde eller partner. Det styrker kildegrunnlaget for samme opplysning og bevarer brukerbekreftelsen og historikken. Manglende vedlegg betyr ikke manglende kompetanse eller ugyldig kvalifikasjon. Kjente utløpsdatoer og det brukeren faktisk bekrefter skal fortsatt gjengis presist.
+
 | Opplysning | Bruk og kontroll |
 |---|---|
 | Erfaring/ansvar | Behold riktig rolle, eget bidrag og kjent periode. Profilretting knyttes til opprinnelig oppføring og vises som før/etter. |
 | Resultat | Knyttes til riktig erfaring. Kvalitativ effekt er gyldig; tall og datoer skal komme fra brukeren/kilden. Anslag merkes. |
-| Kompetanse | Vis navnet og hvilket godkjent resultat som underbygger faktisk bruk. Mangler belegg, foreslå en konkret avklaring; ikke opprett ferdighet automatisk fra et kurs eller en påstand. |
+| Kompetanse | Direkte brukerbekreftet kompetanse kan brukes uten vedlagt dokument eller separat resultat. Et konkret brukseksempel kan foreslås for bedre tekst. Kompetanse som AI bare utleder, krever brukerbekreftelse før bruk; automatiske kompetanseforslag fra karrieremateriale følger fortsatt evidensregelen. |
 | Sertifikat/løyve | Behold korrekt betegnelse, eventuell klasse, utsteder og kjent gyldighet. Ukjent gyldighet forblir ukjent og gir ikke påstand om aktuell autorisasjon. |
 | Motivasjon, ønsker og vinkling | Brukes som brukerens innspill til denne søknaden. Det skal ikke gjøres om til tidligere erfaring eller prestasjon. |
 
 «Bruk formuleringen» kan aldri omgå faktagodkjenning. Faktiske karrierepåstander må oppfylle samme godkjenningsregler som ellers. Brukerbekreftet betyr ikke dokumentert eller kontrollert av en tredjepart. Omformulering er heller ikke en ny uavhengig kilde: de opprinnelige stikkordene beholdes med versjon og ordrett sitat. Vesentlige nye påstander som brukeren skriver ved redigering, registreres som ny egenopplysning før ny gjennomgang.
 
-## Kontraktutkast for Codex og Lovable
+## Kontrakt og fordeling for Codex og Lovable
 
-Dette er fremtidige operasjoner, ikke tilgjengelige endepunkter. Dagens kontrakt er 1.1. Neste kontrakt skal versjoneres og være testet før Lovable bygger integrasjonen.
+Operasjonene er nå implementert og testet i lokal kontrakt 1.2. Se [leveranse- og teststatus](../operations/soknadspakke-dialog-v3-teststatus-2026-11-24.md) for faktisk omfang, migrasjon, kontroller og grenser. De er ennå ikke publisert på produksjonsnettsiden.
 
 | Operasjon | Krav til serveren og grensesnittet |
 |---|---|
@@ -64,7 +66,7 @@ Dette er fremtidige operasjoner, ikke tilgjengelige endepunkter. Dagens kontrakt
 | Lagre fremhevingsvalg | Hold prioritering/utelating og begrunnelse atskilt fra kanoniske fakta. Behold valgene når AI-matching oppdateres. |
 | Foreslå formulering og klassifisering | En avgrenset bakgrunnsjobb på en bestemt kildeversjon. Resultatet inneholder formulering og forslag med type, kildeutdrag, rolle-/resultatkobling og eventuell gyldighet. Ingen automatisk godkjenning. |
 | Godkjenn formulering | Bind beslutningen til utkastversjon og forslagets hash. Endret svar gjør det tidligere forslaget utdatert. En sen AI-jobb får ikke overskrive nyere arbeid. |
-| Bekreft eller avvis fakta | Utvid eksisterende eksplisitte godkjenningsflyt til kortkontekst. Bevar service-only skriving, sporbarhet, validering og idempotens. Kompetanse krever eget støttende resultat. Eksisterende feil rettes gjennom før/etter-gjennomgang, ikke direkte fra nettleseren. |
+| Bekreft eller avvis fakta | Utvid eksisterende eksplisitte godkjenningsflyt til kortkontekst. Bevar service-only skriving, sporbarhet, validering og idempotens. Direkte brukerbekreftet kompetanse trenger ikke separat resultat eller dokument. Eksisterende feil rettes gjennom før/etter-gjennomgang, ikke direkte fra nettleseren. |
 | Oppdater treff | Kjør ny samlet vurdering når relevante godkjente fakta endres. Vis gammel/ny vurdering med begrunnelse; ikke kjør ved ren navigering eller utkastlagring. |
 | Fullfør gjennomgangen | Valider nødvendige svar og godkjenninger på én konsistent versjon; gi serverbestemt neste steg. Gjenbruk eksisterende CV-/brevkontroller og versjonshistorikk. |
 

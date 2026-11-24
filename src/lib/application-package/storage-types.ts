@@ -11,6 +11,7 @@ import type {
   PackageIntake,
   ApplicationPackageView,
   PackageBlock,
+  PackageDialog,
 } from "./contract";
 /** Database adapter types until the production schema is migrated and generated types refreshed. */
 export type PackageDb = SupabaseClient;
@@ -19,8 +20,11 @@ export type StoredFactChange = PackageFactChange & {
   atomId?: string;
 };
 export type PackageWorkflow = {
+  dialog?: PackageDialog;
+  dialogMatchingHash?: string | null;
   analysis?: AdAnalysis;
   matching?: PackageMatching;
+  previousMatching?: PackageMatching;
   questions?: PackageQuestion[];
   answers?: PackageAnswer[];
   selectedFactIds?: string[];

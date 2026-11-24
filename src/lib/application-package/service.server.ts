@@ -56,8 +56,32 @@ export async function basisFor(db: PackageDb, p: PackageRow): Promise<PackageBas
     selectedFactIds: p.workflow.selectedFactIds ?? data.snapshot.selectedFactIds,
     analysis: p.workflow.analysis,
     matching: p.workflow.matching,
-    questions: p.workflow.questions ?? [],
-    answers: p.workflow.answers ?? [],
+    questions: [
+      ...(p.workflow.questions ?? []),
+      ...(p.workflow.dialog?.items
+        .filter((i) => i.target === "requirement")
+        .map((i) => ({
+          key: i.key,
+          kind: "unregistered_experience" as const,
+          text: "Brukerens innspill til kravet",
+          why: "",
+          required: false,
+          factIds: [],
+          requirementIds: [i.targetId],
+        })) ?? []),
+    ],
+    answers: [
+      ...(p.workflow.answers ?? []),
+      ...(p.workflow.dialog?.items
+        .filter(
+          (i) => i.target === "requirement" && ["no_experience", "unsure"].includes(i.disposition),
+        )
+        .map((i) => ({
+          key: i.key,
+          text: i.text,
+          disposition: i.disposition as "no_experience" | "unsure",
+        })) ?? []),
+    ],
   };
 }
 export async function documentVersions(
@@ -157,7 +181,9 @@ export async function packageView(db: PackageDb, p: PackageRow): Promise<Applica
   const shownRun = active || failed;
   let basis: PackageBasis | null = null;
   if (p.current_revision > 0) basis = await basisFor(db, p);
+  if (basis && w.dialog) basis.context = await loadApprovedCareerContext(db, p.user_id);
   return {
+    dialog: w.dialog,
     contractVersion: PACKAGE_CONTRACT_VERSION,
     id: p.id,
     applicationId: p.application_id,
@@ -176,6 +202,7 @@ export async function packageView(db: PackageDb, p: PackageRow): Promise<Applica
     intake: p.intake,
     analysis: w.analysis ?? null,
     matching: w.matching ?? null,
+    previousMatching: w.previousMatching ?? null,
     research: w.research ?? null,
     questions: w.questions ?? [],
     answers: w.answers ?? [],
@@ -221,7 +248,7 @@ export function errorMessage(code: string) {
     )[code] ?? "Steget ble ikke fullført. Lagrede opplysninger er bevart."
   );
 }
-async function commit(
+export async function commit(
   db: PackageDb,
   p: PackageRow,
   c: PackageCommand,
@@ -230,6 +257,9 @@ async function commit(
   enqueue: { step: string; input: Record<string, unknown> } | null = null,
 ) {
   const key = digest(c);
+  const frozen = snapshot
+    ? { ...snapshot, archivedDialog: snapshot.archivedDialog ?? p.workflow.dialog ?? null }
+    : null;
   return rpc(db, "application_package_apply_command", {
     p_package_id: p.id,
     p_user_id: p.user_id,
@@ -237,8 +267,8 @@ async function commit(
     p_operation_key: key,
     p_payload_hash: key,
     p_patch: patch,
-    p_snapshot: snapshot,
-    p_snapshot_hash: snapshot ? digest(snapshot) : null,
+    p_snapshot: frozen,
+    p_snapshot_hash: frozen ? digest(frozen) : null,
     p_enqueue: enqueue,
   });
 }
@@ -288,6 +318,17 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
     if (data?.payload_hash === key) return packageView(db, p);
     throw new Error("package_version_conflict");
   }
+  if (
+    c.command === "saveDialogItem" ||
+    c.command === "proposeDialogItem" ||
+    c.command === "acceptDialogItem" ||
+    c.command === "saveDialogSelection" ||
+    c.command === "finishDialog"
+  ) {
+    const { executeDialogCommand } = await import("./dialog.server");
+    await executeDialogCommand(db, p, c);
+    return packageView(db, await ownPackage(db, p.id, userId));
+  }
   if (c.command === "saveIntake" || c.command === "startAnalysis") {
     const intake = c.command === "saveIntake" ? c.intake : (p.intake as PackageIntake);
     if (!intake) throw new Error("package_intake_required");
@@ -320,6 +361,7 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
       start ? { step: p.purpose === "general" ? "questions" : "ad_analysis", input: {} } : null,
     );
   } else if (c.command === "submitAnswers") {
+    if (p.workflow.dialog?.items.length) throw new Error("package_dialog_use_cards");
     const basis = await basisFor(db, p);
     validateAnswers(basis, c.answers, c.selectedFactIds);
     if (!p.workflow.questions) throw new Error("package_questions_required");
@@ -376,7 +418,8 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
       if (
         fact.key !== original.key ||
         fact.answerKey !== original.answerKey ||
-        fact.sourceQuote !== original.sourceQuote
+        fact.sourceQuote !== original.sourceQuote ||
+        (fact.replacesFactId ?? null) !== (original.replacesFactId ?? null)
       )
         throw new Error("fact_source_cannot_change");
       // Edits are explicit user input; source quote stays bound to original answer.
@@ -394,6 +437,13 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
       p_changes: changes,
     });
   } else if (c.command === "generateCv") {
+    if (
+      p.workflow.dialog &&
+      (!p.workflow.dialog.finalizedHash ||
+        (p.purpose !== "general" &&
+          p.workflow.dialogMatchingHash !== p.workflow.dialog.finalizedHash))
+    )
+      throw new Error("package_dialog_finish_required");
     if (
       (p.purpose !== "general" && !p.workflow.analysis) ||
       !p.workflow.answers ||
@@ -435,7 +485,10 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
         next_action: "wait",
       },
       basis,
-      { step: p.purpose === "general" ? "cv" : "matching", input: { next: "cv" } },
+      {
+        step: p.purpose === "general" || p.workflow.dialog?.finalizedHash ? "cv" : "matching",
+        input: { next: "cv" },
+      },
     );
   } else if (c.command === "generateLetter") {
     if (p.purpose === "general") throw new Error("package_job_required_for_letter");

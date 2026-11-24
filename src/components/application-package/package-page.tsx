@@ -78,14 +78,15 @@ export function PackagePage({
       }
       await query.refetch();
     } catch (e) {
-      setError(
+      const message =
         e instanceof Error && e.message.includes("version_conflict")
           ? "Grunnlaget ble oppdatert. Siden er hentet på nytt; se gjennom før du lagrer igjen."
           : e instanceof Error && e.message.includes("layout_too_long")
             ? "Dokumentet er for langt. Kort ned teksten før du laster ned."
-            : "Handlingen ble ikke fullført. Lagrede opplysninger er bevart.",
-      );
+            : "Handlingen ble ikke fullført. Teksten din er bevart; kontroller valgene og prøv igjen.";
+      setError(message);
       await query.refetch();
+      throw new Error(message);
     } finally {
       setBusy(false);
     }
@@ -95,8 +96,7 @@ export function PackagePage({
       {available.data?.previewMode && (
         <Alert className="my-3">
           <AlertDescription>
-            <strong>Privat testkopi.</strong> Du bruker en kopi av karriereprofilen din på
-            agentmaskinen. Endringer og dokumenter lagres bare i denne testen.
+            <strong>Privat testkopi.</strong> Endringer og dokumenter lagres bare i denne testen.
           </AlertDescription>
         </Alert>
       )}

@@ -99,6 +99,13 @@
       "when": 1795442327809,
       "tag": "0013_application_packages",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795516011551,
+      "tag": "0014_application_package_dialog",
+      "breakpoints": true
     }
   ]
 }

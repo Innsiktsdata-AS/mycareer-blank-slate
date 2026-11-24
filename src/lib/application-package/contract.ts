@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { characterCount } from "@/lib/cover-letter-input";
 
-export const PACKAGE_CONTRACT_VERSION = "1.1";
+export const PACKAGE_CONTRACT_VERSION = "1.2";
 export const PACKAGE_PHASES = [
   "Grunnlag",
   "Treff og spørsmål",
@@ -169,6 +169,7 @@ export const factChangeSchema = z
     answerKey: localId,
     atomType: z.enum([
       "role",
+      "skill",
       "achievement",
       "metric",
       "education",
@@ -195,6 +196,7 @@ export const factChangeSchema = z
       ]),
     ),
     isEstimate: z.boolean(),
+    replacesFactId: id.nullable().optional(),
   })
   .strict()
   .refine(
@@ -209,6 +211,52 @@ export const factChangesSchema = z
   .object({ factChanges: z.array(factChangeSchema).max(15) })
   .strict();
 export type PackageFactChange = z.infer<typeof factChangeSchema>;
+
+export const dialogInputSchema = z
+  .object({
+    key: localId,
+    target: z.enum(["highlight", "requirement", "question", "free"]),
+    targetId: z.string().max(100),
+    intent: z.enum(["wording", "correct", "add"]),
+    replacesFactId: id.nullable(),
+    text: z.string().max(5000),
+    disposition: z.enum([
+      "answered",
+      "unsure",
+      "no_experience",
+      "cannot_quantify",
+      "estimate",
+      "skipped",
+    ]),
+  })
+  .strict();
+export type DialogInput = z.infer<typeof dialogInputSchema>;
+export const dialogProposalSchema = z
+  .object({
+    formulation: z.string().trim().max(3000),
+    facts: z.array(factChangeSchema).max(5),
+    existingFactIds: z.array(id).max(20),
+  })
+  .strict();
+export type DialogProposal = z.infer<typeof dialogProposalSchema>;
+export type DialogItem = DialogInput & {
+  before?: { id: string; type: string | null; content: string } | null;
+  sourceVersion: number;
+  proposal: (DialogProposal & { hash: string; sourceVersion: number; contextHash?: string }) | null;
+  acceptedHash: string | null;
+  history: Array<{
+    text: string;
+    sourceVersion: number;
+    acceptedHash: string | null;
+    formulation?: string;
+    proposalHash?: string;
+  }>;
+};
+export type PackageDialog = {
+  items: DialogItem[];
+  activeKey: string | null;
+  finalizedHash: string | null;
+};
 
 export const documentBlockSchema = z
   .object({
@@ -297,6 +345,7 @@ export type PackageDocumentVersion = {
 };
 
 export type ApplicationPackageView = {
+  dialog?: PackageDialog;
   contractVersion: typeof PACKAGE_CONTRACT_VERSION;
   id: string;
   applicationId: string | null;
@@ -310,10 +359,13 @@ export type ApplicationPackageView = {
   intake: PackageIntake | null;
   analysis: AdAnalysis | null;
   matching: PackageMatching | null;
+  previousMatching?: PackageMatching | null;
   research: PackageResearch | null;
   questions: PackageQuestion[];
   answers: PackageAnswer[];
-  factChanges: Array<PackageFactChange & { status: "pending" | "confirmed" | "excluded" }>;
+  factChanges: Array<
+    PackageFactChange & { status: "pending" | "confirmed" | "excluded"; atomId?: string }
+  >;
   facts: Array<{
     id: string;
     type: string | null;
@@ -332,6 +384,48 @@ export type ApplicationPackageView = {
 };
 
 export const packageCommandSchema = z.discriminatedUnion("command", [
+  z
+    .object({
+      command: z.literal("saveDialogItem"),
+      packageId: id,
+      expectedVersion: z.number().int().nonnegative(),
+      expectedSourceVersion: z.number().int().nonnegative(),
+      item: dialogInputSchema,
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("proposeDialogItem"),
+      packageId: id,
+      expectedVersion: z.number().int().nonnegative(),
+      key: localId,
+      sourceVersion: z.number().int().positive(),
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("acceptDialogItem"),
+      packageId: id,
+      expectedVersion: z.number().int().nonnegative(),
+      key: localId,
+      proposalHash: z.string().regex(/^[0-9a-f]{64}$/),
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("saveDialogSelection"),
+      packageId: id,
+      expectedVersion: z.number().int().nonnegative(),
+      selectedFactIds: z.array(id).max(1000),
+    })
+    .strict(),
+  z
+    .object({
+      command: z.literal("finishDialog"),
+      packageId: id,
+      expectedVersion: z.number().int().nonnegative(),
+    })
+    .strict(),
   z.object({ command: z.literal("createOrResumeGeneralPackage") }).strict(),
   z.object({ command: z.literal("createOrResumePackage"), applicationId: id }).strict(),
   z.object({ command: z.literal("getPackage"), packageId: id }).strict(),

@@ -75,6 +75,39 @@ function client(
 }
 
 describe("felles komplett genereringsgrunnlag", () => {
+  it("brukerbekreftet kompetanse, resultat, sertifikat og erfaring er brukbare uten dokument eller resultatkobling", async () => {
+    const atoms = ["skill", "achievement", "certification", "role"].map((type) =>
+      atom(type, { atom_type: type }),
+    );
+    const before = await loadApprovedCareerContext(client({ career_atoms: atoms }), owner);
+    expect(before.facts.map((f) => f.id).sort()).toEqual(atoms.map((a) => a.id).sort());
+    expect(
+      before.facts.every((f) => f.documentation === "none" && f.attestation === "selvrapportert"),
+    ).toBe(true);
+    const after = await loadApprovedCareerContext(
+      client({
+        career_atoms: atoms,
+        career_atom_sources: [
+          {
+            id: "link",
+            user_id: owner,
+            atom_id: "certification",
+            document_id: "certificate",
+            approved_by: owner,
+          },
+        ],
+        documents: [{ id: "certificate", user_id: owner, deleted_at: null }],
+      }),
+      owner,
+    );
+    expect(after.facts.map((f) => f.id).sort()).toEqual(before.facts.map((f) => f.id).sort());
+    expect(after.facts.find((f) => f.id === "certification")).toMatchObject({
+      documentation: "documented",
+      attestation: "selvrapportert",
+      content: "certification",
+    });
+    expect(after.facts.find((f) => f.id === "skill")?.documentation).toBe("none");
+  });
   it("rollefilteret tar med metrics under prestasjoner og stopper sykliske referanser", () => {
     const rows = [
       atom("role", { atom_type: "role" }),

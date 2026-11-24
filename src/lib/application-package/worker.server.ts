@@ -2,6 +2,8 @@ import type { PackageDb } from "./storage-types";
 import { checkPackageLayout } from "./export.server";
 import { randomUUID } from "node:crypto";
 import { callModel, isModelRuntimeConfigured } from "../ai-model/model.server";
+import { buildDialogPrompt, parseDialogProposal } from "./dialog-prompt.server";
+import { loadApprovedCareerContext } from "../career-facts/approved-context.server";
 import type { ModelCallInput, ModelCallResult } from "../ai-model/types";
 import {
   PACKAGE_MODEL_POLICIES,
@@ -60,22 +62,41 @@ export async function runPackageStep(
     next: { step: string; input: Record<string, unknown> } | null = null,
     error: string | null = null,
   ) =>
-    rpc(db, "application_package_finish_run", {
-      p_run_id: run.id,
-      p_worker_id: worker,
-      p_fence: run.fence,
-      p_result: result,
-      p_workflow_patch: patch,
-      p_phase: phase,
-      p_status: status,
-      p_next_action: nextAction,
-      p_next: next,
-      p_error_code: error,
-      p_cost_usd: cost,
-    });
+    rpc(
+      db,
+      run.input_payload.dialogKey
+        ? "application_package_finish_dialog"
+        : "application_package_finish_run",
+      {
+        p_run_id: run.id,
+        p_worker_id: worker,
+        p_fence: run.fence,
+        p_result: result,
+        p_workflow_patch: patch,
+        p_phase: phase,
+        p_status: status,
+        p_next_action: nextAction,
+        p_next: next,
+        p_error_code: error,
+        p_cost_usd: cost,
+      },
+    );
   try {
     if (!(await port.configured())) throw new Error("model_not_configured");
     const basis = await basisFor(db, p);
+    const dialogItem = run.input_payload.dialogKey
+      ? p.workflow.dialog?.items.find(
+          (i) =>
+            i.key === run.input_payload.dialogKey &&
+            i.sourceVersion === run.input_payload.sourceVersion,
+        )
+      : null;
+    if (run.input_payload.dialogKey && !dialogItem) throw new Error("superseded");
+    if (dialogItem) {
+      basis.context = await loadApprovedCareerContext(db, p.user_id);
+      if (run.input_payload.contextHash && digest(basis.context) !== run.input_payload.contextHash)
+        throw new Error("superseded");
+    }
     const doc = run.input_payload.documentId
       ? (await documentVersions(db, p)).find(
           (d) =>
@@ -110,9 +131,16 @@ export async function runPackageStep(
       if (!cv) throw new Error("package_document_version_conflict");
       basis.approvedCvBlocks = cv.blocks;
     }
-    const prompt = buildPackagePrompt(step, basis, doc?.blocks);
-    const task: PackageModelTask =
-      run.step === "rewrite" ? "rewrite" : step === "fact_changes" ? "questions" : step;
+    const prompt = dialogItem
+      ? buildDialogPrompt(dialogItem, basis)
+      : buildPackagePrompt(step, basis, doc?.blocks);
+    const task: PackageModelTask = dialogItem
+      ? "answer_refinement"
+      : run.step === "rewrite"
+        ? "rewrite"
+        : step === "fact_changes"
+          ? "questions"
+          : step;
     const spec = packageProfileSpec(task);
     const raw = await rpc(db, "internal_ai_get_active_profile", { p_task_key: spec.task_key });
     if (
@@ -171,7 +199,17 @@ export async function runPackageStep(
     if (response.stopReason !== "end_turn") throw new Error("model_response_incomplete");
     let parsed: unknown;
     try {
-      parsed = parsePackageOutput(step, response.text, basis, doc?.blocks);
+      parsed = dialogItem
+        ? parseDialogProposal(
+            response.text,
+            dialogItem,
+            basis.context,
+            run.id,
+            basis.questions?.find(
+              (q) => dialogItem.target === "question" && q.key === dialogItem.targetId,
+            )?.kind,
+          )
+        : parsePackageOutput(step, response.text, basis, doc?.blocks);
     } catch (error) {
       validationDiagnostics =
         error && typeof error === "object" && "issues" in error
@@ -193,7 +231,15 @@ export async function runPackageStep(
       promptHash: digest(prompt),
       outputHash: digest(parsed),
     };
-    if (step === "ad_analysis")
+    if (dialogItem) {
+      await finish(
+        { modelReceipt: receipt, proposal: parsed, contextHash: digest(basis.context) },
+        {},
+        1,
+        "requires_input",
+        "answer_questions",
+      );
+    } else if (step === "ad_analysis")
       await finish({ modelReceipt: receipt }, { analysis: parsed }, 1, "running", "wait", {
         step: "matching",
         input: {},
@@ -204,6 +250,10 @@ export async function runPackageStep(
         { modelReceipt: receipt },
         {
           matching,
+          dialogMatchingHash:
+            run.input_payload.next === "dialog_ready"
+              ? p.workflow.dialog?.finalizedHash
+              : (p.workflow.dialogMatchingHash ?? null),
           research: {
             status: "limited",
             summary:
@@ -214,9 +264,11 @@ export async function runPackageStep(
           },
         },
         run.input_payload.next === "cv" ? 2 : 1,
-        "running",
-        "wait",
-        { step: run.input_payload.next === "cv" ? "cv" : "questions", input: {} },
+        run.input_payload.next === "dialog_ready" ? "requires_input" : "running",
+        run.input_payload.next === "dialog_ready" ? "generate_cv" : "wait",
+        run.input_payload.next === "dialog_ready"
+          ? null
+          : { step: run.input_payload.next === "cv" ? "cv" : "questions", input: {} },
       );
     } else if (step === "questions")
       await finish(

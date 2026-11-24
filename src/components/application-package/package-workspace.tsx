@@ -1,4 +1,5 @@
 // src/components/application-package/package-workspace.tsx
+import { ApplicationPackageDialog } from "./dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -94,7 +95,8 @@ export function ApplicationPackageWorkspace({
       lastServerPhase.current = state.phase;
     }
   }, [state.phase]);
-  const cmd = (c: Record<string, unknown>) => send(onCommand, { packageId: state.id, ...c });
+  const cmd = (c: Record<string, unknown>) =>
+    send(onCommand, { packageId: state.id, ...c }).catch(() => undefined);
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-3 sm:p-6">
@@ -105,11 +107,13 @@ export function ApplicationPackageWorkspace({
         viewing={viewPhase}
         onSelect={setViewPhase}
       />
-      <RunStatus
-        state={state}
-        busy={busy}
-        onRetry={(runId) => cmd({ command: "retryRun", runId })}
-      />
+      {viewPhase !== 1 && (
+        <RunStatus
+          state={state}
+          busy={busy}
+          onRetry={(runId) => cmd({ command: "retryRun", runId })}
+        />
+      )}
 
       <section aria-live="polite" aria-busy={busy} className="flex flex-col gap-4">
         {viewPhase === 0 && (
@@ -122,7 +126,11 @@ export function ApplicationPackageWorkspace({
             onCommand={onCommand}
           />
         )}
-        {viewPhase === 1 && <MatchingPhase state={state} busy={busy} cmd={cmd} />}
+        {state.phase >= 1 && (
+          <div hidden={viewPhase !== 1}>
+            <ApplicationPackageDialog state={state} busy={busy} onCommand={onCommand} />
+          </div>
+        )}
         {viewPhase === 2 &&
           (state.cv ? (
             <ReviewedDocumentPhase doc={state.cv} state={state} busy={busy} onCommand={onCommand} />
