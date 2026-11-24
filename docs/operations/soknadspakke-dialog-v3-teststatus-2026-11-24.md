@@ -1,6 +1,6 @@
 # Søknadspakke: brukerdialog og brukerbekreftelse
 
-Versjon 1.0 · 24. november 2026 · Lokal implementering og test, kontrakt 1.2
+Versjon 1.1 · 24. november 2026 · Lokal implementering og test, kontrakt 1.2
 
 Henrik godkjente dialogplanen med presiseringen om at brukerbekreftelse er tilstrekkelig for kompetanse, resultater, sertifisering/løyve og erfaring. Det er nå tatt inn i prosjektinstruks, prompts, godkjenningsflyt og lokal database. Dokumentasjon og brukerbekreftelse holdes atskilt. Brukerbekreftede opplysninger kan brukes i CV og brev uten vedlegg; en senere dokumentkobling styrker samme opplysning og bevarer bekreftelsen.
 
@@ -42,6 +42,18 @@ Den eksisterende pakken for Senior AI Advisor hos Codento er beholdt. Synlige, e
 Den lokale testen bruker fortsatt samme adresse på port 55340. Produksjon er ikke endret. PDF, bilde og ekstern selskapsresearch er fortsatt utilgjengelige capabilities. Brukeren svarer selv på motivasjon og erfaring, bekrefter opplysninger og godkjenner endelige dokumentversjoner.
 
 ## Samarbeid og kilder
+
+### Rettelser under Henriks gjennomgang
+
+- Kategorimenyen viser hver brukerkategori én gang: Kompetanse, Resultat, Erfaring, Sertifikat/løyve, Kurs, Utdanning og Språk. Underliggende resultat-/erfaringstyper bevares når AI-forslaget godkjennes. Forslaget merkes tydelig og kategoriens betydning forklares. Eksisterende forslag krever ikke et nytt modellkall.
+- Informasjon og manglende kvalifikasjoner har nøytral fremstilling. Rød bakgrunn er reservert for faktiske feil som krever korrigering. Dette er også tatt inn i prosjektinstruksen etter Henriks presisering.
+- Autolagring ved videre skriving mens første lagring pågår brukte et gammelt kildeversjonsnummer. Neste lagring bruker nå versjonen som serveren har kvittert for, bare når den lagrede teksten er identisk med forrige sendte utkast. Urelaterte samtidige endringer gir fortsatt konflikt.
+- Feilen på spørsmål 1 er gjenskapt med et eget diagnosekall: AI svarte med et kompetansetillegg i et motivasjonssvar. Prompten krevde både nye faktatillegg ved `intent=add` og tom faktaliste ved motivasjon. Prompt `2026-11-24.2` gjør disse instruksene gjensidig utelukkende. Faktakontrollen er beholdt og gir nå en mer spesifikk intern diagnose for feilaktige faktatillegg i slike svar.
+- En mislykket jobb med eldre prompt kan få ett nytt forslag under oppdatert prompt uten endring av brukerens svar eller nullstilling av gamle forsøk. Gjentatte forespørsler med samme prompt gjenbruker jobben; aktive jobber samt pakkens kostnads- og kallgrenser beholdes.
+- Retest i Henriks isolerte Codento-pakke fullførte med uendret svartekst og kildeversjon. Nytt forslag har ingen profiltillegg og venter på Henriks valg. Godkjent karrieregrunnlag ble kontrollert uendret. Privat bevis: `artifacts/own-q1-corrected.json`; diagnose med rått modellsvar ligger bare i privat testmiljø, utenfor Git.
+- Etter rettelsene: 82 tester bestått, 8 opt-in-tester utelatt fra standardsuiten. TypeScript, målrettet ESLint og produksjonsbygg bestod. Nettleseren viste deretter alle fem svar lagret og to formuleringer valgt av Henrik; ett faktatillegg ventet fremdeles på hans avgjørelse.
+
+Kilde: Henriks tilbakemeldinger under gjennomgangen 24. november, lokal nettleserkontroll, regresjonstester og avgrenset test mot den virkelige modellen.
 
 Lovable leverte frontendkode i chat etter å ha fått den nye kontrakten, forespørsel `umsg_01m86hp3hgedg919gz055s2tfs`. Codex integrerte og gjennomgikk koden lokalt og rettet blant annet lagring av endringer med samme tekstlengde, dokumentasjonsmerking, håndtering av kvalitative svar og godkjenningstilstander. Backend, SQL, modelladapter og godkjenningsregler er utviklet av Codex. Lovables prosjektfiler og publisering ble ikke endret som del av denne leveransen.
 

@@ -2,6 +2,7 @@ import type { PackageDb, PackageRow } from "./storage-types";
 import type { PackageCommand, DialogItem, PackageDialog } from "./contract";
 import { basisFor, commit, digest } from "./service.server";
 import { loadApprovedCareerContext } from "../career-facts/approved-context.server";
+import { DIALOG_PROMPT_VERSION } from "./dialog-prompt.server";
 
 export const emptyDialog = (): PackageDialog => ({
   items: [],
@@ -102,17 +103,24 @@ export async function executeDialogCommand(db: PackageDb, p: PackageRow, c: Pack
       return;
     const priorRun = await db
       .from("application_package_runs")
-      .select("id")
+      .select("id,status,input_payload")
       .eq("package_id", p.id)
       .eq("user_id", p.user_id)
       .eq("revision", p.current_revision)
       .eq("step", "fact_changes")
       .eq("input_payload->>dialogKey", item.key)
       .eq("input_payload->>sourceVersion", String(item.sourceVersion))
-      .eq("input_payload->>contextHash", contextHash)
-      .limit(1);
+      .eq("input_payload->>contextHash", contextHash);
     if (priorRun.error) throw new Error("package_runs_read_failed");
-    if (priorRun.data?.length) return;
+    // A corrected prompt may recover a failed older run without editing the
+    // user's answer or resetting its attempts. Active/current runs still dedupe;
+    // the existing package-wide call and cost limits apply to every new job.
+    if (
+      priorRun.data?.some(
+        (r) => r.status !== "failed" || r.input_payload.promptVersion === DIALOG_PROMPT_VERSION,
+      )
+    )
+      return;
     dialog.activeKey = item.key;
     if (!item.history.some((h) => h.sourceVersion === item.sourceVersion))
       item.history.push({
@@ -128,7 +136,12 @@ export async function executeDialogCommand(db: PackageDb, p: PackageRow, c: Pack
       null,
       {
         step: "fact_changes",
-        input: { dialogKey: item.key, sourceVersion: item.sourceVersion, contextHash },
+        input: {
+          dialogKey: item.key,
+          sourceVersion: item.sourceVersion,
+          contextHash,
+          promptVersion: DIALOG_PROMPT_VERSION,
+        },
       },
     );
     return;

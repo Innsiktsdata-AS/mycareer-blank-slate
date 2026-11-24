@@ -30,6 +30,8 @@ async function setup() {
   return {
     f,
     send,
+    refresh: async () =>
+      (view = await packageView(f.db, await ownPackage(f.db, view.id, f.userId))),
     get view() {
       return view;
     },
@@ -368,4 +370,75 @@ test("unchanged drafts and repeated proposal requests reuse the original job and
     .eq("revision", s.view.revision)
     .single();
   expect(snapshot.data?.snapshot.archivedDialog.items[0].text).toBe(item.text);
+});
+
+test("a corrected prompt recovers an older failed job once without changing the answer or resetting attempts", async () => {
+  const s = await setup(),
+    { f } = s;
+  const item = {
+    key: "q_motivation",
+    target: "question",
+    targetId: "motivation",
+    intent: "add",
+    replacesFactId: null,
+    text: "Jeg bruker AI daglig.",
+    disposition: "answered",
+  };
+  await s.send({ command: "saveDialogItem", expectedSourceVersion: 0, item });
+  await s.send({ command: "proposeDialogItem", key: item.key, sourceVersion: 1 });
+  expect(
+    await runPackageStep(
+      f.db,
+      { packageId: s.view.id, userId: f.userId },
+      model(s.port, (d) => ({
+        formulation: d.item.text,
+        existingFactIds: [],
+        facts: [fact(d)],
+      })),
+    ),
+  ).toMatchObject({ status: "failed" });
+  const old = await f.db
+    .from("application_package_runs")
+    .select("id,input_payload,attempt")
+    .eq("package_id", s.view.id)
+    .eq("step", "fact_changes")
+    .single();
+  expect(old.error).toBeNull();
+  const { promptVersion: _oldVersion, ...oldInput } = old.data!.input_payload;
+  expect(
+    (
+      await f.db
+        .from("application_package_runs")
+        .update({ input_payload: oldInput })
+        .eq("id", old.data!.id)
+    ).error,
+  ).toBeNull();
+  await s.refresh();
+  await s.send({ command: "proposeDialogItem", key: item.key, sourceVersion: 1 });
+  await s.send({ command: "proposeDialogItem", key: item.key, sourceVersion: 1 });
+  const runs = await f.db
+    .from("application_package_runs")
+    .select("id,attempt,status")
+    .eq("package_id", s.view.id)
+    .eq("step", "fact_changes");
+  expect(runs.data).toHaveLength(2);
+  expect(runs.data!.find((r) => r.id === old.data!.id)?.attempt).toBe(old.data!.attempt);
+  expect(
+    await runPackageStep(
+      f.db,
+      { packageId: s.view.id, userId: f.userId },
+      model(s.port, (d) => ({
+        formulation: d.item.text,
+        existingFactIds: [],
+        facts: [],
+      })),
+    ),
+  ).toMatchObject({ status: "completed" });
+  const latest = await ownPackage(f.db, s.view.id, f.userId);
+  expect(latest.workflow.dialog?.items[0]).toMatchObject({
+    text: item.text,
+    sourceVersion: 1,
+    acceptedHash: null,
+  });
+  expect(latest.workflow.dialog?.items[0].proposal?.facts).toEqual([]);
 });

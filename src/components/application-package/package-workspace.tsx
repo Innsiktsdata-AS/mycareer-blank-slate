@@ -300,7 +300,7 @@ const COVERAGE_META: Record<
   partial: { label: "Delvis", tone: "secondary" },
   unresolved: { label: "Uavklart", tone: "outline" },
   eligibility_unconfirmed: { label: "Påkrevd – ikke bekreftet ennå", tone: "outline" },
-  confirmed_unmet: { label: "Mangler", tone: "destructive" },
+  confirmed_unmet: { label: "Mangler", tone: "outline" },
 };
 
 const DISPOSITIONS: Record<Question["kind"], { value: Disposition; label: string }[]> = {

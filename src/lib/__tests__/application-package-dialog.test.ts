@@ -86,6 +86,47 @@ test("an application formulation must not contain confirmation or upload meta-te
   p.formulation = "Du har oppgitt at du behersker Claude.";
   expect(() => parseDialogProposal(JSON.stringify(p), item, context, "run")).toThrow();
 });
+test("motivation with career background has no conflicting instruction to extract new profile facts", () => {
+  const motivation = { ...item, target: "question" as const, targetId: "motivation" };
+  const basis: PackageBasis = {
+    context,
+    selectedFactIds: [],
+    intake: {
+      purpose: "general",
+      goal: "AI",
+      adText: "",
+      sourceUrl: null,
+      language: "no",
+      linkedin: { choice: "withheld", url: null },
+      photoDocumentId: null,
+      contact: { name: "Kari", email: null, phone: null, location: null },
+      processingConfirmed: true,
+    },
+    questions: [
+      {
+        key: "motivation",
+        kind: "motivation",
+        text: "Hvorfor denne jobben?",
+        why: "Din egen motivasjon",
+        required: true,
+        factIds: [],
+        requirementIds: [],
+      },
+    ],
+  };
+  const prompt = buildDialogPrompt(motivation, basis);
+  expect(prompt.system).toContain("facts MUST be exactly []");
+  expect(prompt.system).not.toContain("propose the newly stated facts");
+  expect(prompt.system).not.toContain("A skill explicitly stated by the user can be PROPOSED");
+  expect(() => parseDialogProposal(output(), motivation, context, "run", "motivation")).toThrow(
+    "dialog_personal_answer_contains_facts",
+  );
+  const result = { formulation: "Jeg behersker Claude.", existingFactIds: [], facts: [] };
+  expect(
+    parseDialogProposal(JSON.stringify(result), motivation, context, "run", "motivation").facts,
+  ).toEqual([]);
+  expect(buildDialogPrompt(item, basis).system).toContain("propose the newly stated facts");
+});
 test("historical raw drafts are preserved for audit but excluded from generation prompts", () => {
   const basis: PackageBasis = {
     intake: {

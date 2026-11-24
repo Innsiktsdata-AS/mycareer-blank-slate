@@ -2,7 +2,11 @@ import type { PackageDb } from "./storage-types";
 import { checkPackageLayout } from "./export.server";
 import { randomUUID } from "node:crypto";
 import { callModel, isModelRuntimeConfigured } from "../ai-model/model.server";
-import { buildDialogPrompt, parseDialogProposal } from "./dialog-prompt.server";
+import {
+  buildDialogPrompt,
+  parseDialogProposal,
+  DIALOG_PROMPT_VERSION,
+} from "./dialog-prompt.server";
 import { loadApprovedCareerContext } from "../career-facts/approved-context.server";
 import type { ModelCallInput, ModelCallResult } from "../ai-model/types";
 import {
@@ -155,7 +159,11 @@ export async function runPackageStep(
       profileId: raw.profile_id,
       taskKey: raw.task_key,
       modelId: raw.model_id,
-      promptVersion: raw.prompt_version + "+package" + PACKAGE_PROMPT_VERSION,
+      promptVersion:
+        raw.prompt_version +
+        "+package" +
+        PACKAGE_PROMPT_VERSION +
+        (dialogItem ? "+dialog" + DIALOG_PROMPT_VERSION : ""),
       maxTokens: raw.max_tokens,
       requestOptions: raw.request_options,
       capabilities: raw.capabilities,

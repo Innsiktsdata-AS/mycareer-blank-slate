@@ -38,6 +38,16 @@ import {
   type PackageFactChange,
   type PackageQuestion,
 } from "@/lib/application-package/contract";
+import {
+  FACT_CATEGORIES,
+  atomTypeForCategory,
+  factCategory,
+  type FactCategoryId,
+} from "@/lib/application-package/fact-categories";
+import {
+  dialogSaveSourceVersion,
+  sameDialogInput as sameInput,
+} from "@/lib/application-package/dialog-drafts";
 
 /* ------------------------------------------------------------------ */
 /* Typer og hjelpere                                                   */
@@ -103,19 +113,6 @@ const INTENT_LABEL: Record<Intent, { title: string; help: string }> = {
   },
 };
 
-const ATOM_LABEL: Record<PackageFactChange["atomType"], string> = {
-  skill: "Kompetanse",
-  achievement: "Resultat",
-  metric: "Resultat",
-  role: "Erfaring",
-  project: "Erfaring",
-  volunteer: "Erfaring (frivillig)",
-  certification: "Sertifikat/løyve",
-  course: "Kurs",
-  education: "Utdanning",
-  language: "Språk",
-};
-
 const COVERAGE_LABEL: Record<Coverage["status"], string> = {
   strong: "Sterkt treff",
   partial: "Delvis – foreløpig",
@@ -138,18 +135,6 @@ function dispositionsFor(target: Target, question: PackageQuestion | null): Disp
   base.push("unsure");
   if (!question?.required) base.push("skipped");
   return base;
-}
-
-function sameInput(a: DialogInput, b: DialogInput) {
-  return (
-    a.key === b.key &&
-    a.target === b.target &&
-    a.targetId === b.targetId &&
-    a.intent === b.intent &&
-    a.replacesFactId === b.replacesFactId &&
-    a.text === b.text &&
-    a.disposition === b.disposition
-  );
 }
 
 function inputOf(item: DialogItem): DialogInput {
@@ -304,13 +289,18 @@ export function ApplicationPackageDialog({ state, busy, onCommand }: Props) {
       if (!draft) return;
       const s = stateRef.current;
       const stored = s.dialog?.items.find((i) => i.key === key);
+      const expectedSourceVersion = dialogSaveSourceVersion(
+        stored,
+        lastSentRef.current[key],
+        baseVersionsRef.current[key],
+      );
       setSaveState((st) => ({ ...st, [key]: "saving" }));
       lastSentRef.current[key] = draft;
       const ok = await send({
         command: "saveDialogItem",
         packageId: s.id,
         expectedVersion: s.version,
-        expectedSourceVersion: baseVersionsRef.current[key] ?? stored?.sourceVersion ?? 0,
+        expectedSourceVersion,
         item: draft,
       });
       setSaveState((st) => {
@@ -1436,11 +1426,17 @@ function FactProposal({
   const [parentId, setParentId] = useState(base.parentId);
   const period = formatPeriod(base);
   const status = change?.status ?? null;
+  const proposedCategory = factCategory(fact.atomType);
+  const selectedCategory = factCategory(editing ? atomType : base.atomType);
 
   return (
     <div className="rounded-md border bg-background p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">{ATOM_LABEL[base.atomType]}</Badge>
+        <Badge variant="outline">
+          {status === "confirmed"
+            ? selectedCategory.label
+            : `AI foreslår: ${proposedCategory.label}`}
+        </Badge>
         {base.isEstimate && <Badge variant="outline">Anslag</Badge>}
         {period && <span className="text-xs text-muted-foreground">{period}</span>}
         {status === "confirmed" && <Badge>Bekreftet av deg</Badge>}
@@ -1450,26 +1446,32 @@ function FactProposal({
 
       {editing ? (
         <div className="mt-2 flex flex-col gap-2">
-          <Label htmlFor={fact.key + "-type"}>Type opplysning</Label>
+          <Label htmlFor={fact.key + "-type"}>Kategori</Label>
           <Select
-            value={atomType}
+            value={selectedCategory.id}
             disabled={!!base.replacesFactId}
             onValueChange={(v) => {
-              setAtomType(v as PackageFactChange["atomType"]);
-              setParentId(null);
+              const nextType = atomTypeForCategory(v as FactCategoryId, base.atomType);
+              if (nextType !== atomType) {
+                setAtomType(nextType);
+                setParentId(null);
+              }
             }}
           >
-            <SelectTrigger id={fact.key + "-type"}>
+            <SelectTrigger id={fact.key + "-type"} aria-describedby={fact.key + "-category-help"}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {Object.entries(ATOM_LABEL).map(([type, label]) => (
-                <SelectItem key={type} value={type}>
-                  {label}
+              {FACT_CATEGORIES.map((category) => (
+                <SelectItem key={category.id} value={category.id}>
+                  {category.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+          <p id={fact.key + "-category-help"} className="text-xs text-muted-foreground">
+            {selectedCategory.help}
+          </p>
           {["achievement", "metric", "skill"].includes(atomType) && (
             <>
               <Label htmlFor={fact.key + "-parent"}>
@@ -1526,7 +1528,10 @@ function FactProposal({
           </div>
         </div>
       ) : (
-        <p className="mt-2 font-medium">{base.content}</p>
+        <>
+          <p className="mt-1 text-xs text-muted-foreground">{selectedCategory.help}</p>
+          <p className="mt-2 font-medium">{base.content}</p>
+        </>
       )}
 
       <p className="mt-1 text-xs text-muted-foreground">Fra svaret ditt: «{base.sourceQuote}»</p>

@@ -239,7 +239,7 @@ export function errorMessage(code: string) {
         budget_exceeded: "Kostnadsgrensen for pakken er nådd. Grunnlaget og dokumentene er bevart.",
         model_not_configured: "AI er ikke konfigurert i dette miljøet.",
         invalid_model_output:
-          "AI-svaret bestod ikke faktakontrollen. Ingen ukontrollert tekst er godkjent.",
+          "AI-forslaget kunne ikke godkjennes av kontrollen. Lagrede opplysninger er bevart.",
         model_response_incomplete: "AI-svaret ble avbrutt før det var ferdig.",
         model_output_limit:
           "AI-svaret nådde lengdegrensen før det var ferdig. Grunnlaget ditt er bevart.",
