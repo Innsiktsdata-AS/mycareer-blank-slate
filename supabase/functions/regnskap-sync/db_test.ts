@@ -1,4 +1,5 @@
 import {
+  missingStatusScanDue,
   retryBackoffMinutes,
   unsupportedRegnskapApiReason,
 } from "./db.ts";
@@ -76,4 +77,11 @@ Deno.test("ordinary organisation forms are not preclassified unsupported", () =>
     }) === null,
     "association 500s need further upstream diagnosis, not blanket exclusion",
   );
+});
+
+Deno.test("full missing-row scan runs only in two daily windows", () => {
+  assert(missingStatusScanDue(new Date("2026-11-30T01:13:00Z")), "01:13 runs");
+  assert(missingStatusScanDue(new Date("2026-11-30T13:13:00Z")), "13:13 runs");
+  assert(!missingStatusScanDue(new Date("2026-11-30T01:28:00Z")), "01:28 skips");
+  assert(!missingStatusScanDue(new Date("2026-11-30T20:13:00Z")), "20:13 skips");
 });

@@ -52,6 +52,16 @@ export async function withClient<T>(
 }
 
 const CANDIDATE_STATEMENT_TIMEOUT_MS = 8_000;
+// Anti-join over hele Enhetsregisteret (~450k rader) er dyr og finner nesten
+// aldri noe. Den kjøres derfor bare i to faste vinduer per døgn, med nok tid
+// til å fullføre, i stedet for å gå tom for tid hvert 15. minutt.
+const MISSING_SCAN_STATEMENT_TIMEOUT_MS = 30_000;
+const MISSING_SCAN_UTC_HOURS = [1, 13];
+
+export function missingStatusScanDue(now: Date = new Date()): boolean {
+  return MISSING_SCAN_UTC_HOURS.includes(now.getUTCHours()) &&
+    now.getUTCMinutes() < 15;
+}
 
 async function withStatementTimeout<T>(
   c: PoolClient,
@@ -259,12 +269,13 @@ export async function selectCandidates(
     label: string,
     text: string,
     required = false,
+    timeoutMs = CANDIDATE_STATEMENT_TIMEOUT_MS,
   ) => {
     if (remaining() === 0) return;
     try {
       const r = await withStatementTimeout(
         c,
-        CANDIDATE_STATEMENT_TIMEOUT_MS,
+        timeoutMs,
         () =>
           c.queryObject<{ organisasjonsnummer: string }>({
             text,
@@ -297,7 +308,7 @@ export async function selectCandidates(
   );
   // Enheter som aldri har fått en statusrad (nye rader fra Enhetsregisteret).
   // Uten denne grenen blir de kun plukket opp i mode='all-missing'.
-  await runBranch(
+  if (missingStatusScanDue()) await runBranch(
     "missing_status_row",
     `SELECT e.organisasjonsnummer
      FROM reg.enheter e
@@ -306,6 +317,8 @@ export async function selectCandidates(
        AND s.organisasjonsnummer IS NULL
      ORDER BY e.antall_ansatte DESC NULLS LAST
      LIMIT $1`,
+    false,
+    MISSING_SCAN_STATEMENT_TIMEOUT_MS,
   );
   // Historiske statusverdier fra tidligere synkmotor.
   await runBranch(
@@ -901,6 +914,29 @@ export async function patchRunMeta(
       `UPDATE reg.regnskap_sync_runs SET meta = meta || $2::jsonb WHERE id = $1`,
     args: [runId, JSON.stringify(patch)],
   });
+}
+
+/**
+ * True når ingen kjøring har gjort etterarbeid (meta.post) de siste `hours`
+ * timene. Ved feil: false, så vi aldri faller tilbake til refresh hver batch.
+ */
+export async function postStepsDue(
+  c: PoolClient,
+  hours: number,
+): Promise<boolean> {
+  try {
+    const r = await c.queryObject<{ due: boolean }>({
+      text: `SELECT NOT EXISTS (
+               SELECT 1 FROM reg.regnskap_sync_runs
+               WHERE started_at > now() - make_interval(hours => $1::int)
+                 AND meta ? 'post'
+             ) AS due`,
+      args: [hours],
+    });
+    return r.rows[0]?.due === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Sjekker om reg.regnskap_siste_per_org finnes og hvilken relkind den har. */

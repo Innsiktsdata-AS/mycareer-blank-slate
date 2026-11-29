@@ -11,6 +11,7 @@ import {
   finishRun,
   insertRunItems,
   patchRunMeta,
+  postStepsDue,
   refreshLatestRegnskapMV,
   releaseClaim,
   releaseRegnskapSyncLock,
@@ -24,7 +25,7 @@ import {
   withClient,
   writeFinalStatus,
 } from "./db.ts";
-import { OBSERVE_VARIANTS, warmupSearch } from "./warmup.ts";
+import { warmupSearch } from "./warmup.ts";
 import { StageError, tagStage } from "./_stage.ts";
 
 export type RunSyncInput = {
@@ -65,6 +66,9 @@ export type RunSyncResult = {
   stoppedReason: "done" | "time_budget" | "error" | "already_running";
   items: RunSyncItem[];
 };
+
+/** Minste avstand mellom tunge etterarbeid (MV-refresh, ANALYZE, warmup). */
+export const POST_STEPS_MIN_INTERVAL_HOURS = 24;
 
 export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
   const t0 = Date.now();
@@ -407,7 +411,13 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
 
             // ===== M5.4 post-batch: refresh MV, ANALYZE, warmup. Aldri throw, aldri
             // endre run.status. Resultatene patches inn i meta etter finishRun. =====
-            if (result.checked > 0) {
+            // Kostnadskontroll: full MV-refresh + ANALYZE + warmup er tungt (ca. 50 s
+            // disk-I/O) og kjøres derfor høyst én gang per POST_STEPS_MIN_INTERVAL_HOURS,
+            // ikke etter hver 15-minutters batch. Bransje-observasjonene er fjernet.
+            if (
+              result.checked > 0 &&
+              await postStepsDue(c, POST_STEPS_MIN_INTERVAL_HOURS)
+            ) {
               const post: Record<string, unknown> = {};
               try {
                 const refreshMv = await refreshLatestRegnskapMV(c);
@@ -439,20 +449,6 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                 post.warmup = warmup;
               } catch (e) {
                 post.warmup = {
-                  ok: false,
-                  error: e instanceof Error ? e.message : String(e),
-                };
-              }
-              // Observasjon: bransje-varianter. Påvirker IKKE run-status.
-              try {
-                const observe = await warmupSearch(c, {
-                  variants: OBSERVE_VARIANTS,
-                  perQueryTimeoutMs: 8000,
-                  totalBudgetMs: 30000,
-                });
-                post.observe = observe;
-              } catch (e) {
-                post.observe = {
                   ok: false,
                   error: e instanceof Error ? e.message : String(e),
                 };
