@@ -141,3 +141,8 @@
 - [ ] Steg 5: mottatt CV til CV-import etter valg
 - [ ] Steg 6: felles faktaleser
 - [ ] Steg 7: kjede-test (ny sertifisering og dokumentasjon av eksisterende)
+
+## Drift
+
+- [x] Databasepress: diagnose ferdig (disk-I/O fra regnskapssynk + oppvarmingssøk; ikke minne/tilkoblinger)
+- [ ] Optimalisere regnskapssynken (fjerne oppvarmingssøk, raskere kandidatutvalg, sjeldnere kjøring) — venter på brukerens valg
