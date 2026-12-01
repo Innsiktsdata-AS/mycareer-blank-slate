@@ -120,6 +120,7 @@ export function parseDialogProposal(
     f.structuredData = { ...f.structuredData, origin_dialog: true };
   }
   // Only an exact duplicate is reused automatically; no fuzzy replacement of facts.
+  const duplicateParents = new Map<string, string>();
   p.facts = p.facts.filter((f) => {
     const duplicate =
       item.intent !== "correct"
@@ -130,10 +131,18 @@ export function parseDialogProposal(
           )
         : null;
     if (duplicate) {
+      duplicateParents.set(f.key, duplicate.id);
       p.existingFactIds = [...new Set([...p.existingFactIds, duplicate.id])];
       return false;
     }
     return true;
   });
+  for (const f of p.facts) {
+    const parentId = f.parentFactKey && duplicateParents.get(f.parentFactKey);
+    if (parentId) {
+      f.parentId = parentId;
+      f.parentFactKey = null;
+    }
+  }
   return p;
 }

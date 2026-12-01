@@ -55,6 +55,7 @@ try {
     "0013_application_packages.sql",
     "0014_application_package_dialog.sql",
     "0015_application_package_review_headroom.sql",
+    "0016_application_package_fact_selection.sql",
   ]) {
     run(
       db,

@@ -79,124 +79,154 @@ const fact = (d: { item: { key: string; text: string } }, type = "skill") => ({
   replacesFactId: null,
 });
 
-test("per-card proposal, direct user-confirmed skill without document/result, motivation, final matching and approved DOCX", async () => {
-  const s = await setup(),
-    { f } = s;
-  const item = {
-    key: "new_skill",
-    target: "free",
-    targetId: "",
-    intent: "add",
-    replacesFactId: null,
-    text: "Jeg bruker Claude og MCP i daglig arbeid.",
-    disposition: "answered",
-  };
-  await s.send({ command: "saveDialogItem", expectedSourceVersion: 0, item });
-  expect(
-    (
-      (await executePackageCommand(f.db, f.userId, {
-        command: "getPackage",
-        packageId: s.view.id,
-      })) as Awaited<ReturnType<typeof packageView>>
-    ).dialog.items[0].text,
-  ).toBe(item.text);
-  await s.send({ command: "proposeDialogItem", key: item.key, sourceVersion: 1 });
-  const r = await runPackageStep(
-    f.db,
-    { packageId: s.view.id, userId: f.userId },
-    model(s.port, (d) => ({ formulation: d.item.text, facts: [fact(d)], existingFactIds: [] })),
-  );
-  expect(r).toMatchObject({ status: "completed" });
-  let view = await executePackageCommand(f.db, f.userId, {
-    command: "getPackage",
-    packageId: s.view.id,
-  });
-  const proposal = view.dialog.items[0].proposal;
-  await expect(
-    executePackageCommand(f.db, f.userId, {
+test.each([false, true])(
+  "per-card confirmation and subsequent explicit deselection=%s survive CV generation",
+  async (deselect) => {
+    const s = await setup(),
+      { f } = s;
+    const item = {
+      key: "new_skill",
+      target: "free",
+      targetId: "",
+      intent: "add",
+      replacesFactId: null,
+      text: "Jeg bruker Claude og MCP i daglig arbeid.",
+      disposition: "answered",
+    };
+    await s.send({ command: "saveDialogItem", expectedSourceVersion: 0, item });
+    expect(
+      (
+        (await executePackageCommand(f.db, f.userId, {
+          command: "getPackage",
+          packageId: s.view.id,
+        })) as Awaited<ReturnType<typeof packageView>>
+      ).dialog.items[0].text,
+    ).toBe(item.text);
+    await s.send({ command: "proposeDialogItem", key: item.key, sourceVersion: 1 });
+    const r = await runPackageStep(
+      f.db,
+      { packageId: s.view.id, userId: f.userId },
+      model(s.port, (d) => ({ formulation: d.item.text, facts: [fact(d)], existingFactIds: [] })),
+    );
+    expect(r).toMatchObject({ status: "completed" });
+    let view = await executePackageCommand(f.db, f.userId, {
+      command: "getPackage",
+      packageId: s.view.id,
+    });
+    const proposal = view.dialog.items[0].proposal;
+    await expect(
+      executePackageCommand(f.db, f.userId, {
+        command: "acceptDialogItem",
+        packageId: view.id,
+        expectedVersion: view.version,
+        key: item.key,
+        proposalHash: proposal.hash,
+      }),
+    ).rejects.toThrow("confirm_facts_first");
+    view = await executePackageCommand(f.db, f.userId, {
+      command: "confirmFactChanges",
+      packageId: view.id,
+      expectedVersion: view.version,
+      changes: [{ key: proposal.facts[0].key, confirm: true }],
+    });
+    const approved = await loadApprovedCareerContext(f.db, f.userId);
+    const skill = approved.facts.find((x) => x.type === "skill")!;
+    expect(skill.content).toBe(item.text);
+    expect(skill.documentation).toBe("none");
+    expect(skill.evidenceIds).toEqual([]);
+    expect(skill.attestation).toBe("selvrapportert");
+    view = await executePackageCommand(f.db, f.userId, {
       command: "acceptDialogItem",
       packageId: view.id,
       expectedVersion: view.version,
       key: item.key,
       proposalHash: proposal.hash,
-    }),
-  ).rejects.toThrow("confirm_facts_first");
-  view = await executePackageCommand(f.db, f.userId, {
-    command: "confirmFactChanges",
-    packageId: view.id,
-    expectedVersion: view.version,
-    changes: [{ key: proposal.facts[0].key, confirm: true }],
-  });
-  const approved = await loadApprovedCareerContext(f.db, f.userId);
-  const skill = approved.facts.find((x) => x.type === "skill")!;
-  expect(skill.content).toBe(item.text);
-  expect(skill.documentation).toBe("none");
-  expect(skill.evidenceIds).toEqual([]);
-  expect(skill.attestation).toBe("selvrapportert");
-  view = await executePackageCommand(f.db, f.userId, {
-    command: "acceptDialogItem",
-    packageId: view.id,
-    expectedVersion: view.version,
-    key: item.key,
-    proposalHash: proposal.hash,
-  });
-  // setup's sender refetches optimistic version after direct test operations.
-  await s.send({
-    command: "saveDialogItem",
-    expectedVersion: view.version,
-    expectedSourceVersion: 0,
-    item: {
-      ...item,
-      key: "q_motivation",
-      target: "question",
-      targetId: "motivation",
-      text: "Jeg vil arbeide med kunder.",
-      intent: "wording",
-    },
-  });
-  await s.send({ command: "proposeDialogItem", key: "q_motivation", sourceVersion: 1 });
-  expect(
-    await runPackageStep(
-      f.db,
-      { packageId: s.view.id, userId: f.userId },
-      model(s.port, (d) => ({ formulation: d.item.text, facts: [], existingFactIds: [] })),
-    ),
-  ).toMatchObject({ status: "completed" });
-  view = await executePackageCommand(f.db, f.userId, { command: "getPackage", packageId: view.id });
-  const motivation = view.dialog.items.find((i) => i.key === "q_motivation");
-  view = await executePackageCommand(f.db, f.userId, {
-    command: "acceptDialogItem",
-    packageId: view.id,
-    expectedVersion: view.version,
-    key: motivation.key,
-    proposalHash: motivation.proposal.hash,
-  });
-  view = await executePackageCommand(f.db, f.userId, {
-    command: "finishDialog",
-    packageId: view.id,
-    expectedVersion: view.version,
-  });
-  expect(view.dialog.finalizedHash).toBeTruthy();
-  expect(
-    await runPackageStep(f.db, { packageId: view.id, userId: f.userId }, s.port),
-  ).toMatchObject({ status: "completed" });
-  view = await executePackageCommand(f.db, f.userId, { command: "getPackage", packageId: view.id });
-  expect(view.status).toBe("requires_input");
-  expect(view.selectedFactIds).toContain(skill.id);
-  view = await executePackageCommand(f.db, f.userId, {
-    command: "generateCv",
-    packageId: view.id,
-    expectedVersion: view.version,
-  });
-  for (let i = 0; i < 5; i++) {
-    const run = await runPackageStep(f.db, { packageId: view.id, userId: f.userId }, s.port);
-    if (!run.worked) break;
-    expect(run).toMatchObject({ status: "completed" });
-  }
-  view = await executePackageCommand(f.db, f.userId, { command: "getPackage", packageId: view.id });
-  expect(view.cv.assessed).toBe(true);
-  expect(view.cv.issues).toEqual([]);
-});
+    });
+    // setup's sender refetches optimistic version after direct test operations.
+    await s.send({
+      command: "saveDialogItem",
+      expectedVersion: view.version,
+      expectedSourceVersion: 0,
+      item: {
+        ...item,
+        key: "q_motivation",
+        target: "question",
+        targetId: "motivation",
+        text: "Jeg vil arbeide med kunder.",
+        intent: "wording",
+      },
+    });
+    await s.send({ command: "proposeDialogItem", key: "q_motivation", sourceVersion: 1 });
+    expect(
+      await runPackageStep(
+        f.db,
+        { packageId: s.view.id, userId: f.userId },
+        model(s.port, (d) => ({ formulation: d.item.text, facts: [], existingFactIds: [] })),
+      ),
+    ).toMatchObject({ status: "completed" });
+    view = await executePackageCommand(f.db, f.userId, {
+      command: "getPackage",
+      packageId: view.id,
+    });
+    const motivation = view.dialog.items.find((i) => i.key === "q_motivation");
+    view = await executePackageCommand(f.db, f.userId, {
+      command: "acceptDialogItem",
+      packageId: view.id,
+      expectedVersion: view.version,
+      key: motivation.key,
+      proposalHash: motivation.proposal.hash,
+    });
+    expect(view.selectedFactIds).toContain(skill.id);
+    if (deselect) {
+      view = await executePackageCommand(f.db, f.userId, {
+        command: "saveDialogSelection",
+        packageId: view.id,
+        expectedVersion: view.version,
+        selectedFactIds: view.selectedFactIds.filter((id: string) => id !== skill.id),
+      });
+    }
+    view = await executePackageCommand(f.db, f.userId, {
+      command: "finishDialog",
+      packageId: view.id,
+      expectedVersion: view.version,
+    });
+    expect(view.dialog.finalizedHash).toBeTruthy();
+    expect(
+      await runPackageStep(f.db, { packageId: view.id, userId: f.userId }, s.port),
+    ).toMatchObject({ status: "completed" });
+    view = await executePackageCommand(f.db, f.userId, {
+      command: "getPackage",
+      packageId: view.id,
+    });
+    expect(view.status).toBe("requires_input");
+    expect(view.selectedFactIds.includes(skill.id)).toBe(!deselect);
+    view = await executePackageCommand(f.db, f.userId, {
+      command: "generateCv",
+      packageId: view.id,
+      expectedVersion: view.version,
+    });
+    for (let i = 0; i < 5; i++) {
+      const run = await runPackageStep(f.db, { packageId: view.id, userId: f.userId }, s.port);
+      if (!run.worked) break;
+      expect(run).toMatchObject({ status: "completed" });
+    }
+    view = await executePackageCommand(f.db, f.userId, {
+      command: "getPackage",
+      packageId: view.id,
+    });
+    expect(view.selectedFactIds.includes(skill.id)).toBe(!deselect);
+    expect(
+      (await basisFor(f.db, await ownPackage(f.db, view.id, f.userId))).selectedFactIds.includes(
+        skill.id,
+      ),
+    ).toBe(!deselect);
+    expect(
+      (await loadApprovedCareerContext(f.db, f.userId)).facts.some((fact) => fact.id === skill.id),
+    ).toBe(true);
+    expect(view.cv.assessed).toBe(true);
+    expect(view.cv.issues).toEqual([]);
+  },
+);
 
 test("editing a saved answer fences stale paid output, preserves history and requires renewed approval", async () => {
   const s = await setup(),
@@ -521,4 +551,55 @@ test("completion rejects an unselected formulation after fact confirmation and p
   ).toMatchObject({ status: "completed" });
   await s.refresh();
   expect(s.view.nextAction).toContain("CV");
+});
+
+test("deduplicated role retains the parent of a newly confirmed achievement", async () => {
+  const s = await setup();
+  const role = s.view.facts.find((entry) => entry.id === s.f.ids.role)!;
+  const result = "Innførte en ny rutine for kundedialog.";
+  const item = {
+    key: "role_result",
+    target: "free",
+    targetId: "",
+    intent: "add",
+    replacesFactId: null,
+    text: role.content + " " + result,
+    disposition: "answered",
+  };
+  await s.send({ command: "saveDialogItem", expectedSourceVersion: 0, item });
+  await s.send({ command: "proposeDialogItem", key: item.key, sourceVersion: 1 });
+  expect(
+    await runPackageStep(
+      s.f.db,
+      { packageId: s.view.id, userId: s.f.userId },
+      model(s.port, (d) => ({
+        formulation: d.item.text,
+        existingFactIds: [],
+        facts: [
+          { ...fact(d, "role"), key: "role", content: role.content, sourceQuote: role.content },
+          {
+            ...fact(d, "achievement"),
+            key: "result",
+            content: result,
+            sourceQuote: result,
+            parentFactKey: "role",
+          },
+        ],
+      })),
+    ),
+  ).toMatchObject({ status: "completed" });
+  await s.refresh();
+  const proposal = s.view.dialog.items.find((entry) => entry.key === item.key)!.proposal!;
+  expect(proposal.facts).toHaveLength(1);
+  expect(proposal.facts[0]).toMatchObject({ parentId: role.id, parentFactKey: null });
+  await s.send({
+    command: "confirmFactChanges",
+    changes: [{ key: proposal.facts[0].key, confirm: true }],
+  });
+  const context = await loadApprovedCareerContext(s.f.db, s.f.userId);
+  expect(context.facts.find((entry) => entry.content === result)?.parentId).toBe(role.id);
+  await s.send({ command: "acceptDialogItem", key: item.key, proposalHash: proposal.hash });
+  expect(s.view.dialog.items.find((entry) => entry.key === item.key)?.acceptedHash).toBe(
+    proposal.hash,
+  );
 });

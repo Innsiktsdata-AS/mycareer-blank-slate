@@ -149,6 +149,8 @@ export async function runPackageStep(
       basis.lockedBlocks = doc!.blocks.filter((b) => b.locked);
     }
     if (step === "letter") {
+      // Initial letters do not inherit CV locks; rewrites retain their own locks.
+      if (run.step !== "rewrite") basis.lockedBlocks = [];
       const cv = (await documentVersions(db, p)).find(
         (d) =>
           d.documentId === (run.input_payload.cvDocumentId ?? p.workflow.cvDocumentId) &&

@@ -218,9 +218,9 @@ export async function executeDialogCommand(db: PackageDb, p: PackageRow, c: Pack
         },
       ];
     });
-    const selected = [
-      ...new Set([...(p.workflow.selectedFactIds ?? []), ...(p.workflow.confirmedFactIds ?? [])]),
-    ].filter((id) => context.facts.some((f) => f.id === id));
+    const selected = [...new Set(p.workflow.selectedFactIds ?? [])].filter((id) =>
+      context.facts.some((f) => f.id === id),
+    );
     if (!selected.length) throw new Error("package_no_approved_facts");
     dialog.finalizedHash = digest({ items: dialog.items, selected, answers });
     const workflow = {

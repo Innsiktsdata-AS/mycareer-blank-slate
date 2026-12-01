@@ -97,6 +97,7 @@ if (sql("SELECT to_regclass('public.application_packages') IS NULL;").trim() ===
     "drizzle/migrations/0013_application_packages.sql",
     "drizzle/migrations/0014_application_package_dialog.sql",
     "drizzle/migrations/0015_application_package_review_headroom.sql",
+    "drizzle/migrations/0016_application_package_fact_selection.sql",
   ];
   sql(
     "BEGIN;\n" +
@@ -104,6 +105,12 @@ if (sql("SELECT to_regclass('public.application_packages') IS NULL;").trim() ===
       "\nCOMMIT; NOTIFY pgrst, 'reload schema';",
   );
 }
+// This function-only migration is idempotent and upgrades an existing local fixture.
+sql(
+  "BEGIN;" +
+    readFileSync("drizzle/migrations/0016_application_package_fact_selection.sql", "utf8") +
+    "COMMIT; NOTIFY pgrst, 'reload schema';",
+);
 const settingsFile = join(folder, "package-runtime.json");
 if (!existsSync(settingsFile)) {
   writeFileSync(

@@ -241,6 +241,10 @@ describe("package evidence and consent boundaries", () => {
       requirementIds: ["r1"],
       locked: true,
     };
+    const reordered = Object.fromEntries(Object.entries(b).reverse()) as typeof b;
+    expect(() =>
+      parse("cv", { blocks: [b] }, { ...basis, lockedBlocks: [reordered] }),
+    ).not.toThrow();
     expect(() =>
       parse("cv", { blocks: [{ ...b, text: "Director" }] }, { ...basis, lockedBlocks: [b] }),
     ).toThrow("locked_block_modified");

@@ -18,7 +18,17 @@ test("isolated authenticated package journey, ownership, version approvals and r
   });
   const send = async (c: Record<string, unknown>) =>
     (view = await executePackageCommand(db, userId, { packageId: view.id, ...c }));
-  const port = syntheticModel();
+  const baseModel = syntheticModel();
+  const port = {
+    ...baseModel,
+    call: async (input: Parameters<typeof baseModel.call>[0]) => {
+      const response = await baseModel.call(input);
+      const data = JSON.parse(input.messages[0].content.slice(6));
+      if (input.profile.taskKey.endsWith("_cv") && data.lockedBlocks?.length)
+        response.text = JSON.stringify({ blocks: data.lockedBlocks });
+      return response;
+    },
+  };
   const drain = async () => {
     for (let i = 0; i < 8; i++) {
       const r = await runPackageStep(db, { packageId: view.id, userId }, port);
@@ -59,6 +69,23 @@ test("isolated authenticated package journey, ownership, version approvals and r
     revision: view.revision,
   });
   expect(view.cv.approved).toBe(true);
+  // Regenerate a locked CV, then verify that its locks do not leak into the letter.
+  await send({
+    command: "updateBlock",
+    documentId: view.cv.documentId,
+    contentHash: view.cv.contentHash,
+    block: { ...view.cv.blocks[0], locked: true },
+  });
+  await drain();
+  await send({ command: "generateCv", expectedVersion: view.version });
+  await drain();
+  expect(view.cv.blocks[0].locked).toBe(true);
+  await send({
+    command: "approveDocumentVersion",
+    documentId: view.cv.documentId,
+    contentHash: view.cv.contentHash,
+    revision: view.revision,
+  });
   const old = view.cv;
   await send({ command: "generateLetter", expectedVersion: view.version });
   await drain();

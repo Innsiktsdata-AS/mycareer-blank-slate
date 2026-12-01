@@ -471,12 +471,9 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
     )
       throw new Error("package_answers_not_ready");
     const context = await loadApprovedCareerContext(db, userId);
-    const selected = [
-      ...new Set<string>([
-        ...(p.workflow.selectedFactIds ?? []),
-        ...(p.workflow.confirmedFactIds ?? []),
-      ]),
-    ].filter((id) => context.facts.some((f) => f.id === id));
+    const selected = [...new Set<string>(p.workflow.selectedFactIds ?? [])].filter((id) =>
+      context.facts.some((f) => f.id === id),
+    );
     if (!selected.length) throw new Error("package_no_approved_facts");
     const previous = (await documentVersions(db, p)).find(
       (d) => d.documentId === p.workflow.cvDocumentId,

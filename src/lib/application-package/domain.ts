@@ -4,6 +4,7 @@ import {
   questionsSchema,
   factChangesSchema,
   cvDraftSchema,
+  documentBlockSchema,
   letterDraftSchema,
   claimChecksSchema,
   assessmentSchema,
@@ -291,7 +292,11 @@ export function parsePackageOutput(
       if (step === "letter" && b.section !== "letter") throw new Error("invalid_letter_section");
     }
     for (const locked of basis.lockedBlocks ?? [])
-      if (!draft.blocks.some((b) => JSON.stringify(b) === JSON.stringify(locked)))
+      if (
+        !draft.blocks.some(
+          (b) => JSON.stringify(b) === JSON.stringify(documentBlockSchema.parse(locked)),
+        )
+      )
         throw new Error("locked_block_modified");
   }
   if (step === "claim_review") {

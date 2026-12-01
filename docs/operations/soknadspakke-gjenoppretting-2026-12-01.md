@@ -18,7 +18,7 @@ Alle 287 løse objekter bestod dekomprimering og SHA-1-kontroll. `git fsck --ful
 - Køtesten hadde fortsatt gammel grense på 24 kall. Den er rettet til den implementerte grensen på 32. Fresh-schema-testskriptet anvender nå alle tre migrasjonene, ikke bare 0013. Skriptets JavaScript-syntaks er kontrollert; SQL ble kjørt direkte med psql fordi Docker-miljøet mangler.
 - Git diff-whitespace-kontroll bestod.
 
-## Flettevurdering: HOLD
+## Første flettevurdering: HOLD (erstattet av kontrollene nedenfor)
 
 GitHub main ble kontrollert direkte til `8cb5f680d14401da3dcac7b89ad89856fef93c96`. Den er stamfar til den gjenopprettede grenen; ingen divergens ble observert. Ingen push, fletting, produksjonsmigrasjon, modellkall eller publisering ble utført.
 
@@ -47,3 +47,15 @@ Kontrolloggene og en Git-bundle oppbevares under `/Users/henrikvaage/code/karrie
 - Testmiljø og preview/renderer ble stoppet etter kontrollen for å tillate Docker-oppgradering. Databasevolumer og private testartefakter er bevart.
 
 Oppstart og reproduksjon er beskrevet i `soknadspakke-lokalt-testmiljo.md`. Ingen fletting eller produksjonsutrulling inngår i denne kontrollkvitteringen.
+
+## Oppfølging av PR #32
+
+Den automatiske gjennomgangen av `ff2e4a15` fant tre funksjonsfeil som ble rettet før fletting:
+
+1. Når et foreslått foreldre-faktum allerede finnes, kobles nye barn til eksisterende atom-ID før duplikatet fjernes. Integrasjonstesten bekrefter nytt resultat under eksisterende erfaring og aksept av formuleringen.
+2. Migrasjon 0016 velger nye fakta i samme transaksjon som bekreftelsen. Ferdigstilling og CV-generering bruker deretter det uttrykkelige utvalget, uten å legge tilbake senere fravalgte fakta. Regresjonstesten kontrollerer både standardvalg og fravalg, inkludert at profilfaktumet fortsatt finnes.
+3. Første søknadsbrev arver ikke CV-låser; omskriving beholder låsene fra eget dokument. Regresjonstesten låser og regenererer en CV, godkjenner den og genererer/eksporterer søknadsbrev. Testen avdekket også at JSON-feltrekkefølge kunne avvise et uendret låst avsnitt; begge sider normaliseres nå med samme blokkskjema før sammenligning.
+
+Migrasjonene 0013–0016 skal inngå i senere målmiljøkontroll. Eksisterende migrasjoner er ikke omskrevet. Kodefletting er fortsatt adskilt fra aktivering i produksjon.
+
+Sluttkontroll etter rettelsene: 96 tester består, 9 opt-in-tester er hoppet over; 17 SQL-kontrollgrupper med migrasjon 0016, begge Chrome-tester, typekontroll, produksjonsbygg og lint uten nye avvik består. Modellresponsene er fortsatt syntetiske. De tre automatiske funnene er fulgt opp med regresjonstester.
