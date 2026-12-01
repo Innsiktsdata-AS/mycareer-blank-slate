@@ -46,7 +46,7 @@ DO $$ DECLARE p public.application_packages%ROWTYPE; r jsonb; other jsonb; run_i
  UPDATE public.application_packages SET spent_usd=1.95 WHERE id=p.id;
  result:=public.application_package_reserve(run_id,'aaaaaaaa-1111-4111-8111-111111111111',(r->>'fence')::bigint,0.1,'{}');
  IF result->>'status' IS DISTINCT FROM 'budget_exceeded' THEN RAISE EXCEPTION 'spend_cap_bypassed'; END IF;
- UPDATE public.application_packages SET spent_usd=0.4,model_calls=24 WHERE id=p.id;
+ UPDATE public.application_packages SET spent_usd=0.4,model_calls=32 WHERE id=p.id;
  result:=public.application_package_reserve(run_id,'aaaaaaaa-1111-4111-8111-111111111111',(r->>'fence')::bigint,0.1,'{}');
  IF result->>'status' IS DISTINCT FROM 'budget_exceeded' THEN RAISE EXCEPTION 'call_cap_bypassed'; END IF;
  UPDATE public.application_packages SET model_calls=2 WHERE id=p.id;

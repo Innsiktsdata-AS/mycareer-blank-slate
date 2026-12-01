@@ -37,15 +37,18 @@ try {
       "utf8",
     ),
   );
-  run(
-    db,
-    "BEGIN;" +
-      readFileSync(
-        new URL("../../drizzle/migrations/0013_application_packages.sql", import.meta.url),
-        "utf8",
-      ) +
-      "COMMIT;",
-  );
+  for (const migration of [
+    "0013_application_packages.sql",
+    "0014_application_package_dialog.sql",
+    "0015_application_package_review_headroom.sql",
+  ]) {
+    run(
+      db,
+      "BEGIN;" +
+        readFileSync(new URL("../../drizzle/migrations/" + migration, import.meta.url), "utf8") +
+        "COMMIT;",
+    );
+  }
   for (const name of ["storage", "queue", "fact", "document"]) {
     const output = run(
       db,
