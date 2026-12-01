@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- arvet kode flyttet uendret hit fra en eldre fil; typene strammes inn separat */
 // Felles arbeiderkjerne for KI-aktivitetsforslag (server-only).
 //
 // Brukes av den planlagte ruten (/api/public/jobs/network-suggestions) og av

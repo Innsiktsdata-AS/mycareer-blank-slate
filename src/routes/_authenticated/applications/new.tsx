@@ -12,7 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AdInputLengthNotice } from "@/components/ad-input-length-notice";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ChevronDown, ArrowLeft, Sparkles, FileText, Link2 } from "lucide-react";
@@ -62,7 +69,9 @@ function NewApplicationPage() {
     setPdfLoading(true);
     try {
       const pdfjs: any = await import(/* @vite-ignore */ "pdfjs-dist/build/pdf.mjs" as any);
-      const workerMod: any = await import(/* @vite-ignore */ "pdfjs-dist/build/pdf.worker.mjs?url" as any);
+      const workerMod: any = await import(
+        /* @vite-ignore */ "pdfjs-dist/build/pdf.worker.mjs?url" as any
+      );
       pdfjs.GlobalWorkerOptions.workerSrc = workerMod.default;
       const buf = await file.arrayBuffer();
       const doc = await pdfjs.getDocument({ data: buf }).promise;
@@ -94,6 +103,7 @@ function NewApplicationPage() {
       if (error) throw error;
       const ex = data?.extracted ?? {};
       setExtracted({ ...ex, raw_text: data?.raw_text ?? importText });
+      setImportText(data?.raw_text ?? importText);
       // Prefill form
       form.reset({
         ...form.getValues(),
@@ -192,7 +202,8 @@ function NewApplicationPage() {
         }
         // Remove matching job_leads / careerjet status rows from the feed
         if (values.job_url) {
-          await supabase.from("job_leads")
+          await supabase
+            .from("job_leads")
             .update({ status: "promotert", promoted_application_id: a.id })
             .eq("user_id", user.id)
             .eq("job_url", values.job_url);
@@ -212,7 +223,9 @@ function NewApplicationPage() {
   return (
     <div className="p-6 lg:p-8 max-w-2xl mx-auto space-y-6">
       <Button variant="ghost" size="sm" asChild>
-        <Link to="/applications"><ArrowLeft className="h-4 w-4 mr-2" /> Tilbake</Link>
+        <Link to="/applications">
+          <ArrowLeft className="h-4 w-4 mr-2" /> Tilbake
+        </Link>
       </Button>
 
       {step === "import" ? (
@@ -225,7 +238,9 @@ function NewApplicationPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="flex items-center gap-2"><Link2 className="h-4 w-4" /> URL til annonse</Label>
+              <Label className="flex items-center gap-2">
+                <Link2 className="h-4 w-4" /> URL til annonse
+              </Label>
               <Input
                 type="url"
                 placeholder="https://…"
@@ -234,7 +249,9 @@ function NewApplicationPage() {
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="flex items-center gap-2"><FileText className="h-4 w-4" /> eller PDF</Label>
+              <Label className="flex items-center gap-2">
+                <FileText className="h-4 w-4" /> eller PDF
+              </Label>
               <Input
                 type="file"
                 accept="application/pdf"
@@ -249,11 +266,15 @@ function NewApplicationPage() {
             <div className="space-y-1.5">
               <Label>eller lim inn annonsetekst</Label>
               <Textarea
+                aria-describedby="new-ad-input-length"
                 rows={6}
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder="Lim inn hele stillingsannonsen her…"
               />
+              <div id="new-ad-input-length">
+                <AdInputLengthNotice text={importText} />
+              </div>
             </div>
             <div className="flex gap-3 justify-end pt-2">
               <Button type="button" variant="ghost" onClick={skipImport}>
@@ -276,6 +297,9 @@ function NewApplicationPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={form.handleSubmit((v) => mut.mutate(v))} className="space-y-4">
+              {extracted && (
+                <AdInputLengthNotice text={extracted.ad_markdown || extracted.raw_text || ""} />
+              )}
               <Field label="Bedrift" error={form.formState.errors.company_name?.message}>
                 <Input {...form.register("company_name")} />
               </Field>
@@ -284,21 +308,35 @@ function NewApplicationPage() {
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Status">
-                  <Select value={form.watch("status")} onValueChange={(v) => form.setValue("status", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  <Select
+                    value={form.watch("status")}
+                    onValueChange={(v) => form.setValue("status", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {STATUS_ORDER.map((s) => (
-                        <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>
+                        <SelectItem key={s} value={s}>
+                          {STATUS_LABELS[s]}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </Field>
                 <Field label="Prioritet">
-                  <Select value={form.watch("priority")} onValueChange={(v) => form.setValue("priority", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  <Select
+                    value={form.watch("priority")}
+                    onValueChange={(v) => form.setValue("priority", v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {Object.entries(PRIORITY_LABELS).map(([k, v]) => (
-                        <SelectItem key={k} value={k}>{v}</SelectItem>
+                        <SelectItem key={k} value={k}>
+                          {v}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -311,13 +349,22 @@ function NewApplicationPage() {
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-4 pt-3">
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Søknadsdato"><Input type="date" {...form.register("applied_date")} /></Field>
-                    <Field label="Sted"><Input {...form.register("location")} /></Field>
+                    <Field label="Søknadsdato">
+                      <Input type="date" {...form.register("applied_date")} />
+                    </Field>
+                    <Field label="Sted">
+                      <Input {...form.register("location")} />
+                    </Field>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Arbeidsform">
-                      <Select value={form.watch("work_type") ?? ""} onValueChange={(v) => form.setValue("work_type", v)}>
-                        <SelectTrigger><SelectValue placeholder="Velg…" /></SelectTrigger>
+                      <Select
+                        value={form.watch("work_type") ?? ""}
+                        onValueChange={(v) => form.setValue("work_type", v)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Velg…" />
+                        </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="onsite">Onsite</SelectItem>
                           <SelectItem value="hybrid">Hybrid</SelectItem>
@@ -325,26 +372,47 @@ function NewApplicationPage() {
                         </SelectContent>
                       </Select>
                     </Field>
-                    <Field label="Kilde"><Input placeholder="LinkedIn, Finn, …" {...form.register("source")} /></Field>
+                    <Field label="Kilde">
+                      <Input placeholder="LinkedIn, Finn, …" {...form.register("source")} />
+                    </Field>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Bransje"><Input {...form.register("industry")} /></Field>
-                    <Field label="Selskapsstørrelse"><Input {...form.register("company_size")} /></Field>
+                    <Field label="Bransje">
+                      <Input {...form.register("industry")} />
+                    </Field>
+                    <Field label="Selskapsstørrelse">
+                      <Input {...form.register("company_size")} />
+                    </Field>
                   </div>
-                  <Field label="Selskapets nettside"><Input {...form.register("company_website")} /></Field>
+                  <Field label="Selskapets nettside">
+                    <Input {...form.register("company_website")} />
+                  </Field>
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Rekrutterer"><Input {...form.register("recruiter_name")} /></Field>
-                    <Field label="Rekrutterer e-post"><Input {...form.register("recruiter_email")} /></Field>
+                    <Field label="Rekrutterer">
+                      <Input {...form.register("recruiter_name")} />
+                    </Field>
+                    <Field label="Rekrutterer e-post">
+                      <Input {...form.register("recruiter_email")} />
+                    </Field>
                   </div>
-                  <Field label="Stillingsannonse URL" error={form.formState.errors.job_url?.message}>
+                  <Field
+                    label="Stillingsannonse URL"
+                    error={form.formState.errors.job_url?.message}
+                  >
                     <Input type="url" {...form.register("job_url")} />
                   </Field>
-                  <Field label="Notater"><Textarea rows={4} {...form.register("notes")} /></Field>
+                  <Field label="Notater">
+                    <Textarea rows={4} {...form.register("notes")} />
+                  </Field>
                 </CollapsibleContent>
               </Collapsible>
 
               <div className="flex gap-3 justify-end pt-2">
-                <Button type="button" variant="ghost" onClick={() => navigate({ to: "/applications" })}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => navigate({ to: "/applications" })}
+                >
                   Avbryt
                 </Button>
                 <Button type="submit" disabled={mut.isPending}>
@@ -368,7 +436,15 @@ function normalizeWorkType(v?: string): string {
   return "";
 }
 
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="space-y-1.5">
       <Label>{label}</Label>

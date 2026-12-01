@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- arvet kode flyttet uendret hit fra en eldre fil; typene strammes inn separat */
 // Radlogikk for NAV-synk: fletting, klassifisering og lagring.
 // Skilt ut fra index.ts slik at lagringen kan testes uten HTTP-laget.
 //
@@ -16,15 +17,15 @@ export type UpstreamRow = {
   published_at: string | null;
   expires_at: string | null;
   application_due: string | null; // DATE in upstream; treat as string
-  status: string;                  // "ACTIVE" | "INACTIVE"
+  status: string; // "ACTIVE" | "INACTIVE"
   date_modified: string | null;
   nav_event_modified_at: string | null;
-  updated_at?: string | null;      // cursor-RPC only (mirror updated_at)
+  updated_at?: string | null; // cursor-RPC only (mirror updated_at)
   raw_payload: Record<string, unknown> | null;
   source_event_version: string | null;
   source_payload_hash: string | null;
   source_event_id: string | null;
-  changed_at?: string | null;      // cursor-RPC only (tuple cursor)
+  changed_at?: string | null; // cursor-RPC only (tuple cursor)
 };
 
 /** Build the public arbeidsplassen URL — never the feed-API URL (which 401s). */
@@ -32,9 +33,11 @@ function navDisplayUrl(externalId: string | null, navDetail: any, rawPayload: an
   const candidates = [
     navDetail && typeof navDetail === "object" ? (navDetail as any).uuid : null,
     rawPayload && typeof rawPayload === "object" && (rawPayload as any).nav_detail
-      ? (rawPayload as any).nav_detail.uuid : null,
+      ? (rawPayload as any).nav_detail.uuid
+      : null,
     rawPayload && typeof rawPayload === "object" && (rawPayload as any)._feed_entry
-      ? (rawPayload as any)._feed_entry.uuid : null,
+      ? (rawPayload as any)._feed_entry.uuid
+      : null,
     externalId && UUID_RE.test(externalId) ? externalId : null,
   ];
   for (const c of candidates) {
@@ -65,7 +68,8 @@ function normalizeEngagementType(navDetail: any): string | null {
   if (typeof raw !== "string") return null;
   const v = raw.trim().toLowerCase();
   if (v === "fast" || v === "faste stillinger") return "permanent";
-  if (v === "vikariat" || v === "midlertidig" || v === "engasjement" || v === "sesong") return "temporary";
+  if (v === "vikariat" || v === "midlertidig" || v === "engasjement" || v === "sesong")
+    return "temporary";
   if (v === "prosjekt" || v === "prosjektstilling" || v === "oppdrag") return "project";
   if (v === "interim") return "interim";
   return null;
@@ -105,23 +109,29 @@ function pickInactiveSourceEventAt(
     return { iso: incoming.date_modified, chosen_from: "incoming.date_modified", reliable: true };
   }
   const detail =
-    (incoming.raw_payload && typeof incoming.raw_payload === "object" && (incoming.raw_payload as any).nav_detail) ||
+    (incoming.raw_payload &&
+      typeof incoming.raw_payload === "object" &&
+      (incoming.raw_payload as any).nav_detail) ||
     (existing && typeof existing === "object" && (existing as any).nav_detail) ||
     null;
-  const feedSE = detail && typeof detail === "object"
-    ? (detail as any)?._feed_entry?.sistEndret ?? null : null;
+  const feedSE =
+    detail && typeof detail === "object"
+      ? ((detail as any)?._feed_entry?.sistEndret ?? null)
+      : null;
   if (typeof feedSE === "string" && feedSE) {
     return { iso: feedSE, chosen_from: "nav_detail._feed_entry.sistEndret", reliable: true };
   }
-  const detailSE = detail && typeof detail === "object" ? (detail as any)?.sistEndret ?? null : null;
+  const detailSE =
+    detail && typeof detail === "object" ? ((detail as any)?.sistEndret ?? null) : null;
   if (typeof detailSE === "string" && detailSE) {
     return { iso: detailSE, chosen_from: "nav_detail.sistEndret", reliable: true };
   }
-  const adU = detail && typeof detail === "object" ? (detail as any)?.ad_content?.updated ?? null : null;
+  const adU =
+    detail && typeof detail === "object" ? ((detail as any)?.ad_content?.updated ?? null) : null;
   if (typeof adU === "string" && adU) {
     return { iso: adU, chosen_from: "nav_detail.ad_content.updated", reliable: true };
   }
-  const jU = detail && typeof detail === "object" ? (detail as any)?.json?.updated ?? null : null;
+  const jU = detail && typeof detail === "object" ? ((detail as any)?.json?.updated ?? null) : null;
   if (typeof jU === "string" && jU) {
     return { iso: jU, chosen_from: "nav_detail.json.updated", reliable: true };
   }
@@ -150,17 +160,26 @@ function pickInactiveSourceEventAt(
   return { iso: new Date().toISOString(), chosen_from: "now_fallback", reliable: false };
 }
 
-function mergeNavPayload(existing: any, incoming: UpstreamRow): {
+function mergeNavPayload(
+  existing: any,
+  incoming: UpstreamRow,
+): {
   payload: Record<string, unknown>;
   sourceEventAt: string | null;
   reliable: boolean;
   hadPriorActiveOrDetail: boolean;
 } {
-  const base: Record<string, unknown> = { ...(existing && typeof existing === "object" ? existing : {}) };
-  const incomingRaw = (incoming.raw_payload && typeof incoming.raw_payload === "object")
-    ? (incoming.raw_payload as any) : {};
-  const incomingDetail = (incomingRaw.nav_detail && typeof incomingRaw.nav_detail === "object")
-    ? incomingRaw.nav_detail : null;
+  const base: Record<string, unknown> = {
+    ...(existing && typeof existing === "object" ? existing : {}),
+  };
+  const incomingRaw =
+    incoming.raw_payload && typeof incoming.raw_payload === "object"
+      ? (incoming.raw_payload as any)
+      : {};
+  const incomingDetail =
+    incomingRaw.nav_detail && typeof incomingRaw.nav_detail === "object"
+      ? incomingRaw.nav_detail
+      : null;
 
   // Copy upstream raw_payload top-level scalar fields into base (without dropping rich nav_detail).
   // We treat upstream raw_payload as the source of truth for everything EXCEPT nav_detail
@@ -172,22 +191,28 @@ function mergeNavPayload(existing: any, incoming: UpstreamRow): {
 
   const hadPriorActiveOrDetail =
     !!(base as any).nav_detail ||
-    (typeof (base as any).last_nav_status === "string" && (base as any).last_nav_status === "ACTIVE");
+    (typeof (base as any).last_nav_status === "string" &&
+      (base as any).last_nav_status === "ACTIVE");
 
   const isActive = incoming.status === "ACTIVE";
 
   if (isActive) {
     if (incomingDetail) {
-      if ((base as any).nav_detail
-          && JSON.stringify((base as any).nav_detail) !== JSON.stringify(incomingDetail)) {
+      if (
+        (base as any).nav_detail &&
+        JSON.stringify((base as any).nav_detail) !== JSON.stringify(incomingDetail)
+      ) {
         (base as any).previous_nav_detail = (base as any).nav_detail;
       }
       (base as any).nav_detail = incomingDetail;
     }
     (base as any).last_nav_status = "ACTIVE";
-    (base as any).last_nav_changed_at = incoming.source_event_version
-      ?? incoming.nav_event_modified_at ?? incoming.date_modified ?? incoming.changed_at
-      ?? new Date().toISOString();
+    (base as any).last_nav_changed_at =
+      incoming.source_event_version ??
+      incoming.nav_event_modified_at ??
+      incoming.date_modified ??
+      incoming.changed_at ??
+      new Date().toISOString();
     return { payload: base, sourceEventAt: null, reliable: true, hadPriorActiveOrDetail };
   }
 
@@ -205,7 +230,12 @@ function mergeNavPayload(existing: any, incoming: UpstreamRow): {
   };
   (base as any).last_nav_status = "INACTIVE";
   (base as any).last_nav_changed_at = picked.iso;
-  return { payload: base, sourceEventAt: picked.iso, reliable: picked.reliable, hadPriorActiveOrDetail };
+  return {
+    payload: base,
+    sourceEventAt: picked.iso,
+    reliable: picked.reliable,
+    hadPriorActiveOrDetail,
+  };
 }
 
 /**
@@ -247,7 +277,8 @@ function buildSourcePostingUpsert(row: UpstreamRow, existingSp: any, fp: string)
   const merged = mergeNavPayload(existingSp?.raw_payload ?? null, row);
   const mergedPayload = merged.payload;
   const isActive = row.status === "ACTIVE";
-  const wasInactive = existingSp?.posting_status === "expired" || existingSp?.posting_status === "removed";
+  const wasInactive =
+    existingSp?.posting_status === "expired" || existingSp?.posting_status === "removed";
 
   const safeUrl =
     navDisplayUrl(row.external_id, (mergedPayload as any).nav_detail, mergedPayload) ??
@@ -352,15 +383,18 @@ export async function processRow(
         !row.external_id ? "external_id" : null,
         !title ? "title" : null,
         !company ? "company_name" : null,
-      ].filter(Boolean).join(", ");
+      ]
+        .filter(Boolean)
+        .join(", ");
       return { outcome: "data_issue", reason: `missing required field: ${missing}` };
     }
-
 
     // Fetch existing
     const { data: existingSp } = await admin
       .from("source_postings")
-      .select("id, raw_payload, posting_status, work_extent, engagement_type, source_event_version, source_payload_hash, source_event_id, expired_at")
+      .select(
+        "id, raw_payload, posting_status, work_extent, engagement_type, source_event_version, source_payload_hash, source_event_id, expired_at",
+      )
       .eq("source", "nav")
       .eq("source_external_id", row.external_id)
       .maybeSingle();
@@ -382,13 +416,18 @@ export async function processRow(
 
     // Canonical fingerprint
     const { data: fpData, error: fpErr } = await admin.rpc("opportunity_fingerprint", {
-      p_company: company, p_title: title, p_location: row.location ?? "",
+      p_company: company,
+      p_title: title,
+      p_location: row.location ?? "",
     });
     if (fpErr) throw new Error(`fingerprint: ${fpErr.message}`);
     const fp = String(fpData);
 
-    const { spUpsert, merged, isActive, wasInactive, safeUrl } =
-      buildSourcePostingUpsert(row, existingSp, fp);
+    const { spUpsert, merged, isActive, wasInactive, safeUrl } = buildSourcePostingUpsert(
+      row,
+      existingSp,
+      fp,
+    );
 
     const { data: spUp, error: spErr } = await admin
       .from("source_postings")
@@ -427,7 +466,8 @@ export async function processRow(
           display_url: safeUrl,
           primary_source: "nav",
         })
-        .select("id").single();
+        .select("id")
+        .single();
       if (coErr) throw new Error(`canonical insert: ${coErr.message}`);
       canonicalId = coIns.id;
     }
@@ -449,23 +489,28 @@ export async function processRow(
         .select("source_postings!inner(posting_status, expired_at)")
         .eq("canonical_opportunity_id", canonicalId);
       const all = (linkedSp ?? []) as any[];
-      const allExpired = all.length > 0 && all.every((l) => {
-        const sp = (l as any).source_postings;
-        return sp && (sp.posting_status === "expired" || sp.posting_status === "removed");
-      });
+      const allExpired =
+        all.length > 0 &&
+        all.every((l) => {
+          const sp = (l as any).source_postings;
+          return sp && (sp.posting_status === "expired" || sp.posting_status === "removed");
+        });
       if (allExpired) {
         const graceEligible = merged.reliable || merged.hadPriorActiveOrDetail;
         let liveUntil: string;
         if (graceEligible) {
           const maxExpired = all
             .map((l) => (l as any).source_postings?.expired_at)
-            .filter(Boolean).sort().pop();
+            .filter(Boolean)
+            .sort()
+            .pop();
           const baseDt = maxExpired ? new Date(maxExpired) : new Date();
           liveUntil = new Date(baseDt.getTime() + 7 * 24 * 3600 * 1000).toISOString();
         } else {
           liveUntil = new Date().toISOString();
         }
-        await admin.from("canonical_opportunities")
+        await admin
+          .from("canonical_opportunities")
           .update({ live_until: liveUntil, updated_at: new Date().toISOString() })
           .eq("id", canonicalId);
       }
@@ -542,7 +587,9 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
         !row.external_id ? "external_id" : null,
         !row.title ? "title" : null,
         !row.company_name ? "company_name" : null,
-      ].filter(Boolean).join(", ");
+      ]
+        .filter(Boolean)
+        .join(", ");
       results[i] = { outcome: "data_issue", reason: `missing required field: ${missing}` };
     } else if (seen.has(row.external_id)) {
       // Samme external_id to ganger i én bunke kan ikke gå i samme upsert.
@@ -559,10 +606,15 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
   try {
     // 1) Eksisterende rader for hele bunken.
     const existing = new Map<string, any>();
-    for (const part of chunks(bulkIdx.map((i) => rows[i].external_id), BULK_CHUNK)) {
+    for (const part of chunks(
+      bulkIdx.map((i) => rows[i].external_id),
+      BULK_CHUNK,
+    )) {
       const { data, error } = await admin
         .from("source_postings")
-        .select("id, source_external_id, raw_payload, posting_status, work_extent, engagement_type, source_event_version, source_payload_hash, source_event_id, expired_at")
+        .select(
+          "id, source_external_id, raw_payload, posting_status, work_extent, engagement_type, source_event_version, source_payload_hash, source_event_id, expired_at",
+        )
         .eq("source", "nav")
         .in("source_external_id", part);
       if (error) throw new Error(`source_postings lookup: ${error.message}`);
@@ -593,7 +645,12 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
     const fpByK = new Map<number, string>();
     if (toWrite.length) {
       const { data, error } = await admin.rpc("nav_sync_fingerprints", {
-        p_items: toWrite.map((p, k) => ({ i: k, c: p.row.company_name, t: p.row.title, l: p.row.location ?? "" })),
+        p_items: toWrite.map((p, k) => ({
+          i: k,
+          c: p.row.company_name,
+          t: p.row.title,
+          l: p.row.location ?? "",
+        })),
       });
       if (error) throw new Error(`fingerprints: ${error.message}`);
       for (const r of data ?? []) fpByK.set(Number(r.idx), String(r.fp));
@@ -622,7 +679,10 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
       for (const part of chunks(group, BULK_CHUNK)) {
         const { data, error } = await admin
           .from("source_postings")
-          .upsert(part.map((p) => p.built.spUpsert), { onConflict: "source,source_external_id" })
+          .upsert(
+            part.map((p) => p.built.spUpsert),
+            { onConflict: "source,source_external_id" },
+          )
           .select("id, source_external_id");
         if (error) throw new Error(`source_postings upsert: ${error.message}`);
         for (const r of data ?? []) spIdByExternal.set(r.source_external_id, r.id);
@@ -653,14 +713,16 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
     for (const part of chunks(Array.from(creators.values()), BULK_CHUNK)) {
       const { data, error } = await admin
         .from("canonical_opportunities")
-        .insert(part.map((p) => ({
-          identity_fingerprint: p.fp,
-          display_title: p.row.title,
-          display_company: p.row.company_name,
-          display_location: p.row.location ?? null,
-          display_url: p.built.safeUrl,
-          primary_source: "nav",
-        })))
+        .insert(
+          part.map((p) => ({
+            identity_fingerprint: p.fp,
+            display_title: p.row.title,
+            display_company: p.row.company_name,
+            display_location: p.row.location ?? null,
+            display_url: p.built.safeUrl,
+            primary_source: "nav",
+          })),
+        )
         .select("id, identity_fingerprint");
       if (error) throw new Error(`canonical insert: ${error.message}`);
       for (const c of data ?? []) canonByFp.set(c.identity_fingerprint, c.id);
@@ -695,8 +757,16 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
       let item = items.get(p.canonicalId);
       if (!item) {
         item = {
-          id: p.canonicalId, active: false, title: null, company: null, location: null, url: null,
-          set_live_until: false, live_until: null, hasInactive: false, graceEligible: false,
+          id: p.canonicalId,
+          active: false,
+          title: null,
+          company: null,
+          location: null,
+          url: null,
+          set_live_until: false,
+          live_until: null,
+          hasInactive: false,
+          graceEligible: false,
         };
         items.set(p.canonicalId, item);
       }
@@ -717,10 +787,14 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
       const { data, error } = await admin
         .from("opportunity_source_links")
         .select("canonical_opportunity_id, source_postings!inner(posting_status, expired_at)")
-        .in("canonical_opportunity_id", part.map((it) => it.id))
+        .in(
+          "canonical_opportunity_id",
+          part.map((it) => it.id),
+        )
         .limit(LINK_LOOKUP_MAX_ROWS);
       if (error) throw new Error(`links lookup: ${error.message}`);
-      if ((data ?? []).length >= LINK_LOOKUP_MAX_ROWS) throw new Error("links lookup: too many rows for one call");
+      if ((data ?? []).length >= LINK_LOOKUP_MAX_ROWS)
+        throw new Error("links lookup: too many rows for one call");
       const byCanon = new Map<string, any[]>();
       for (const l of data ?? []) {
         const list = byCanon.get(l.canonical_opportunity_id) ?? [];
@@ -729,11 +803,18 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
       }
       for (const it of part) {
         const all = byCanon.get(it.id) ?? [];
-        const allExpired = all.length > 0 && all.every((sp) =>
-          sp && (sp.posting_status === "expired" || sp.posting_status === "removed"));
+        const allExpired =
+          all.length > 0 &&
+          all.every(
+            (sp) => sp && (sp.posting_status === "expired" || sp.posting_status === "removed"),
+          );
         if (!allExpired) continue;
         if (it.graceEligible) {
-          const maxExpired = all.map((sp) => sp?.expired_at).filter(Boolean).sort().pop();
+          const maxExpired = all
+            .map((sp) => sp?.expired_at)
+            .filter(Boolean)
+            .sort()
+            .pop();
           const baseDt = maxExpired ? new Date(maxExpired) : new Date();
           it.live_until = new Date(baseDt.getTime() + 7 * 24 * 3600 * 1000).toISOString();
         } else {
@@ -746,9 +827,14 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
     for (const part of chunks(Array.from(items.values()), 200)) {
       const { error } = await admin.rpc("nav_sync_apply_canonical_updates", {
         p_items: part.map((it) => ({
-          id: it.id, active: it.active, title: it.title, company: it.company,
-          location: it.location, url: it.url,
-          set_live_until: it.set_live_until, live_until: it.live_until,
+          id: it.id,
+          active: it.active,
+          title: it.title,
+          company: it.company,
+          location: it.location,
+          url: it.url,
+          set_live_until: it.set_live_until,
+          live_until: it.live_until,
         })),
       });
       if (error) throw new Error(`canonical update: ${error.message}`);
@@ -767,8 +853,10 @@ export async function processRowsBulk(admin: any, rows: UpstreamRow[]): Promise<
     }
   } catch (e: any) {
     if (!(e instanceof BulkDone)) {
-      console.warn("[sync-nav-opportunities] bulk write failed, falling back to row-by-row",
-        JSON.stringify({ error: String(e?.message ?? e), rows: bulkIdx.length }));
+      console.warn(
+        "[sync-nav-opportunities] bulk write failed, falling back to row-by-row",
+        JSON.stringify({ error: String(e?.message ?? e), rows: bulkIdx.length }),
+      );
       // Rader bunken allerede hadde bestemt å skrive må skrives ferdig selv om
       // stillingsraden rakk å bli lagret (ellers ville de blitt regnet som noop).
       const forced = new Set((pending ?? []).map((p) => p.i));

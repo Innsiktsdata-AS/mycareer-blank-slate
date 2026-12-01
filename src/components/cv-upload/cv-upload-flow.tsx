@@ -11,7 +11,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Loader2, CheckCircle2, AlertTriangle, FileText, RotateCcw, X, ChevronDown, ChevronRight, Upload } from "lucide-react";
+import {
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+  FileText,
+  RotateCcw,
+  X,
+  ChevronDown,
+  ChevronRight,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 import { CvDropzone } from "./dropzone";
 import { ArchiveCvPicker } from "./archive-picker";
@@ -25,10 +35,7 @@ import {
   useResumableImport,
   useRunCvParse,
 } from "@/lib/queries/cv-imports";
-import {
-  useImportArchivedCv,
-  type ArchivedCvSource,
-} from "@/lib/queries/cv-archive-sources";
+import { useImportArchivedCv, type ArchivedCvSource } from "@/lib/queries/cv-archive-sources";
 import {
   cancelAtomizationJob,
   followAtomizationJob,
@@ -43,9 +50,13 @@ import { useCreateDocumentationDrafts } from "@/lib/queries/cv-documentation-dra
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import type { CommitResponse, PreviewCounts } from "@/types/cv-upload";
+import { useInputLimitConfirmation } from "@/components/ai-input-limit-notice";
+import { countCvFileCharacters } from "@/lib/cv-file-character-count";
+import { COVER_LETTER_INPUT_LIMIT } from "@/lib/cover-letter-input";
 
 type Stage =
   | { kind: "idle" }
+  | { kind: "checking"; fileName: string }
   | { kind: "uploading"; fileName: string }
   | { kind: "parsing"; importId: string; fileName: string }
   | { kind: "preparing"; importId: string; fileName: string }
@@ -78,6 +89,7 @@ interface Props {
 }
 
 const STAGE_LABEL: Record<string, string> = {
+  checking: "Kontrollerer tekstmengden før opplasting…",
   uploading: "Laster opp filen…",
   parsing: "Leser innholdet i CV-en…",
   preparing: "Klargjør analysegrunnlaget…",
@@ -85,6 +97,14 @@ const STAGE_LABEL: Record<string, string> = {
 };
 
 export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }: Props) {
+  const inputLimits = useInputLimitConfirmation();
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [stage, setStage] = useState<Stage>({ kind: "idle" });
   const [blocks, setBlocks] = useState<JobBlockProgress[]>([]);
   const [counts, setCounts] = useState<PreviewCounts | null>(null);
@@ -104,7 +124,12 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
 
   /** Følger en jobb til den er ferdig, avbrutt eller delvis. */
   const watchJob = useCallback(
-    async (importId: string, fileName: string, jobId: string, parsedCounts: PreviewCounts | null) => {
+    async (
+      importId: string,
+      fileName: string,
+      jobId: string,
+      parsedCounts: PreviewCounts | null,
+    ) => {
       follow.current?.abort();
       const controller = new AbortController();
       follow.current = controller;
@@ -222,7 +247,6 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
       }
       if (commitResult) onCompleted?.(commitResult);
 
-
       const started = await startAtomizationJob({ cvImportId: importId });
       if ("error" in started) {
         setStage({
@@ -290,6 +314,29 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
   }, [stage.kind, resumable.data?.id]);
 
   const onFileSelected = async (file: File) => {
+    setStage({ kind: "checking", fileName: file.name });
+    const characters = await countCvFileCharacters(file);
+    if (!mounted.current) return;
+    if (characters === null || characters > COVER_LETTER_INPUT_LIMIT) {
+      const accepted = await inputLimits.confirm({
+        title:
+          characters === null
+            ? "Tekstmengden kunne ikke beregnes"
+            : "CV-en har mer enn 10 000 tegn",
+        description:
+          "CV-en importeres i sin helhet. Grensen på 10 000 tegn gjelder bare profilgrunnlaget som senere brukes til et søknadsbrev. Du kan velge en kortere CV før import, eller fortsette med hele filen.",
+        details: [
+          characters === null
+            ? "Filen kan være skannet, beskyttet eller ha et tekstlag som ikke kan telles her. Dette betyr ikke at den er under grensen."
+            : `Lesbar tekst: omtrent ${characters.toLocaleString("nb-NO")} tegn. Profilgrunnlaget til et brev kontrolleres separat før generering.`,
+        ],
+        proceed: "Importer hele CV-en",
+      });
+      if (!accepted || !mounted.current) {
+        if (mounted.current) setStage({ kind: "idle" });
+        return;
+      }
+    }
     setStage({ kind: "uploading", fileName: file.name });
     try {
       const res = await register.mutateAsync(file);
@@ -389,6 +436,7 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
   };
 
   const busy =
+    stage.kind === "checking" ||
     stage.kind === "uploading" ||
     stage.kind === "parsing" ||
     stage.kind === "preparing" ||
@@ -401,10 +449,9 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
 
   return (
     <Card>
+      {inputLimits.dialog}
       <CardHeader
-        className={cn(
-          hasExistingImport && stage.kind === "idle" && "cursor-pointer",
-        )}
+        className={cn(hasExistingImport && stage.kind === "idle" && "cursor-pointer")}
         onClick={() => {
           if (hasExistingImport && stage.kind === "idle") {
             setExpanded((v) => !v);
@@ -413,9 +460,7 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <CardTitle className={compact ? "text-base" : undefined}>
-              {title}
-            </CardTitle>
+            <CardTitle className={compact ? "text-base" : undefined}>{title}</CardTitle>
             <CardDescription>
               {hasExistingImport
                 ? "Har du en nyere CV, eller vil du legge til en rolle du mangler? Last opp en ny fil og gå gjennom endringene."
@@ -423,8 +468,20 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
             </CardDescription>
           </div>
           {hasExistingImport && stage.kind === "idle" && (
-            <Button variant="ghost" size="sm" className="shrink-0" onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}>
-              {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0"
+              onClick={(e) => {
+                e.stopPropagation();
+                setExpanded((v) => !v);
+              }}
+            >
+              {expanded ? (
+                <ChevronDown className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
+              )}
             </Button>
           )}
         </div>
@@ -434,23 +491,30 @@ export function CvUploadFlow({ userId, onCompleted, compact, hasExistingImport }
           <Button onClick={() => setExpanded(true)}>
             <Upload className="mr-2 h-4 w-4" /> Last opp ny CV
           </Button>
-        ) : stage.kind === "idle" && (
-          <div className="space-y-4">
-            <ArchiveCvPicker
-              userId={userId}
-              busy={importArchived.isPending}
-              onUse={(source) => void onUseArchived(source)}
-            />
-            <CvDropzone
-              onFile={(file, error) => {
-                if (error) {
-                  toast.error(messageFor(error));
-                  return;
-                }
-                void onFileSelected(file);
-              }}
-            />
-          </div>
+        ) : (
+          stage.kind === "idle" && (
+            <div className="space-y-4">
+              <ArchiveCvPicker
+                userId={userId}
+                busy={importArchived.isPending}
+                onUse={(source) => void onUseArchived(source)}
+              />
+              <CvDropzone
+                disabled={busy}
+                onFile={(file, error) => {
+                  if (error) {
+                    toast.error(messageFor(error));
+                    return;
+                  }
+                  void onFileSelected(file);
+                }}
+              />
+              <p className="text-xs text-muted-foreground">
+                Hele CV-filen importeres. Søknadsbrev bruker inntil 10 000 tegn fra
+                profilgrunnlaget; du får beskjed før eventuell avkorting.
+              </p>
+            </div>
+          )
         )}
 
         {busy && (
@@ -579,7 +643,8 @@ function SummaryView({
 }) {
   const outcome = stage.outcome;
   const unfinished = outcome?.unfinishedBlocks ?? [];
-  const partial = outcome?.status === "partial" || outcome?.status === "cancelled" || unfinished.length > 0;
+  const partial =
+    outcome?.status === "partial" || outcome?.status === "cancelled" || unfinished.length > 0;
 
   return (
     <div className="space-y-3">

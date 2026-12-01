@@ -105,11 +105,7 @@ export async function insertCareerAtomFields(
     user_confirmed: fields.source_type === "manual",
     is_active: true,
   };
-  const { data, error } = await supabase
-    .from("career_atoms")
-    .insert(insert)
-    .select("id")
-    .single();
+  const { data, error } = await supabase.from("career_atoms").insert(insert).select("id").single();
   if (error) throw error;
   return data.id;
 }
@@ -128,4 +124,3 @@ export async function insertExplicitEvidenceFromPlan(
 ): Promise<string> {
   return insertCareerAtomFields(userId, evidencePlanToCareerAtom(ev, opts));
 }
-

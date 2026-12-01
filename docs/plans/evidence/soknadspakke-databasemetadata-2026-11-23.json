@@ -1,0 +1,323 @@
+{
+  "project_id": "4cf3d398-92d8-4618-910c-9be52ac97cf5",
+  "checked_date": "2026-11-23",
+  "purpose": "Read-only metadata for application-package planning; no career data read and no writes.",
+  "database_status": {
+    "rows": [
+      {
+        "database_name": "postgres",
+        "database_role": "postgres",
+        "inspected_tables": [
+          {
+            "rls_enabled": false,
+            "schema_name": "drizzle",
+            "table_name": "__drizzle_migrations"
+          },
+          {
+            "rls_enabled": true,
+            "schema_name": "public",
+            "table_name": "career_atom_sources"
+          },
+          {
+            "rls_enabled": true,
+            "schema_name": "public",
+            "table_name": "career_atoms"
+          },
+          {
+            "rls_enabled": true,
+            "schema_name": "public",
+            "table_name": "cv_document_blocks"
+          },
+          {
+            "rls_enabled": true,
+            "schema_name": "public",
+            "table_name": "cv_document_claims"
+          },
+          {
+            "rls_enabled": true,
+            "schema_name": "public",
+            "table_name": "cv_generation_jobs"
+          },
+          {
+            "rls_enabled": true,
+            "schema_name": "public",
+            "table_name": "documents"
+          },
+          {
+            "rls_enabled": false,
+            "schema_name": "supabase_migrations",
+            "table_name": "schema_migrations"
+          }
+        ]
+      }
+    ]
+  },
+  "metadata": {
+    "rows": [
+      {
+        "kind": "policies",
+        "metadata": [
+          {
+            "cmd": "SELECT",
+            "policyname": "Eier leser egne kildekoblinger",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "career_atom_sources",
+            "with_check": null
+          },
+          {
+            "cmd": "DELETE",
+            "policyname": "career_atoms_delete_own",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "career_atoms",
+            "with_check": null
+          },
+          {
+            "cmd": "INSERT",
+            "policyname": "career_atoms_insert_own",
+            "qual": null,
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "career_atoms",
+            "with_check": "(auth.uid() = user_id)"
+          },
+          {
+            "cmd": "SELECT",
+            "policyname": "career_atoms_select_own",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "career_atoms",
+            "with_check": null
+          },
+          {
+            "cmd": "UPDATE",
+            "policyname": "career_atoms_update_own",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "career_atoms",
+            "with_check": "(auth.uid() = user_id)"
+          },
+          {
+            "cmd": "SELECT",
+            "policyname": "Users can view own cv blocks",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "cv_document_blocks",
+            "with_check": null
+          },
+          {
+            "cmd": "SELECT",
+            "policyname": "Users can view own cv claims",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "cv_document_claims",
+            "with_check": null
+          },
+          {
+            "cmd": "DELETE",
+            "policyname": "Users can delete own documents",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "documents",
+            "with_check": null
+          },
+          {
+            "cmd": "INSERT",
+            "policyname": "Users can insert own documents",
+            "qual": null,
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "documents",
+            "with_check": "(auth.uid() = user_id)"
+          },
+          {
+            "cmd": "UPDATE",
+            "policyname": "Users can update own documents",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "documents",
+            "with_check": "(auth.uid() = user_id)"
+          },
+          {
+            "cmd": "SELECT",
+            "policyname": "Users can view own documents",
+            "qual": "(auth.uid() = user_id)",
+            "roles": [
+              "authenticated"
+            ],
+            "schemaname": "public",
+            "tablename": "documents",
+            "with_check": null
+          }
+        ]
+      },
+      {
+        "kind": "routines",
+        "metadata": [
+          {
+            "configuration": [
+              "search_path=\"\""
+            ],
+            "function_name": "career_atom_add_manual_result",
+            "identity_arguments": "p_title text, p_role_atom_id uuid, p_review_import_id uuid, p_structured_data jsonb",
+            "privileges": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "schema_name": "public",
+            "security_definer": true
+          },
+          {
+            "configuration": [
+              "search_path=public"
+            ],
+            "function_name": "career_material_approve_proposal",
+            "identity_arguments": "p_proposal_id uuid, p_user_id uuid, p_edited_content text, p_reviewer_comment text, p_event_start date, p_event_end date, p_event_precision text, p_target_atom_id uuid, p_apply_event_date boolean",
+            "privileges": "{postgres=X/postgres,service_role=X/postgres}",
+            "schema_name": "public",
+            "security_definer": false
+          },
+          {
+            "configuration": [
+              "search_path=public"
+            ],
+            "function_name": "cv_claim_attestation_after_write",
+            "identity_arguments": "",
+            "privileges": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "schema_name": "public",
+            "security_definer": true
+          },
+          {
+            "configuration": [
+              "search_path=public"
+            ],
+            "function_name": "cv_claim_attestation_before_write",
+            "identity_arguments": "",
+            "privileges": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "schema_name": "public",
+            "security_definer": true
+          },
+          {
+            "configuration": [
+              "search_path=public"
+            ],
+            "function_name": "cv_claim_attestation_set_version",
+            "identity_arguments": "",
+            "privileges": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "schema_name": "public",
+            "security_definer": true
+          },
+          {
+            "configuration": [
+              "search_path=public"
+            ],
+            "function_name": "cv_claim_invalidate_attestation",
+            "identity_arguments": "",
+            "privileges": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+            "schema_name": "public",
+            "security_definer": true
+          }
+        ]
+      },
+      {
+        "kind": "migration_columns",
+        "metadata": [
+          {
+            "column_name": "id",
+            "data_type": "integer",
+            "table_name": "__drizzle_migrations",
+            "table_schema": "drizzle"
+          },
+          {
+            "column_name": "hash",
+            "data_type": "text",
+            "table_name": "__drizzle_migrations",
+            "table_schema": "drizzle"
+          },
+          {
+            "column_name": "created_at",
+            "data_type": "bigint",
+            "table_name": "__drizzle_migrations",
+            "table_schema": "drizzle"
+          },
+          {
+            "column_name": "version",
+            "data_type": "text",
+            "table_name": "schema_migrations",
+            "table_schema": "supabase_migrations"
+          },
+          {
+            "column_name": "statements",
+            "data_type": "ARRAY",
+            "table_name": "schema_migrations",
+            "table_schema": "supabase_migrations"
+          },
+          {
+            "column_name": "name",
+            "data_type": "text",
+            "table_name": "schema_migrations",
+            "table_schema": "supabase_migrations"
+          },
+          {
+            "column_name": "created_by",
+            "data_type": "text",
+            "table_name": "schema_migrations",
+            "table_schema": "supabase_migrations"
+          },
+          {
+            "column_name": "idempotency_key",
+            "data_type": "text",
+            "table_name": "schema_migrations",
+            "table_schema": "supabase_migrations"
+          },
+          {
+            "column_name": "rollback",
+            "data_type": "ARRAY",
+            "table_name": "schema_migrations",
+            "table_schema": "supabase_migrations"
+          }
+        ]
+      }
+    ]
+  },
+  "migration_history": {
+    "rows": [
+      {
+        "entries": 13,
+        "history": "drizzle",
+        "last_recorded_version": "1795181799015"
+      },
+      {
+        "entries": 353,
+        "history": "supabase_migrations",
+        "last_recorded_version": "20260916111353"
+      }
+    ]
+  }
+}

@@ -37,9 +37,7 @@ export function decideCompanyReuse(input: {
   const ratedMs = input.ratedAt ? new Date(input.ratedAt).getTime() : NaN;
   const windowMs = COMPANY_REUSE_DAYS * DAY_MS;
   const withinWindow =
-    input.analysisVersion === 2 &&
-    Number.isFinite(ratedMs) &&
-    input.nowMs - ratedMs < windowMs;
+    input.analysisVersion === 2 && Number.isFinite(ratedMs) && input.nowMs - ratedMs < windowMs;
 
   if (!withinWindow) return { companyFresh: false, forceDenied: false, reuseUntil: null };
   const reuseUntil = new Date(ratedMs + windowMs).toISOString();
@@ -49,6 +47,7 @@ export function decideCompanyReuse(input: {
     return { companyFresh: fresh, forceDenied: false, reuseUntil: fresh ? reuseUntil : null };
   }
 
-  if (input.force && input.isAdmin) return { companyFresh: false, forceDenied: false, reuseUntil: null };
+  if (input.force && input.isAdmin)
+    return { companyFresh: false, forceDenied: false, reuseUntil: null };
   return { companyFresh: true, forceDenied: input.force, reuseUntil };
 }

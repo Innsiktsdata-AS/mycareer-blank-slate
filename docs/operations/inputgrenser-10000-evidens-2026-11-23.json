@@ -1,0 +1,58 @@
+{
+  "version": "1.0",
+  "date": "2026-11-23",
+  "project_id": "4cf3d398-92d8-4618-910c-9be52ac97cf5",
+  "method": "Read-only aggregate lengths; PostgreSQL pretty JSON indent normalized from four spaces to two. Character count uses Unicode code points. No source text, identifiers or private files exported.",
+  "sql": "WITH corpus AS (\nSELECT 'annonsetekst'::text AS source, raw_text AS body, 6000 AS previous_limit FROM public.job_ads WHERE nullif(raw_text,'') IS NOT NULL\nUNION ALL SELECT 'cv_import_strukturert', (SELECT string_agg(repeat(' ',char_length(substring(line from '^ *'))/2)||ltrim(line,' '), E'\\n' ORDER BY ord) FROM regexp_split_to_table(jsonb_pretty(i.raw_parsed_data), E'\\n') WITH ORDINALITY AS lines(line,ord)), 8000 FROM public.cv_imports i WHERE raw_parsed_data IS NOT NULL\nUNION ALL SELECT 'profilgrunnlag', (SELECT string_agg(repeat(' ',char_length(substring(line from '^ *'))/2)||ltrim(line,' '), E'\\n' ORDER BY ord) FROM regexp_split_to_table(jsonb_pretty(to_jsonb(p)), E'\\n') WITH ORDINALITY AS lines(line,ord)), 8000 FROM public.profiles p\n) SELECT source,count(*) AS samples,min(char_length(body)) AS shortest,max(char_length(body)) AS longest,round(avg(char_length(body))) AS average,count(*) FILTER (WHERE char_length(body)>previous_limit) AS above_previous_limit,count(*) FILTER (WHERE char_length(body)>10000) AS above_10000,json_agg(char_length(body) ORDER BY char_length(body)) AS lengths FROM corpus GROUP BY source ORDER BY source;",
+  "result": {
+    "rows": [
+      {
+        "above_10000": 0,
+        "above_previous_limit": 1,
+        "average": "4649",
+        "lengths": [
+          3693,
+          3839,
+          4261,
+          6804
+        ],
+        "longest": 6804,
+        "samples": 4,
+        "shortest": 3693,
+        "source": "annonsetekst"
+      },
+      {
+        "above_10000": 0,
+        "above_previous_limit": 2,
+        "average": "9611",
+        "lengths": [
+          9229,
+          9992
+        ],
+        "longest": 9992,
+        "samples": 2,
+        "shortest": 9229,
+        "source": "cv_import_strukturert"
+      },
+      {
+        "above_10000": 0,
+        "above_previous_limit": 0,
+        "average": "1968",
+        "lengths": [
+          1654,
+          1661,
+          1683,
+          1778,
+          1882,
+          1926,
+          1966,
+          3195
+        ],
+        "longest": 3195,
+        "samples": 8,
+        "shortest": 1654,
+        "source": "profilgrunnlag"
+      }
+    ]
+  }
+}

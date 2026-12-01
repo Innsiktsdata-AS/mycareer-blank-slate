@@ -170,7 +170,6 @@ function hasLeadershipEvidenceEvidence(rows: CareerAtomRow[]): boolean {
   return false;
 }
 
-
 export type GenerateAtomEnrichmentProposalsResult = {
   batchId: string | null;
   proposalsInserted: number;
@@ -360,7 +359,6 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
   }
 
   const activeAtomRows = atoms.filter((a) => a.is_active);
-
 
   const rejectCutoff = new Date(Date.now() - 7 * 864e5).toISOString();
   const { data: dedupeRows, error: dedupeErr } = await supabase
@@ -592,7 +590,6 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
       });
     }
   };
-
 
   const runHeuristics = () => {
     if (

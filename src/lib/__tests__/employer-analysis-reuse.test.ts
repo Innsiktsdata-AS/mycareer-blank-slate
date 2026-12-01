@@ -37,7 +37,12 @@ describe("gjenbruk av arbeidsgiveranalyse", () => {
   });
 
   it("håndhevet: nye registerdata gir ikke ny analyse innenfor 90 dager", () => {
-    const d = decideCompanyReuse({ ...base, ratedAt: daysAgo(10), registerHasAdvanced: true, enforced: true });
+    const d = decideCompanyReuse({
+      ...base,
+      ratedAt: daysAgo(10),
+      registerHasAdvanced: true,
+      enforced: true,
+    });
     expect(d.companyFresh).toBe(true);
   });
 
@@ -48,21 +53,42 @@ describe("gjenbruk av arbeidsgiveranalyse", () => {
   });
 
   it("håndhevet: administrator kan tvinge frem ny analyse", () => {
-    const d = decideCompanyReuse({ ...base, ratedAt: daysAgo(5), force: true, isAdmin: true, enforced: true });
+    const d = decideCompanyReuse({
+      ...base,
+      ratedAt: daysAgo(5),
+      force: true,
+      isAdmin: true,
+      enforced: true,
+    });
     expect(d.companyFresh).toBe(false);
     expect(d.forceDenied).toBe(false);
   });
 
   it("håndhevet: eldre analyseversjon gjenbrukes ikke", () => {
-    const d = decideCompanyReuse({ ...base, analysisVersion: 1, ratedAt: daysAgo(5), enforced: true });
+    const d = decideCompanyReuse({
+      ...base,
+      analysisVersion: 1,
+      ratedAt: daysAgo(5),
+      enforced: true,
+    });
     expect(d.companyFresh).toBe(false);
   });
 
   it("på hold: «kjør på nytt» og nye registerdata gir fortsatt ny analyse", () => {
-    expect(decideCompanyReuse({ ...base, ratedAt: daysAgo(5), force: true, enforced: false }).companyFresh).toBe(false);
     expect(
-      decideCompanyReuse({ ...base, ratedAt: daysAgo(5), registerHasAdvanced: true, enforced: false }).companyFresh,
+      decideCompanyReuse({ ...base, ratedAt: daysAgo(5), force: true, enforced: false })
+        .companyFresh,
     ).toBe(false);
-    expect(decideCompanyReuse({ ...base, ratedAt: daysAgo(5), enforced: false }).companyFresh).toBe(true);
+    expect(
+      decideCompanyReuse({
+        ...base,
+        ratedAt: daysAgo(5),
+        registerHasAdvanced: true,
+        enforced: false,
+      }).companyFresh,
+    ).toBe(false);
+    expect(decideCompanyReuse({ ...base, ratedAt: daysAgo(5), enforced: false }).companyFresh).toBe(
+      true,
+    );
   });
 });

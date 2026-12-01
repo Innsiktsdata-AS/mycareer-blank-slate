@@ -1,0 +1,191 @@
+# Søknadspakken – Lovable-integrasjon av PR #32, til Codex for kontroll
+
+Dato: 2026-12-01. Gjelder PR #32 (`32d1d700`, siste rettelse `dbef2f53`) lagt oppå Lovable `c17070bf`.
+Ingen produksjonsendring er gjort: ingen migrasjon kjørt, ingen edge-funksjon deployet, ingen hemmelighet satt, ingenting publisert.
+
+Statusord: **implementert** (i koden), **testet** (kjørt her, med resultat), **publisert**, **verifisert aktivt**.
+
+| Del | Implementert | Testet | Publisert | Verifisert aktivt |
+|---|---|---|---|---|
+| Kode fra PR #32 oppå Lovable-koden | ja | nivå 1 (se 5) | nei | nei |
+| Innganger uendret med bryteren av | ja | nettleser, desktop og mobil | nei | nei |
+| Omnummererte migrasjoner 0018–0021 | klargjort, ikke kjørt | tom lokal database (se 3.4) | nei | nei |
+| Reproduserbar installasjon (bun og npm) | ja | ren installasjon begge | – | – |
+| Renderer, arbeider, planlagt kjøring | ikke satt opp | nei | nei | nei |
+
+## 1. Kodehistorikk
+
+- Felles utgangspunkt: `8cb5f680` (23. nov). GitHub `main` har PR #32, men mangler åtte Lovable-endringer. Lovable hadde de åtte, men manglet PR #32.
+- Overlapp i endrede filer: `AGENTS.md`, `package.json`, `drizzle/migrations/meta/_journal.json`, snapshot `0013`–`0016`. Ingen overlapp i appkode.
+- Fremgangsmåte: filene fra `32d1d700` er kopiert inn fil for fil. For hver «ren» PR-endring ble det først kontrollert at filen var uendret i Lovable siden `8cb5f680`. Ingen reset, ingen historikk omskrevet.
+- Git-synk er uavklart. Lovable kan ikke se tilkoblingen. Ingenting er antatt om overskriving eller synkgrener. Henrik må lese av Project settings → Git. Begge historikker bør merkes før noe flettes på GitHub, og en eventuell synkgren sammenlignes mot begge sider først.
+
+### Integrasjonsdiff
+
+Full diff mellom GitHub `32d1d700` og Lovable-resultatet ligger som egen fil: `soknadspakke-integrasjonsdiff-2026-12-01.patch` (12 914 linjer; `.lovable/` utelatt). Oppsummert:
+
+- **Bare på GitHub (5):** de fire migrasjonsfilene med gamle numre (flyttet, se 3) og `deno.lock` (ignorert av `.gitignore` her).
+- **Bare i Lovable (13):** Lovables migrasjoner `0013`–`0017`, `drizzle/pending-application-package/0018`–`0021`, `scripts/application-package-migrations.mjs`, `use-package-availability.ts`, dette dokumentet, pluss nyere Lovable-filer (NAV-bunker, gjenbruksregel, nettverksarbeider).
+- **Ulike (43):** i hovedsak Lovables åtte endringer. Lovables egne endringer oppå PR #32 er listet under.
+
+### Endringer Lovable har gjort i PR-ens filer
+
+| Fil | Endring | Hvorfor |
+|---|---|---|
+| `src/routes/_authenticated/cv-builder/index.tsx` | Viser dagens «kommer snart»-side når bryteren er av; ny flyt bare når serveren melder aktivert | Rettelse 2 |
+| `src/components/cv-uploader.tsx` | Valget «oversett automatisk» og gammel tekst beholdes når bryteren er av | Rettelse 2 |
+| `src/components/application-package/use-package-availability.ts` (ny) | Felles lesing av `packageAvailability`, samme spørringsnøkkel som PR-en | Rettelse 2 |
+| `src/routes/_authenticated/cover-letters.tsx` | `PackageEntryCard` sto to ganger etter hverandre; én fjernet | Feil i PR-en |
+| `scripts/canary/application-package-fresh-schema.mjs`, `scripts/canary/run-application-package-local.mjs`, `scripts/test/setup-application-package-local.mjs` | Leser migrasjonslisten fra `scripts/application-package-migrations.mjs` | Nye filnavn |
+| `scripts/lint-application-package.mjs` | Hopper over generert `src/integrations/supabase/` | Generert kode |
+| `package.json` | Skript, `@playwright/test` og `engines` tatt inn; `@lovable.dev/vite-tanstack-config` beholdt på 2.28.0; nytt `test`-skript; `packageManager` utelatt (se 2) | Rettelse 4 |
+| `AGENTS.md` | Codex' tre regler lagt til ordrett, pluss fire regler for bryter, migrasjoner, låsefiler og testnivåer | – |
+| 17 Lovable-filer | Bare Prettier-formatering; to filer har fått `eslint-disable no-explicit-any` fordi eldre kode ble flyttet dit | Pakkens stilkontroll måler mot `8cb5f680` |
+
+### Endringer i PR #32 som gjelder uavhengig av bryteren
+
+Disse er ikke en del av søknadspakken og blir synlige ved publisering:
+- Inndatagrense 10 000 tegn med varsel og aktivt valg i søknadsbrev, ny søknad, lagret annonse og CV-import (`ai-input-limit-notice`, `ad-input-length-notice`, `cover-letter-input`).
+- Edge-funksjonen `generate-cover-letter` må deployes samtidig (`allow_truncated_input`). Den er **ikke** deployet. Inntil da sender forhåndsvisningen feltet til gammel funksjon.
+- `_shared/claude/client.ts` er endret og brukes av flere edge-funksjoner; disse må regresjonstestes ved deploy.
+
+## 2. Reproduserbar installasjon
+
+Dokumentert valg: **bun** er installasjonen Lovable bygger og publiserer med (`bun.lock`). **npm 11 på Node 24** er Codex' lokale miljø (`package-lock.json`, `.nvmrc`, `engines`). Begge låsefilene skal oppdateres sammen (regel i `AGENTS.md`).
+
+| Bevis | Kommando | Resultat |
+|---|---|---|
+| bun, tom mappe | `bun install --frozen-lockfile --ignore-scripts` (bun 1.4.4) | exit 0, 820 pakker |
+| npm, avstemming | `npm install --package-lock-only --ignore-scripts` (npm 11.11.0, Node 24.22.3) | «up to date»; uten `legacy-peer-deps`/`force` |
+| npm, tom mappe | `npm ci --ignore-scripts` (npm 11.11.0, Node 24.22.3) | exit 0, 841 pakker; låsefilen uendret etterpå |
+
+SHA-256: `package.json` `bc69cffb…f7b8b3` (før `test`-skriptet ble lagt til var avhengighetene identiske), `bun.lock` `de25240a…ecf608`, `package-lock.json` `d2fe3dbf…3e3639`.
+
+Avvik fra PR-en:
+- `package-lock.json` er avstemt på nytt fordi Lovable har `@lovable.dev/vite-tanstack-config` 2.28.0 (PR: 2.27.1).
+- Node 24.22.3 ble brukt, ikke 24.14.1 fra `.nvmrc`; den ligger innenfor `engines`. Codex bør gjenta `npm ci` på 24.14.1.
+- `packageManager: "npm@11.11.0"` er utelatt. Lovables bygg bruker bun, og virkningen av feltet på publiseringsbygget kan bare prøves ved å publisere. `engines.npm` og `.nvmrc` bærer samme informasjon. Kan legges inn igjen hvis Codex trenger det.
+- `--ignore-scripts` ble brukt i begge bevis; installasjonsskript er ikke prøvd.
+
+## 3. Migrasjonsavstemming
+
+### 3.1 Navn og likhet
+
+Lovables `0013`–`0017`, journalen og snapshotene er urørt. Nummer `0018`–`0021` er ledige per nå (journalen slutter på idx 17; databasen har 18 anvendte rader, nyeste `created_at` = `1796127343153` = `0017`). Kontrolleres på nytt rett før kjøring.
+
+| Codex | Lovable | SHA-256 (lik før og etter) |
+|---|---|---|
+| `0013_application_packages` | `0018_application_packages` | `e0314d821126ae40ed08db3201dfe575e14a31de437aaf3d101909d8d2cbd3c3` |
+| `0014_application_package_dialog` | `0019_application_package_dialog` | `0e9a342364734b15c029a8ac36b7ba520f745ab1da6261cf3cd8a2d6abc7ab10` |
+| `0015_application_package_review_headroom` | `0020_application_package_review_headroom` | `807d14af89883e87cb6d0e40cf067a612c1183b2b697d7e01cac8a3b83a86fc8` |
+| `0016_application_package_fact_selection` | `0021_application_package_fact_selection` | `d6a1c7b9ea873bc818801ef21b48f32c7e73c4906e70076314a898bcb10fa3d2` |
+
+Filene ligger i `drizzle/pending-application-package/`, ikke i `drizzle/migrations/`. Grunnen er at Lovable ikke kan legge en migrasjon i journalen uten samtidig å kjøre den mot databasen, og databasen er felles for forhåndsvisning og produksjon. Codex' fire snapshotfiler og journalpostene fra PR-en er ikke tatt inn.
+
+### 3.2 Migrasjonsverktøyet – hva som er kjent og ikke
+
+Kjøringen skjer med `lov_database--migration`, én fil per kall, med `name` lik filnavnet uten nummer.
+
+**Oppgitt av verktøyets egen beskrivelse (ikke uavhengig bekreftet):**
+- Det oppretter en tom Drizzle-migrasjon med `drizzle-kit`, skriver SQL-en ordrett inn, kjører `drizzle-kit check`, og anvender med Drizzles migrator over en privilegert økt.
+- Verktøyet styrer transaksjonen; SQL-en kan ikke inneholde `BEGIN`/`COMMIT`.
+- Ved feil rulles migrasjonsfil og journalpost tilbake og ingenting er anvendt.
+- Drizzle Kit eier journal og snapshots.
+- Drizzle hopper stille over journalposter hvis `when` ikke er større enn nyeste anvendte `created_at`.
+- Destruktiv eller bakoverinkompatibel SQL kan stoppe og be brukeren om ja/nei. `0019` har `DROP CONSTRAINT` og kan utløse dette.
+
+**Observert i dette prosjektet:** `0013`–`0017` ble laget med verktøyet. Hver har journalpost med stigende `when`, snapshot med `prevId` lik forrige `id`, og rad i `drizzle.__drizzle_migrations`.
+
+**Ikke bekreftet:**
+- At fil-/journaltilbakerulling og databasetilbakerulling er én atomisk operasjon. De bør behandles som to. Lovable har ikke sett en feilet kjøring i dette prosjektet.
+- At hele filen går i én transaksjon på tvers av `--> statement-breakpoint`. I den lokale prøven ble hver fil kjørt i én `BEGIN … COMMIT`, så SQL-en tåler det.
+- Nøyaktig `lock_timeout` og `statement_timeout` i verktøyets økt.
+
+**Kontroll etter hver fil (før neste):** filen finnes med forventet navn og uendret SHA-256; journalpost og snapshot finnes; raden finnes i `drizzle.__drizzle_migrations`; forventede objekter finnes i databasen. Avvik stopper kjøringen.
+
+### 3.3 Avhengigheter, rettigheter og låser (lest fra produksjon, ingen endring)
+
+| Kontroll | Funn |
+|---|---|
+| Navnekollisjon | Ingen tabeller eller funksjoner med `application_package%` |
+| Tabeller SQL-en bruker | `applications`, `documents`, `career_atoms`, `cv_document_blocks`, `cv_document_claims`, `ai.model_profiles`, `ai.model_runs` finnes |
+| Kolonner i `ai.model_profiles` / `ai.model_runs` | Alle kolonner SQL-en skriver finnes; `profile_key` er unik (kreves av `ON CONFLICT`) |
+| `document_type` | Har `cv` og `søknadsbrev` |
+| `career_atoms` | 120 rader, 296 kB; 0 rader bryter den nye regelen |
+| `cv_document_blocks` | 0 rader, 64 kB; to nye kolonner med standardverdi |
+| Eksisterende pakkeprofiler | 0 |
+| Postgres | 17.6 (lokal prøve: 17.12) |
+
+- **Låser:** `0018` tar `ACCESS EXCLUSIVE` på `cv_document_blocks` (tom) for to `ADD COLUMN`. `0019` tar `ACCESS EXCLUSIVE` på `career_atoms` for `DROP`/`ADD CONSTRAINT` og validerer 120 rader. Begge er korte. Nye fremmednøkler tar `SHARE ROW EXCLUSIVE` på `applications`, `documents`, `career_atoms`, `ai.model_runs` og `auth.users` mens tabellene opprettes.
+- **Tidsgrenser:** forslag om å sette `SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '60s';` først i hver fil, slik at en ventende lås feiler i stedet for å stille seg i kø foran annen trafikk. Det endrer SHA-256 og gjøres bare hvis Codex godkjenner; da leveres ny hashtabell.
+- **Rettigheter:** alle `application_package_*`-funksjoner har `REVOKE … FROM PUBLIC, anon, authenticated` og `GRANT EXECUTE … TO service_role`. Kontrolleres mot `information_schema.routine_privileges` etter kjøring. RLS per tabell kontrolleres mot `pg_policies`.
+- **Merknad:** `0018` har en fremmednøkkel til `auth.users(id) ON DELETE CASCADE`. Lovable Cloud anbefaler at nye apptabeller lagrer bruker-ID uten slik nøkkel. Det er ikke en teknisk sperre; Codex avgjør om den skal stå.
+- **Modell-ID-er:** profilene bruker `claude-haiku-5-5`, `claude-sonnet-5-5` og `claude-opus-5-5`. Aktive profiler i produksjon bruker i dag `claude-haiku-4-5-20251001`, `claude-sonnet-4-6` og `claude-sonnet-5`. Tilgang til de nye ID-ene med prosjektets nøkkel er ikke prøvd.
+
+### 3.4 Prøvekjøring i tom lokal database
+
+Kjørt i sandkassen på en nyopprettet Postgres 17.12 (ikke produksjon, slettet etterpå): roller `anon`/`authenticated`/`service_role`, `auth`-stubb som i Codex' skript, `tests/fixtures/application-package-legacy-schema.sql`, deretter `0018`–`0021` hver i én transaksjon, deretter Codex' fire SQL-tester.
+
+- Alle fire migrasjoner: anvendt uten feil.
+- `storage` 7 PASS, `queue` 5 PASS, `fact` 3 PASS, `document` 2 PASS.
+- Etterpå: 6 tabeller, 15 funksjoner, 12 pakkeprofiler hvorav 10 aktive.
+
+Begrensning: fixturen er et skjemautsnitt fra 23. nov og inneholder ikke Lovables `0013`–`0017`. De berører regnskaps-, enhets-, NAV- og adminobjekter og ingen av tabellene over. Den samlede prøven i Codex' miljø gjenstår.
+
+### 3.5 Sikkerhetskopi og tilbakeføring
+
+- Lovable Cloud tar én automatisk sikkerhetskopi av databasen per døgn og beholder dem i omtrent 14 dager. Det finnes ikke gjenoppretting til et vilkårlig tidspunkt. Lovable kan ikke lese listen; Henrik leser nyeste tidspunkt i More → Database → Manage → Backups rett før kjøring.
+- Gjenoppretting ruller hele databasen tilbake, også alt annet som er skrevet etter kopien (NAV-stillinger, regnskap, brukerdata). Den er siste utvei.
+- Anbefalt før kjøring: eksport fra More → Database → Manage → Settings → Export data (én per 24 timer).
+- Foretrukket tilbakeføring er en omvendt migrasjon: fjerne de seks nye tabellene og femten funksjonene, de to nye kolonnene og pakkeprofilene, gjeninnføre gammel `career_atoms_kompetanse_verified_ck` og sette de gamle profilene aktive. Den kan skrives og prøves i Codex' miljø på forhånd. Den krever brukerens godkjenning fordi den sletter.
+
+## 4. Bryteren av: bevart oppførsel
+
+Kontrollert i nettleser som innlogget bruker (bare visning, ingen lagring), 1280 px og 390 px:
+
+| Side | Resultat |
+|---|---|
+| `/cv-builder` | Dagens «CV-bygger»-side |
+| `/cv-builder?type=general&lang=no&translate=true` | «Generer generell norsk CV» med oversettelsesnotat som før |
+| `/cv-builder?type=tailored` | «Generer tilpasset CV»; ny stillingsvelger vises ikke |
+| `/applications/<id>/pakke` (ny rute) | «Søknadspakken er ikke aktivert i dette miljøet ennå.» |
+| `/cover-letters` | Laster; ikke noe pakkekort |
+| `/applications/new` | Laster; viser ny tegnteller (uavhengig av bryteren) |
+
+Ikke kontrollert i nettleser: `cv-uploader`-valget «oversett automatisk» (bare lest i koden), `/applications/$id` med ekte søknad, og alt med bryteren på.
+
+## 5. Tester
+
+| Nivå | Hva | Resultat her |
+|---|---|---|
+| 1 Vanlig | `bun run test` (uten database og modellkall) | 59 filer, 747 tester bestått |
+| 1 Vanlig | `test:package:unit` | 11 filer, 81 tester bestått |
+| 1 Vanlig | `lint:package` | 108 filer, 0 nye avvik |
+| 1 Vanlig | Typesjekk og bygg | rent |
+| 1 Vanlig | Deno-tester for `analyze-company` og `regnskap-sync` etter formatering | 21 bestått |
+| 2 Lokal integrasjon | Migrasjoner + fire SQL-tester i tom database | bestått (3.4) |
+| 2 Lokal integrasjon | `tests/application-package/*` (7 filer, 15 tester) og `tests/browser/` | **ikke kjørt** – krever Codex' miljø (`local-runtime.json`, lokal API, renderer) |
+| 3 Betalt modell | Hele modellkontrakten | **ikke kjørt** |
+| 4 Produksjon | Avgrensede kontroller, aktivering, røykprøve | **ikke kjørt** |
+
+`bun run test` utelater `tests/application-package/` og `tests/browser/` med vilje; uten det feiler de 15 testene på manglende lokalt miljø.
+
+## 6. Produksjonsavhengigheter
+
+Serverinnstillinger (bare om de finnes): `ANTHROPIC_API_KEY` finnes. `APPLICATION_PACKAGE_RENDERER_URL`, `APPLICATION_PACKAGE_RENDERER_SECRET`, `APPLICATION_PACKAGE_WORKER_BASE_URL`, `APPLICATION_PACKAGE_WORKER_SECRET`, `APPLICATION_PACKAGE_ENABLED` og `APPLICATION_PACKAGE_PREVIEW_MODE` finnes ikke.
+
+- **Renderer:** nødvendig for dokumentgodkjenning (`layout_unverified` er blokkerende), ikke bare nedlasting. Kan ikke kjøre i Lovable-hostingen. Trenger driftssted, HTTPS-adresse som appserveren når, delt hemmelighet, fontmiljø, og en faktisk render-test fra appserveren.
+- **Arbeider:** hemmelighet og base-URL (karrierenmin.no) settes ved aktivering. Planlagt køkjøring som sikkerhetsnett opprettes da.
+- **Bryter:** `APPLICATION_PACKAGE_ENABLED` forblir av. `APPLICATION_PACKAGE_PREVIEW_MODE` settes ikke.
+
+## 7. Avtalt rekkefølge
+
+Integrer kode (gjort) → ren installasjon (gjort) → migrasjonsavstemming (dette dokumentet) → samlet test i Codex' isolerte miljø → Codex kontrollerer → migrer produksjon → kontroller driftsavhengigheter → aktiver og røykprøv.
+
+## 8. Det Lovable trenger tilbake
+
+1. Resultat av samlet test i Codex' miljø: Lovable-versjonen installert med `0018`–`0021`, nivå 2 komplett.
+2. Kvittering på migrasjonsavstemmingen, og ja/nei til `SET LOCAL`-tidsgrensene og `auth.users`-nøkkelen.
+3. Rendererens adresse og driftssted.
+4. Testscenarioer og ett samlet kostnadstak for betalte modelltester.
+5. Hva Git-panelet viser (fra Henrik).

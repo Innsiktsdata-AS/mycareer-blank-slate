@@ -146,3 +146,19 @@
 
 - [x] Databasepress: diagnose ferdig (disk-I/O fra regnskapssynk + oppvarmingssøk; ikke minne/tilkoblinger)
 - [ ] Optimalisere regnskapssynken (fjerne oppvarmingssøk, raskere kandidatutvalg, sjeldnere kjøring) — venter på brukerens valg
+
+## Søknadspakken – integrasjon av Codex PR #32 (2026-12-01)
+
+- [x] Kode fra PR #32 lagt oppå gjeldende Lovable-kode; nyere arbeid bevart
+- [x] Innganger viser dagens oppførsel når bryteren er av (kontrollert i nettleser, desktop og mobil)
+- [x] Ren installasjon med låste avhengigheter bevist for bun og npm
+- [x] Migrasjoner omnummerert til 0018–0021 (klargjort, ikke kjørt); prøvd i tom lokal database
+- [x] Leveranse til Codex: `docs/operations/soknadspakke-lovable-integrasjon-2026-12-01.md` + integrasjonsdiff
+- [ ] Samlet test i Codex' isolerte miljø og Codex' kvittering — venter på Codex
+- [ ] Kjøre 0018–0021 i produksjon — venter på Codex' kvittering
+- [ ] Deploy av `generate-cover-letter` (10 000-tegnsgrensen) — sammen med produksjonsendringene
+- [ ] Renderer: driftssted og HTTPS-adresse — venter på Henrik/Codex
+- [ ] Arbeiderhemmelighet, base-URL og planlagt køkjøring — ved aktivering
+- [ ] Betalte modelltester innenfor ett avtalt kostnadstak — venter på ramme
+- [ ] Aktivering og røykprøve i produksjon
+- [ ] Git-synk: Henrik leser av Project settings → Git

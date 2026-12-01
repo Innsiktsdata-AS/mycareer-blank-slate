@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { PackageEntryCard } from "@/components/application-package/package-entry-card";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
@@ -11,18 +12,46 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, FileText, Building2, MapPin, ExternalLink, Copy, Save, Wand2, Loader2, Globe, User as UserIcon, X, CheckCircle2, AlertCircle, FileSearch, Megaphone, CalendarClock } from "lucide-react";
+import {
+  Sparkles,
+  FileText,
+  Building2,
+  MapPin,
+  ExternalLink,
+  Copy,
+  Save,
+  Wand2,
+  Loader2,
+  Globe,
+  User as UserIcon,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  FileSearch,
+  Megaphone,
+  CalendarClock,
+} from "lucide-react";
 import { fmtDate } from "@/lib/format";
 import { toast } from "sonner";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { coverLetterJobs, type CoverLetterStage, type InputSource } from "@/lib/cover-letter-job-store";
+import {
+  coverLetterJobs,
+  type CoverLetterStage,
+  type InputSource,
+} from "@/lib/cover-letter-job-store";
 import { effectiveCareerjetCardUrl } from "@/lib/careerjet-links";
+import { useInputLimitConfirmation } from "@/components/ai-input-limit-notice";
+import { characterCount, inspectCoverLetterInput } from "@/lib/cover-letter-input";
 
 const STAGE_LABELS: Record<CoverLetterStage, string> = {
   preparing: "Forbereder data…",
@@ -139,12 +168,25 @@ async function persistCoverLetterAsDocument(opts: {
   guidance: string;
   artifacts?: PersistArtifacts | null;
 }): Promise<string | null> {
-  const { user, selected, displayLetter, letterType, language, length, focus, guidance, artifacts } = opts;
+  const {
+    user,
+    selected,
+    displayLetter,
+    letterType,
+    language,
+    length,
+    focus,
+    guidance,
+    artifacts,
+  } = opts;
   let applicationId: string | null = selected.kind === "application" ? selected.id : null;
 
   if (selected.kind === "lead") {
     const { data: lead } = await supabase
-      .from("job_leads").select("*").eq("id", selected.id).maybeSingle();
+      .from("job_leads")
+      .select("*")
+      .eq("id", selected.id)
+      .maybeSingle();
     const { data: app, error: appErr } = await supabase
       .from("applications")
       .insert({
@@ -158,10 +200,12 @@ async function persistCoverLetterAsDocument(opts: {
         status: "identifisert",
         company_id: artifacts?.companyId ?? null,
       })
-      .select("id").single();
+      .select("id")
+      .single();
     if (appErr) throw appErr;
     applicationId = app.id;
-    await supabase.from("job_leads")
+    await supabase
+      .from("job_leads")
       .update({ status: "promotert", promoted_application_id: app.id })
       .eq("id", selected.id);
   } else if (selected.kind === "careerjet") {
@@ -224,7 +268,9 @@ async function persistCoverLetterAsDocument(opts: {
       `Lengde: ${LENGTHS.find((l) => l.value === length)?.label}`,
       focus && `Fokus: ${focus}`,
       guidance && `Føringer: ${guidance}`,
-    ].filter(Boolean).join(" • "),
+    ]
+      .filter(Boolean)
+      .join(" • "),
   });
   if (error) throw error;
 
@@ -298,14 +344,23 @@ function detectLanguage(raw: string): "no" | "en" | null {
   const text = ` ${raw.toLowerCase()} `;
   if (!text.trim()) return null;
   const noChars = (text.match(/[æøå]/g) ?? []).length;
-  const noWords = (text.match(/\b(og|eller|ikke|som|med|for|til|fra|hos|vi|du|våre|våre|stilling|søker|erfaring|kompetanse|arbeidsoppgaver|kvalifikasjoner|ønsker|tilbyr|kontakt)\b/g) ?? []).length;
-  const enWords = (text.match(/\b(the|and|or|with|for|you|we|our|are|will|experience|skills|requirements|responsibilities|offer|about|role|position|apply|join)\b/g) ?? []).length;
+  const noWords = (
+    text.match(
+      /\b(og|eller|ikke|som|med|for|til|fra|hos|vi|du|våre|våre|stilling|søker|erfaring|kompetanse|arbeidsoppgaver|kvalifikasjoner|ønsker|tilbyr|kontakt)\b/g,
+    ) ?? []
+  ).length;
+  const enWords = (
+    text.match(
+      /\b(the|and|or|with|for|you|we|our|are|will|experience|skills|requirements|responsibilities|offer|about|role|position|apply|join)\b/g,
+    ) ?? []
+  ).length;
   const noScore = noChars * 3 + noWords;
   if (noScore === 0 && enWords === 0) return null;
   return noScore >= enWords ? "no" : "en";
 }
 
 function CoverLettersPage() {
+  const inputLimits = useInputLimitConfirmation();
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -383,15 +438,15 @@ function CoverLettersPage() {
           .eq("application_id", selected.id)
           .maybeSingle();
         text = [ja?.raw_text, ja?.about_role, ja?.about_company, ja?.ideal_candidate]
-          .filter(Boolean).join(" ");
+          .filter(Boolean)
+          .join(" ");
       } else if (selected.kind === "lead") {
         const { data: lead } = await supabase
           .from("job_leads")
           .select("title, raw_snippet, source_subject")
           .eq("id", selected.id)
           .maybeSingle();
-        text = [lead?.title, lead?.raw_snippet, lead?.source_subject]
-          .filter(Boolean).join(" ");
+        text = [lead?.title, lead?.raw_snippet, lead?.source_subject].filter(Boolean).join(" ");
       } else {
         // careerjet
         text = [selected.role, selected.company, selected.location].filter(Boolean).join(" ");
@@ -400,7 +455,9 @@ function CoverLettersPage() {
       const detected = detectLanguage(text);
       if (detected) setLanguage(detected);
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [selectedKey]);
   const [length, setLength] = useState("medium");
   const [letterType, setLetterType] = useState("standard");
@@ -442,7 +499,12 @@ function CoverLettersPage() {
     const inputs: InputSource[] = [
       { label: "Min profil", kind: "profile", href: "/about-me", meta: "Bakgrunn, mål, styrker" },
       selected.kind === "application"
-        ? { label: "Stillingsannonse", kind: "annonse", href: `/applications/${selected.id}`, meta: selected.role ?? undefined }
+        ? {
+            label: "Stillingsannonse",
+            kind: "annonse",
+            href: `/applications/${selected.id}`,
+            meta: selected.role ?? undefined,
+          }
         : { label: "Job lead", kind: "lead", href: "/job-leads", meta: selected.role ?? undefined },
     ];
     const abort = new AbortController();
@@ -458,7 +520,7 @@ function CoverLettersPage() {
       try {
         if (abort.signal.aborted) return;
         coverLetterJobs.setStage(key, "loading_profile");
-        let applicationId = selected.kind === "application" ? selected.id : null;
+        const applicationId = selected.kind === "application" ? selected.id : null;
         let jobAd: any = null;
         let appRow: any = null;
 
@@ -471,12 +533,19 @@ function CoverLettersPage() {
           jobAd = ja;
           if (jobAd?.raw_text) {
             coverLetterJobs.addInputSources(key, [
-              { label: "Annonsetekst", kind: "ad", meta: `${(jobAd.raw_text as string).length} tegn` },
+              {
+                label: "Annonsetekst",
+                kind: "ad",
+                meta: `${characterCount(jobAd.raw_text as string).toLocaleString("nb-NO")} tegn`,
+              },
             ]);
           }
         } else if (selected.kind === "lead") {
           const { data: lead } = await supabase
-            .from("job_leads").select("*").eq("id", selected.id).maybeSingle();
+            .from("job_leads")
+            .select("*")
+            .eq("id", selected.id)
+            .maybeSingle();
           appRow = {
             company_name: lead?.company,
             role_title: lead?.title,
@@ -495,10 +564,18 @@ function CoverLettersPage() {
         if (abort.signal.aborted) return;
 
         const { data: profile } = await supabase
-          .from("profiles").select("*").eq("id", user.id).maybeSingle();
+          .from("profiles")
+          .select("*")
+          .eq("id", user.id)
+          .maybeSingle();
         if (profile?.cv_no_pdf_path || profile?.cv_en_pdf_path) {
           coverLetterJobs.addInputSources(key, [
-            { label: "CV", kind: "cv", href: "/about-me", meta: profile?.cv_no_pdf_path ? "Norsk" : "Engelsk" },
+            {
+              label: "CV",
+              kind: "cv",
+              href: "/about-me",
+              meta: profile?.cv_no_pdf_path ? "Norsk" : "Engelsk",
+            },
           ]);
         }
 
@@ -518,15 +595,43 @@ function CoverLettersPage() {
         };
 
         if (abort.signal.aborted) return;
+        const inspected = inspectCoverLetterInput({ adText: job.ad_text, profile });
+        coverLetterJobs.addInputSources(key, [
+          {
+            label: "Profilgrunnlag",
+            kind: "profile",
+            meta: `${characterCount(inspected.profileText).toLocaleString("nb-NO")} tegn`,
+          },
+        ]);
+        if (inspected.warnings.length > 0) {
+          const accepted = await inputLimits.confirmLetter(inspected.warnings, abort.signal);
+          if (!accepted || abort.signal.aborted) {
+            coverLetterJobs.cancel(key);
+            return;
+          }
+          coverLetterJobs.addInputSources(
+            key,
+            inspected.warnings.map((w) => ({
+              label: w.field === "ad_text" ? "Avkortet annonsetekst" : "Avkortet profilgrunnlag",
+              kind: w.field === "ad_text" ? ("ad" as const) : ("profile" as const),
+              meta: `${w.limit.toLocaleString("nb-NO")} av ${w.characters.toLocaleString("nb-NO")} tegn brukes etter ditt valg`,
+            })),
+          );
+        }
         coverLetterJobs.setStage(key, "calling_ai");
         const t1 = setTimeout(() => coverLetterJobs.setStage(key, "web_research"), 4000);
         const t2 = setTimeout(() => coverLetterJobs.setStage(key, "structuring"), 25000);
 
         const invokePromise = supabase.functions.invoke("generate-cover-letter", {
           body: {
-            language, length, letter_type: letterType, focus, guidance,
+            language,
+            length,
+            letter_type: letterType,
+            focus,
+            guidance,
             job: { ...job, company_website: appRow?.company_website ?? null },
             profile,
+            allow_truncated_input: inspected.warnings.length > 0,
             application_id: applicationId,
           },
         });
@@ -537,13 +642,19 @@ function CoverLettersPage() {
             { once: true },
           );
         });
-        const { data, error } = (await Promise.race([invokePromise, abortPromise])) as Awaited<typeof invokePromise>;
-        clearTimeout(t1); clearTimeout(t2);
+        const { data, error } = (await Promise.race([invokePromise, abortPromise])) as Awaited<
+          typeof invokePromise
+        >;
+        clearTimeout(t1);
+        clearTimeout(t2);
         if (abort.signal.aborted) return;
         if (error) throw error;
         if (data?.error != null) {
           const raw =
-            typeof data === "object" && data !== null && "message" in data && typeof (data as { message?: unknown }).message === "string"
+            typeof data === "object" &&
+            data !== null &&
+            "message" in data &&
+            typeof (data as { message?: unknown }).message === "string"
               ? (data as { message: string }).message
               : String((data as { error?: unknown }).error ?? "");
           throw new Error(raw);
@@ -601,7 +712,9 @@ function CoverLettersPage() {
           ) {
             coverLetterJobs.markKeySeen(key);
           }
-          toast.success(`Søknadsbrev for ${selected.company} er klart og lagret under Mine genererte søknader.`);
+          toast.success(
+            `Søknadsbrev for ${selected.company} er klart og lagret under Mine genererte søknader.`,
+          );
           qc.invalidateQueries({ queryKey: ["applications", "generated"] });
           qc.invalidateQueries({ queryKey: ["applications"] });
           qc.invalidateQueries({ queryKey: ["documents"] });
@@ -686,12 +799,15 @@ function CoverLettersPage() {
 
   return (
     <div className="p-3 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 min-w-0">
+      {inputLimits.dialog}
+      {search.application && <PackageEntryCard applicationId={search.application} />}
       <div className="min-w-0">
         <h1 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
           <Sparkles className="h-5 w-5 sm:h-6 sm:w-6 text-primary shrink-0" /> Søknader
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Generer skreddersydde søknadsbrev med AI basert på stillingsannonser, leads, din profil og CV.
+          Generer skreddersydde søknadsbrev med AI basert på stillingsannonser, leads, din profil og
+          CV.
         </p>
       </div>
 
@@ -750,17 +866,27 @@ function CoverLettersPage() {
                           )}
                           {s.work_type && <span>{s.work_type}</span>}
                           {s.salary_text && <span>{s.salary_text}</span>}
-                          {s.posted_text && s.posted_text.length < 160 && <span>{s.posted_text}</span>}
+                          {s.posted_text && s.posted_text.length < 160 && (
+                            <span>{s.posted_text}</span>
+                          )}
                           {s.application_due && (
                             <span className="flex items-center gap-1 font-medium text-foreground/80">
-                              <CalendarClock className="h-3 w-3" /> Søknadsfrist: {fmtDate(s.application_due)}
+                              <CalendarClock className="h-3 w-3" /> Søknadsfrist:{" "}
+                              {fmtDate(s.application_due)}
                             </span>
                           )}
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        <Badge variant={s.kind === "application" ? "outline" : "secondary"} className="text-[10px]">
-                          {s.kind === "application" ? "Annonse" : s.kind === "careerjet" ? "Careerjet" : "Lead"}
+                        <Badge
+                          variant={s.kind === "application" ? "outline" : "secondary"}
+                          className="text-[10px]"
+                        >
+                          {s.kind === "application"
+                            ? "Annonse"
+                            : s.kind === "careerjet"
+                              ? "Careerjet"
+                              : "Lead"}
                         </Badge>
                         {s.ai_score != null && (
                           <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-muted">
@@ -792,12 +918,14 @@ function CoverLettersPage() {
                     )}
                     {s.ai_match_highlights && (
                       <div className="mt-2 text-[11px] rounded bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-100 p-1.5">
-                        <span className="font-medium">Match: </span>{s.ai_match_highlights}
+                        <span className="font-medium">Match: </span>
+                        {s.ai_match_highlights}
                       </div>
                     )}
                     {s.ai_concerns && (
                       <div className="mt-1 text-[11px] rounded bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-100 p-1.5">
-                        <span className="font-medium">Bekymringer: </span>{s.ai_concerns}
+                        <span className="font-medium">Bekymringer: </span>
+                        {s.ai_concerns}
                       </div>
                     )}
                   </div>
@@ -831,25 +959,39 @@ function CoverLettersPage() {
                   )}
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">Velg en kandidat fra listen til venstre.</p>
+                <p className="text-sm text-muted-foreground">
+                  Velg en kandidat fra listen til venstre.
+                </p>
               )}
 
               <div className="grid sm:grid-cols-3 gap-3">
                 <div className="space-y-1.5">
                   <Label>Type</Label>
                   <Select value={letterType} onValueChange={setLetterType}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {LETTER_TYPES.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                        <SelectItem key={t.value} value={t.value}>
+                          {t.label}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-1.5">
                   <Label>Språk</Label>
-                  <Select value={language} onValueChange={(v: any) => { setLanguage(v); setLanguageManuallySet(true); }}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                  <Select
+                    value={language}
+                    onValueChange={(v: any) => {
+                      setLanguage(v);
+                      setLanguageManuallySet(true);
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="no">Norsk</SelectItem>
                       <SelectItem value="en">Engelsk</SelectItem>
@@ -859,10 +1001,14 @@ function CoverLettersPage() {
                 <div className="space-y-1.5">
                   <Label>Lengde</Label>
                   <Select value={length} onValueChange={setLength}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
                     <SelectContent>
                       {LENGTHS.map((l) => (
-                        <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
+                        <SelectItem key={l.value} value={l.value}>
+                          {l.label}
+                        </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -904,10 +1050,14 @@ function CoverLettersPage() {
               </CardTitle>
               {displayLetter && !generating && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => {
-                    navigator.clipboard.writeText(displayLetter);
-                    toast.success("Kopiert");
-                  }}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(displayLetter);
+                      toast.success("Kopiert");
+                    }}
+                  >
                     <Copy className="h-4 w-4 mr-1" /> Kopier
                   </Button>
                   <Button size="sm" onClick={saveAsDocument} disabled={savingDoc}>
@@ -935,7 +1085,8 @@ function CoverLettersPage() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Du kan navigere til andre sider — generering fortsetter i bakgrunnen, og du får varsel når den er ferdig.
+                    Du kan navigere til andre sider — generering fortsetter i bakgrunnen, og du får
+                    varsel når den er ferdig.
                   </p>
                 </div>
               )}
@@ -947,7 +1098,8 @@ function CoverLettersPage() {
                   </div>
                   {job.persisted === false && (
                     <p className="text-xs text-amber-900 dark:text-amber-100">
-                      Ikke lagret i databasen ennå. Trykk «Lagre som dokument» for å legge brevet til under Mine genererte søknader.
+                      Ikke lagret i databasen ennå. Trykk «Lagre som dokument» for å legge brevet
+                      til under Mine genererte søknader.
                     </p>
                   )}
                   <CompanyStatusLine status={job.companyStatus} />
@@ -1000,10 +1152,14 @@ function CoverLettersPage() {
                 </CardTitle>
                 {matchAssessment && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="ghost" size="sm" onClick={() => {
-                      navigator.clipboard.writeText(matchAssessment);
-                      toast.success("Kopiert");
-                    }}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard.writeText(matchAssessment);
+                        toast.success("Kopiert");
+                      }}
+                    >
                       <Copy className="h-4 w-4 mr-1" /> Kopier match
                     </Button>
                     <Button size="sm" variant="outline" onClick={saveMatchAssessment}>
@@ -1059,29 +1215,57 @@ function CoverLettersPage() {
                       const companyHost = (job?.company ?? "").toLowerCase().replace(/\s+/g, "");
                       for (const u of webSources) {
                         let host = "";
-                        try { host = new URL(u).hostname.toLowerCase(); } catch { host = u.toLowerCase(); }
-                        if (/proff\.no|brreg\.no|purehelp|1881\.no/.test(host)) groups["Finansiell (proff.no/brreg)"].push(u);
-                        else if (/linkedin\.com|facebook\.com|x\.com|twitter\.com|instagram\.com/.test(host)) groups["LinkedIn og sosiale"].push(u);
-                        else if (/dn\.no|e24\.no|nrk\.no|aftenposten|vg\.no|tu\.no|kapital|finansavisen|hegnar|news|presse/.test(host)) groups["Nyheter og presse"].push(u);
-                        else if (companyHost && host.includes(companyHost.replace(/[^a-z0-9]/g, ""))) groups["Selskapets nettsider"].push(u);
+                        try {
+                          host = new URL(u).hostname.toLowerCase();
+                        } catch {
+                          host = u.toLowerCase();
+                        }
+                        if (/proff\.no|brreg\.no|purehelp|1881\.no/.test(host))
+                          groups["Finansiell (proff.no/brreg)"].push(u);
+                        else if (
+                          /linkedin\.com|facebook\.com|x\.com|twitter\.com|instagram\.com/.test(
+                            host,
+                          )
+                        )
+                          groups["LinkedIn og sosiale"].push(u);
+                        else if (
+                          /dn\.no|e24\.no|nrk\.no|aftenposten|vg\.no|tu\.no|kapital|finansavisen|hegnar|news|presse/.test(
+                            host,
+                          )
+                        )
+                          groups["Nyheter og presse"].push(u);
+                        else if (
+                          companyHost &&
+                          host.includes(companyHost.replace(/[^a-z0-9]/g, ""))
+                        )
+                          groups["Selskapets nettsider"].push(u);
                         else groups["Andre kilder"].push(u);
                       }
                       return (
                         <div className="space-y-3">
-                          {Object.entries(groups).filter(([, arr]) => arr.length > 0).map(([label, arr]) => (
-                            <div key={label}>
-                              <div className="text-xs font-semibold text-muted-foreground mb-1">{label} ({arr.length})</div>
-                              <ul className="space-y-1 text-sm">
-                                {arr.map((u) => (
-                                  <li key={u}>
-                                    <a href={u} target="_blank" rel="noreferrer" className="text-primary hover:underline inline-flex items-center gap-1 break-all">
-                                      <ExternalLink className="h-3 w-3 shrink-0" /> {u}
-                                    </a>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ))}
+                          {Object.entries(groups)
+                            .filter(([, arr]) => arr.length > 0)
+                            .map(([label, arr]) => (
+                              <div key={label}>
+                                <div className="text-xs font-semibold text-muted-foreground mb-1">
+                                  {label} ({arr.length})
+                                </div>
+                                <ul className="space-y-1 text-sm">
+                                  {arr.map((u) => (
+                                    <li key={u}>
+                                      <a
+                                        href={u}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="text-primary hover:underline inline-flex items-center gap-1 break-all"
+                                      >
+                                        <ExternalLink className="h-3 w-3 shrink-0" /> {u}
+                                      </a>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
                         </div>
                       );
                     })()}
@@ -1100,13 +1284,19 @@ function CoverLettersPage() {
                             <Icon className="h-4 w-4 text-muted-foreground shrink-0" />
                             <div className="min-w-0 flex-1">
                               <div className="font-medium truncate">{s.label}</div>
-                              {s.meta && <div className="text-xs text-muted-foreground truncate">{s.meta}</div>}
+                              {s.meta && (
+                                <div className="text-xs text-muted-foreground truncate">
+                                  {s.meta}
+                                </div>
+                              )}
                             </div>
                             {s.href && <ExternalLink className="h-3 w-3 text-muted-foreground" />}
                           </div>
                         );
                         return s.href ? (
-                          <Link key={s.label} to={s.href} className="block">{inner}</Link>
+                          <Link key={s.label} to={s.href} className="block">
+                            {inner}
+                          </Link>
                         ) : (
                           <div key={s.label}>{inner}</div>
                         );
@@ -1120,7 +1310,11 @@ function CoverLettersPage() {
 
           {selected?.kind === "application" && (
             <p className="text-xs text-muted-foreground">
-              Tips: Lagrede brev finnes også på <Link to="/applications/$id" params={{ id: selected.id }} className="underline">søknadens dokumenter</Link>.
+              Tips: Lagrede brev finnes også på{" "}
+              <Link to="/applications/$id" params={{ id: selected.id }} className="underline">
+                søknadens dokumenter
+              </Link>
+              .
             </p>
           )}
         </div>
@@ -1129,7 +1323,11 @@ function CoverLettersPage() {
   );
 }
 
-function CompanyStatusLine({ status }: { status: import("@/lib/cover-letter-job-store").CompanyStatus }) {
+function CompanyStatusLine({
+  status,
+}: {
+  status: import("@/lib/cover-letter-job-store").CompanyStatus;
+}) {
   if (status.kind === "none") {
     return (
       <p className="text-xs text-muted-foreground">
@@ -1138,13 +1336,19 @@ function CompanyStatusLine({ status }: { status: import("@/lib/cover-letter-job-
     );
   }
   const text =
-    status.kind === "created" ? "Selskapsprofil opprettet" :
-    status.kind === "updated" ? "Selskapsprofil oppdatert" :
-    "Selskapet er allerede analysert nylig";
+    status.kind === "created"
+      ? "Selskapsprofil opprettet"
+      : status.kind === "updated"
+        ? "Selskapsprofil oppdatert"
+        : "Selskapet er allerede analysert nylig";
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <Building2 className="h-3.5 w-3.5" /> {text} ·{" "}
-      <Link to="/employers/$companyId" params={{ companyId: status.companyId }} className="text-primary hover:underline inline-flex items-center gap-1">
+      <Link
+        to="/employers/$companyId"
+        params={{ companyId: status.companyId }}
+        className="text-primary hover:underline inline-flex items-center gap-1"
+      >
         Åpne profil <ExternalLink className="h-3 w-3" />
       </Link>
     </div>

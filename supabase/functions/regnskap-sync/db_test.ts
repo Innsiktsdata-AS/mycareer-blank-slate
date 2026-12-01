@@ -1,8 +1,4 @@
-import {
-  missingStatusScanDue,
-  retryBackoffMinutes,
-  unsupportedRegnskapApiReason,
-} from "./db.ts";
+import { missingStatusScanDue, retryBackoffMinutes, unsupportedRegnskapApiReason } from "./db.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -18,14 +14,8 @@ Deno.test("standard retry backoff remains capped at two hours", () => {
 Deno.test("BRREG 500 uses long queue backoff", () => {
   assert(retryBackoffMinutes(500, 0) === 360, "first 500 waits 6 hours");
   assert(retryBackoffMinutes(500, 1) === 1440, "second 500 waits 24 hours");
-  assert(
-    retryBackoffMinutes(500, 2) === 10080,
-    "third 500 waits 7 days",
-  );
-  assert(
-    retryBackoffMinutes(500, 20) === 10080,
-    "500 backoff stays capped at 7 days",
-  );
+  assert(retryBackoffMinutes(500, 2) === 10080, "third 500 waits 7 days");
+  assert(retryBackoffMinutes(500, 20) === 10080, "500 backoff stays capped at 7 days");
 });
 
 Deno.test("known unsupported regnskap API types are classified explicitly", () => {

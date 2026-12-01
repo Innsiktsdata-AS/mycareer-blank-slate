@@ -1,9 +1,14 @@
 // @ts-nocheck
+import { PackageEntryCard } from "@/components/application-package/package-entry-card";
 import { completeActivity, upsertActivity } from "@/lib/network.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query";
-import { applicationByIdQuery, updateApplication, deleteApplication } from "@/lib/queries/applications";
+import {
+  applicationByIdQuery,
+  updateApplication,
+  deleteApplication,
+} from "@/lib/queries/applications";
 import {
   stagesQuery,
   documentsForApplicationQuery,
@@ -21,27 +26,53 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AdInputLengthNotice } from "@/components/ad-input-length-notice";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
-import { StatusBadge, PriorityBadge, SentimentBadge, StarToggle, RatingStars } from "@/components/badges";
+import {
+  StatusBadge,
+  PriorityBadge,
+  SentimentBadge,
+  StarToggle,
+  RatingStars,
+} from "@/components/badges";
 import { AutoSaveTextarea, AutoSaveInput } from "@/components/auto-save";
 import { InlineEdit } from "@/components/inline-edit";
 import {
-  STATUS_ORDER, STATUS_LABELS, PRIORITY_LABELS,
-  STAGE_TYPE_LABELS, STAGE_STATUS_LABELS,
-  DOCUMENT_TYPE_LABELS, SENTIMENT_LABELS,
+  STATUS_ORDER,
+  STATUS_LABELS,
+  PRIORITY_LABELS,
+  STAGE_TYPE_LABELS,
+  STAGE_STATUS_LABELS,
+  DOCUMENT_TYPE_LABELS,
+  SENTIMENT_LABELS,
 } from "@/lib/constants";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { ArrowLeft, Plus, Trash2, ExternalLink, ChevronUp, ChevronDown } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { useState } from "react";
 import { toast } from "sonner";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 const tabSchema = z.object({
-  tab: z.enum(["oversikt", "prosess", "dokumenter", "moter", "neste", "kandidat", "logg"]).optional(),
+  tab: z
+    .enum(["oversikt", "prosess", "dokumenter", "moter", "neste", "kandidat", "logg"])
+    .optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/applications/$id")({
@@ -84,14 +115,22 @@ function ApplicationDetail() {
   });
 
   if (appQ.isLoading) {
-    return <div className="p-8"><Skeleton className="h-64 w-full" /></div>;
+    return (
+      <div className="p-8">
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
   }
   if (!appQ.data) {
     return (
       <div className="p-8 max-w-xl mx-auto">
         <EmptyState
           title="Søknad ikke funnet"
-          action={<Button asChild><Link to="/applications">Tilbake til søknader</Link></Button>}
+          action={
+            <Button asChild>
+              <Link to="/applications">Tilbake til søknader</Link>
+            </Button>
+          }
         />
       </div>
     );
@@ -104,16 +143,15 @@ function ApplicationDetail() {
   return (
     <div className="p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
       <Button variant="ghost" size="sm" asChild>
-        <Link to="/applications"><ArrowLeft className="h-4 w-4 mr-2" /> Tilbake</Link>
+        <Link to="/applications">
+          <ArrowLeft className="h-4 w-4 mr-2" /> Tilbake
+        </Link>
       </Button>
 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2 min-w-0">
           <div className="flex items-center gap-3">
-            <StarToggle
-              value={!!a.is_starred}
-              onChange={(v) => upd.mutate({ is_starred: v })}
-            />
+            <StarToggle value={!!a.is_starred} onChange={(v) => upd.mutate({ is_starred: v })} />
             <InlineEdit
               value={a.company_name ?? ""}
               onSave={(v: string) => upd.mutateAsync({ company_name: v })}
@@ -134,22 +172,36 @@ function ApplicationDetail() {
           />
           <div className="flex flex-wrap items-center gap-3">
             <Select value={a.status ?? undefined} onValueChange={(v) => upd.mutate({ status: v })}>
-              <SelectTrigger className="w-48 h-8"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-48 h-8">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {STATUS_ORDER.map((s) => (
-                  <SelectItem key={s} value={s}>{STATUS_LABELS[s]}</SelectItem>
+                  <SelectItem key={s} value={s}>
+                    {STATUS_LABELS[s]}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <Select value={a.priority ?? undefined} onValueChange={(v) => upd.mutate({ priority: v })}>
-              <SelectTrigger className="w-32 h-8"><SelectValue /></SelectTrigger>
+            <Select
+              value={a.priority ?? undefined}
+              onValueChange={(v) => upd.mutate({ priority: v })}
+            >
+              <SelectTrigger className="w-32 h-8">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {Object.entries(PRIORITY_LABELS).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                  <SelectItem key={k} value={k}>
+                    {v}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <RatingStars value={a.rating ?? undefined} onChange={(n) => upd.mutate({ rating: n })} />
+            <RatingStars
+              value={a.rating ?? undefined}
+              onChange={(n) => upd.mutate({ rating: n })}
+            />
           </div>
         </div>
         <Button
@@ -163,6 +215,7 @@ function ApplicationDetail() {
         </Button>
       </div>
 
+      <PackageEntryCard applicationId={id} />
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="oversikt">Oversikt</TabsTrigger>
@@ -175,7 +228,12 @@ function ApplicationDetail() {
         </TabsList>
 
         <TabsContent value="oversikt" className="space-y-4">
-          <OversiktTab a={a} jobAd={jobAdQ.data} applicationId={id} onChange={() => qc.invalidateQueries({ queryKey: ["job_ad", id] })} />
+          <OversiktTab
+            a={a}
+            jobAd={jobAdQ.data}
+            applicationId={id}
+            onChange={() => qc.invalidateQueries({ queryKey: ["job_ad", id] })}
+          />
         </TabsContent>
 
         <TabsContent value="prosess">
@@ -187,7 +245,11 @@ function ApplicationDetail() {
         </TabsContent>
 
         <TabsContent value="moter">
-          <MoterTab applicationId={id} meetings={meetingsQ.data ?? []} loading={meetingsQ.isLoading} />
+          <MoterTab
+            applicationId={id}
+            meetings={meetingsQ.data ?? []}
+            loading={meetingsQ.isLoading}
+          />
         </TabsContent>
 
         <TabsContent value="neste">
@@ -210,21 +272,37 @@ function ApplicationDetail() {
 
 function OversiktTab({ a, jobAd, applicationId, onChange }: any) {
   const save = (field: string) => async (v: string) => {
-    const { error } = await (supabase.from("applications") as any).update({ [field]: v || null }).eq("id", a.id);
+    const { error } = await (supabase.from("applications") as any)
+      .update({ [field]: v || null })
+      .eq("id", a.id);
     if (error) throw error;
   };
 
   return (
     <div className="grid lg:grid-cols-2 gap-4">
       <Card>
-        <CardHeader><CardTitle>Detaljer</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Detaljer</CardTitle>
+        </CardHeader>
         <CardContent className="space-y-4">
           <AutoSaveInput label="Sted" value={a.location} onSave={save("location")} />
           <AutoSaveInput label="Arbeidsform" value={a.work_type} onSave={save("work_type")} />
           <AutoSaveInput label="Bransje" value={a.industry} onSave={save("industry")} />
-          <AutoSaveInput label="Selskapsstørrelse" value={a.company_size} onSave={save("company_size")} />
-          <AutoSaveInput label="Søknadsdato (åååå-mm-dd)" value={a.applied_date} onSave={save("applied_date")} />
-          <AutoSaveInput label="Tilgjengelig fra" value={a.available_from} onSave={save("available_from")} />
+          <AutoSaveInput
+            label="Selskapsstørrelse"
+            value={a.company_size}
+            onSave={save("company_size")}
+          />
+          <AutoSaveInput
+            label="Søknadsdato (åååå-mm-dd)"
+            value={a.applied_date}
+            onSave={save("applied_date")}
+          />
+          <AutoSaveInput
+            label="Tilgjengelig fra"
+            value={a.available_from}
+            onSave={save("available_from")}
+          />
           <AutoSaveInput label="Stillingsannonse URL" value={a.job_url} onSave={save("job_url")} />
           {a.job_url && (
             <a
@@ -246,20 +324,51 @@ function OversiktTab({ a, jobAd, applicationId, onChange }: any) {
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Notater og vurdering</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Notater og vurdering</CardTitle>
+        </CardHeader>
         <CardContent className="space-y-4">
           <AutoSaveTextarea label="Notater" value={a.notes} onSave={save("notes")} rows={5} />
-          <AutoSaveTextarea label="Intern vurdering" value={a.internal_assessment} onSave={save("internal_assessment")} rows={4} />
+          <AutoSaveTextarea
+            label="Intern vurdering"
+            value={a.internal_assessment}
+            onSave={save("internal_assessment")}
+            rows={4}
+          />
           <div className="grid grid-cols-2 gap-3">
-            <AutoSaveInput label="Kontaktperson" value={a.contact_name} onSave={save("contact_name")} />
-            <AutoSaveInput label="Kontakt telefon" value={a.contact_phone} onSave={save("contact_phone")} />
+            <AutoSaveInput
+              label="Kontaktperson"
+              value={a.contact_name}
+              onSave={save("contact_name")}
+            />
+            <AutoSaveInput
+              label="Kontakt telefon"
+              value={a.contact_phone}
+              onSave={save("contact_phone")}
+            />
           </div>
-          <AutoSaveInput label="Kontakt e-post" value={a.contact_email} onSave={save("contact_email")} />
+          <AutoSaveInput
+            label="Kontakt e-post"
+            value={a.contact_email}
+            onSave={save("contact_email")}
+          />
           <div className="grid grid-cols-2 gap-3">
-            <AutoSaveInput label="Rekrutterer" value={a.recruiter_name} onSave={save("recruiter_name")} />
-            <AutoSaveInput label="Rekrutterer telefon" value={a.recruiter_phone} onSave={save("recruiter_phone")} />
+            <AutoSaveInput
+              label="Rekrutterer"
+              value={a.recruiter_name}
+              onSave={save("recruiter_name")}
+            />
+            <AutoSaveInput
+              label="Rekrutterer telefon"
+              value={a.recruiter_phone}
+              onSave={save("recruiter_phone")}
+            />
           </div>
-          <AutoSaveInput label="Rekrutterer e-post" value={a.recruiter_email} onSave={save("recruiter_email")} />
+          <AutoSaveInput
+            label="Rekrutterer e-post"
+            value={a.recruiter_email}
+            onSave={save("recruiter_email")}
+          />
         </CardContent>
       </Card>
 
@@ -271,13 +380,17 @@ function OversiktTab({ a, jobAd, applicationId, onChange }: any) {
         <CardContent>
           {jobAd ? (
             <div className="space-y-4 text-sm">
-              <div><span className="text-muted-foreground">Frist:</span> {fmtDate(jobAd.application_deadline)}</div>
+              <div>
+                <span className="text-muted-foreground">Frist:</span>{" "}
+                {fmtDate(jobAd.application_deadline)}
+              </div>
               {jobAd.must_have_keywords?.length ? (
-                <div><span className="text-muted-foreground">Må-ha:</span> {jobAd.must_have_keywords.join(", ")}</div>
+                <div>
+                  <span className="text-muted-foreground">Må-ha:</span>{" "}
+                  {jobAd.must_have_keywords.join(", ")}
+                </div>
               ) : null}
-              {jobAd.about_role && (
-                <Section title="Om rollen" markdown={jobAd.about_role} />
-              )}
+              {jobAd.about_role && <Section title="Om rollen" markdown={jobAd.about_role} />}
               {jobAd.about_company && (
                 <Section title="Om selskapet" markdown={jobAd.about_company} />
               )}
@@ -286,7 +399,9 @@ function OversiktTab({ a, jobAd, applicationId, onChange }: any) {
               )}
               {jobAd.raw_text && (
                 <details className="rounded-md bg-muted">
-                  <summary className="cursor-pointer px-4 py-2 text-xs text-muted-foreground">Vis full annonsetekst</summary>
+                  <summary className="cursor-pointer px-4 py-2 text-xs text-muted-foreground">
+                    Vis full annonsetekst
+                  </summary>
                   <div className="max-h-96 overflow-auto p-4 prose prose-sm dark:prose-invert max-w-none prose-headings:mt-4 prose-headings:mb-2 prose-p:my-2 prose-ul:my-2 prose-li:my-0.5">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>{jobAd.raw_text}</ReactMarkdown>
                   </div>
@@ -324,7 +439,9 @@ function ImportJobAdModal({ applicationId, existing, onSaved }: any) {
     setPdfLoading(true);
     try {
       const pdfjs: any = await import(/* @vite-ignore */ "pdfjs-dist/build/pdf.mjs" as any);
-      const workerMod: any = await import(/* @vite-ignore */ "pdfjs-dist/build/pdf.worker.mjs?url" as any);
+      const workerMod: any = await import(
+        /* @vite-ignore */ "pdfjs-dist/build/pdf.worker.mjs?url" as any
+      );
       pdfjs.GlobalWorkerOptions.workerSrc = workerMod.default;
       const buf = await file.arrayBuffer();
       const doc = await pdfjs.getDocument({ data: buf }).promise;
@@ -344,11 +461,15 @@ function ImportJobAdModal({ applicationId, existing, onSaved }: any) {
   };
 
   const save = async () => {
-    const deadlineMatch = text.match(/(?:frist|deadline)[^\d]{0,20}(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i);
+    const deadlineMatch = text.match(
+      /(?:frist|deadline)[^\d]{0,20}(\d{1,2}[./-]\d{1,2}[./-]\d{2,4})/i,
+    );
     const detectedDeadline = deadline || (deadlineMatch ? deadlineMatch[1] : null);
     const keywords = Array.from(
-      text.matchAll(/(?:erfaring med|krav om|kunnskap om|må ha)\s+([A-Za-zÆØÅæøå0-9 +./#-]+)/gi)
-    ).map((m: any) => String(m[1]).trim()).slice(0, 10);
+      text.matchAll(/(?:erfaring med|krav om|kunnskap om|må ha)\s+([A-Za-zÆØÅæøå0-9 +./#-]+)/gi),
+    )
+      .map((m: any) => String(m[1]).trim())
+      .slice(0, 10);
 
     const payload: any = {
       application_id: applicationId,
@@ -373,12 +494,19 @@ function ImportJobAdModal({ applicationId, existing, onSaved }: any) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">{existing ? "Rediger annonse" : "Importer annonse"}</Button>
+        <Button size="sm" variant="outline">
+          {existing ? "Rediger annonse" : "Importer annonse"}
+        </Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
-        <DialogHeader><DialogTitle>Stillingsannonse</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>Stillingsannonse</DialogTitle>
+        </DialogHeader>
         <div className="space-y-3">
-          <div><Label>URL</Label><Input value={url} onChange={(e) => setUrl(e.target.value)} /></div>
+          <div>
+            <Label>URL</Label>
+            <Input value={url} onChange={(e) => setUrl(e.target.value)} />
+          </div>
           <div>
             <Label>Importer fra PDF</Label>
             <Input
@@ -392,15 +520,35 @@ function ImportJobAdModal({ applicationId, existing, onSaved }: any) {
             />
             {pdfLoading && <p className="text-xs text-muted-foreground mt-1">Leser PDF…</p>}
           </div>
-          <div><Label>Søknadsfrist</Label><Input type="date" value={deadline ?? ""} onChange={(e) => setDeadline(e.target.value)} /></div>
+          <div>
+            <Label>Søknadsfrist</Label>
+            <Input
+              type="date"
+              value={deadline ?? ""}
+              onChange={(e) => setDeadline(e.target.value)}
+            />
+          </div>
           <div>
             <Label>Annonsetekst</Label>
-            <Textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} placeholder="Lim inn hele annonsen, eller importer PDF…" />
-            <p className="text-xs text-muted-foreground mt-1">Frist og nøkkelord forsøkes hentet automatisk.</p>
+            <Textarea
+              aria-describedby="saved-ad-input-length"
+              rows={12}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Lim inn hele annonsen, eller importer PDF…"
+            />
+            <div id="saved-ad-input-length">
+              <AdInputLengthNotice text={text} />
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              Frist og nøkkelord forsøkes hentet automatisk.
+            </p>
           </div>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setOpen(false)}>Avbryt</Button>
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            Avbryt
+          </Button>
           <Button onClick={save}>Lagre</Button>
         </DialogFooter>
       </DialogContent>
@@ -446,17 +594,22 @@ function ProsessTab({ applicationId, stages, loading }: any) {
   };
 
   const move = async (index: number, dir: -1 | 1) => {
-    const sorted = [...stages].sort((a: any, b: any) => (a.stage_order ?? 0) - (b.stage_order ?? 0));
+    const sorted = [...stages].sort(
+      (a: any, b: any) => (a.stage_order ?? 0) - (b.stage_order ?? 0),
+    );
     const target = index + dir;
     if (target < 0 || target >= sorted.length) return;
-    const a = sorted[index], b = sorted[target];
+    const a = sorted[index],
+      b = sorted[target];
     const oa = a.stage_order ?? index + 1;
     const ob = b.stage_order ?? target + 1;
     // Swap orders
     const { error: e1 } = await (supabase.from("application_stages") as any)
-      .update({ stage_order: ob }).eq("id", a.id);
+      .update({ stage_order: ob })
+      .eq("id", a.id);
     const { error: e2 } = await (supabase.from("application_stages") as any)
-      .update({ stage_order: oa }).eq("id", b.id);
+      .update({ stage_order: oa })
+      .eq("id", b.id);
     if (e1 || e2) return toast.error((e1 ?? e2)!.message);
     qc.invalidateQueries({ queryKey: ["stages", applicationId] });
   };
@@ -471,35 +624,61 @@ function ProsessTab({ applicationId, stages, loading }: any) {
         <CardTitle>Prosess</CardTitle>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button size="sm"><Plus className="h-4 w-4 mr-2" /> Nytt steg</Button>
+            <Button size="sm">
+              <Plus className="h-4 w-4 mr-2" /> Nytt steg
+            </Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>Nytt prosessteg</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Nytt prosessteg</DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
-              <div><Label>Type</Label>
+              <div>
+                <Label>Type</Label>
                 <Select value={stageType} onValueChange={setStageType}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     {Object.entries(STAGE_TYPE_LABELS).map(([k, v]) => (
-                      <SelectItem key={k} value={k}>{v}</SelectItem>
+                      <SelectItem key={k} value={k}>
+                        {v}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div><Label>Status</Label>
+              <div>
+                <Label>Status</Label>
                 <Select value={stageStatus} onValueChange={setStageStatus}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     {Object.entries(STAGE_STATUS_LABELS).map(([k, v]) => (
-                      <SelectItem key={k} value={k}>{v}</SelectItem>
+                      <SelectItem key={k} value={k}>
+                        {v}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div><Label>Dato</Label><Input type="date" value={stageDate} onChange={(e) => setStageDate(e.target.value)} /></div>
-              <div><Label>Notater</Label><Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+              <div>
+                <Label>Dato</Label>
+                <Input
+                  type="date"
+                  value={stageDate}
+                  onChange={(e) => setStageDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Notater</Label>
+                <Textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </div>
             </div>
-            <DialogFooter><Button onClick={add}>Lagre</Button></DialogFooter>
+            <DialogFooter>
+              <Button onClick={add}>Lagre</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </CardHeader>
@@ -512,33 +691,59 @@ function ProsessTab({ applicationId, stages, loading }: any) {
               <li key={s.id} className="rounded-lg border bg-card p-3">
                 <div className="flex items-start gap-3">
                   <div className="flex flex-col gap-1 pt-1">
-                    <Button variant="ghost" size="icon" className="h-6 w-6" disabled={i === 0} onClick={() => move(i, -1)}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={i === 0}
+                      onClick={() => move(i, -1)}
+                    >
                       <ChevronUp className="h-4 w-4" />
                     </Button>
                     <span className="text-xs text-center text-muted-foreground">{i + 1}</span>
-                    <Button variant="ghost" size="icon" className="h-6 w-6" disabled={i === sorted.length - 1} onClick={() => move(i, 1)}>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6"
+                      disabled={i === sorted.length - 1}
+                      onClick={() => move(i, 1)}
+                    >
                       <ChevronDown className="h-4 w-4" />
                     </Button>
                   </div>
                   <div className="flex-1 grid sm:grid-cols-3 gap-2">
                     <div>
                       <Label className="text-xs">Type</Label>
-                      <Select value={s.stage_type} onValueChange={(v) => updateStage(s.id, { stage_type: v })}>
-                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <Select
+                        value={s.stage_type}
+                        onValueChange={(v) => updateStage(s.id, { stage_type: v })}
+                      >
+                        <SelectTrigger className="h-8">
+                          <SelectValue />
+                        </SelectTrigger>
                         <SelectContent>
                           {Object.entries(STAGE_TYPE_LABELS).map(([k, v]) => (
-                            <SelectItem key={k} value={k}>{v}</SelectItem>
+                            <SelectItem key={k} value={k}>
+                              {v}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
                     <div>
                       <Label className="text-xs">Status</Label>
-                      <Select value={s.stage_status} onValueChange={(v) => updateStage(s.id, { stage_status: v })}>
-                        <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                      <Select
+                        value={s.stage_status}
+                        onValueChange={(v) => updateStage(s.id, { stage_status: v })}
+                      >
+                        <SelectTrigger className="h-8">
+                          <SelectValue />
+                        </SelectTrigger>
                         <SelectContent>
                           {Object.entries(STAGE_STATUS_LABELS).map(([k, v]) => (
-                            <SelectItem key={k} value={k}>{v}</SelectItem>
+                            <SelectItem key={k} value={k}>
+                              {v}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -560,7 +765,9 @@ function ProsessTab({ applicationId, stages, loading }: any) {
                         label="Notater"
                         value={s.notes}
                         rows={2}
-                        onSave={async (v) => { await updateStage(s.id, { notes: v || null }); }}
+                        onSave={async (v) => {
+                          await updateStage(s.id, { notes: v || null });
+                        }}
                       />
                     </div>
                   </div>
@@ -631,7 +838,12 @@ function MoterTab({ applicationId, meetings, loading }: any) {
       sentiment: sentiment as any,
     });
     if (error) return toast.error(error.message);
-    setOpen(false); setDate(""); setType(""); setAttendees(""); setNotes(""); setSentiment("usikker");
+    setOpen(false);
+    setDate("");
+    setType("");
+    setAttendees("");
+    setNotes("");
+    setSentiment("usikker");
     qc.invalidateQueries({ queryKey: ["meeting_notes", applicationId] });
   };
 
@@ -641,29 +853,62 @@ function MoterTab({ applicationId, meetings, loading }: any) {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Møtenotater</CardTitle>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild><Button size="sm"><Plus className="h-4 w-4 mr-2" /> Nytt møte</Button></DialogTrigger>
+          <DialogTrigger asChild>
+            <Button size="sm">
+              <Plus className="h-4 w-4 mr-2" /> Nytt møte
+            </Button>
+          </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>Nytt møte</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Nytt møte</DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
-              <div><Label>Dato</Label><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-              <div><Label>Type</Label><Input value={type} onChange={(e) => setType(e.target.value)} placeholder="Telefonsamtale, intervju, …" /></div>
-              <div><Label>Deltakere</Label><Input value={attendees} onChange={(e) => setAttendees(e.target.value)} /></div>
-              <div><Label>Stemning</Label>
+              <div>
+                <Label>Dato</Label>
+                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              </div>
+              <div>
+                <Label>Type</Label>
+                <Input
+                  value={type}
+                  onChange={(e) => setType(e.target.value)}
+                  placeholder="Telefonsamtale, intervju, …"
+                />
+              </div>
+              <div>
+                <Label>Deltakere</Label>
+                <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} />
+              </div>
+              <div>
+                <Label>Stemning</Label>
                 <Select value={sentiment} onValueChange={setSentiment}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(SENTIMENT_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                    {Object.entries(SENTIMENT_LABELS).map(([k, v]) => (
+                      <SelectItem key={k} value={k}>
+                        {v}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div><Label>Notater</Label><Textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+              <div>
+                <Label>Notater</Label>
+                <Textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} />
+              </div>
             </div>
-            <DialogFooter><Button onClick={add}>Lagre</Button></DialogFooter>
+            <DialogFooter>
+              <Button onClick={add}>Lagre</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </CardHeader>
       <CardContent>
-        {!meetings.length ? <EmptyState title="Ingen møtenotater ennå" /> : (
+        {!meetings.length ? (
+          <EmptyState title="Ingen møtenotater ennå" />
+        ) : (
           <ul className="space-y-3">
             {meetings.map((m: any) => (
               <MeetingItem key={m.id} m={m} applicationId={applicationId} />
@@ -707,24 +952,67 @@ function MeetingItem({ m, applicationId }: { m: any; applicationId: string }) {
           </div>
           <div>
             <Label className="text-xs">Type</Label>
-            <AutoSaveInput value={m.meeting_type} onSave={async (v) => { await update({ meeting_type: v || null }); }} />
+            <AutoSaveInput
+              value={m.meeting_type}
+              onSave={async (v) => {
+                await update({ meeting_type: v || null });
+              }}
+            />
           </div>
           <div>
             <Label className="text-xs">Stemning</Label>
-            <Select value={m.sentiment ?? "usikker"} onValueChange={(v) => update({ sentiment: v })}>
-              <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+            <Select
+              value={m.sentiment ?? "usikker"}
+              onValueChange={(v) => update({ sentiment: v })}
+            >
+              <SelectTrigger className="h-8">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                {Object.entries(SENTIMENT_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                {Object.entries(SENTIMENT_LABELS).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>
+                    {v}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
         </div>
-        <Button variant="ghost" size="icon" onClick={remove}><Trash2 className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" onClick={remove}>
+          <Trash2 className="h-4 w-4" />
+        </Button>
       </div>
-      <AutoSaveInput label="Deltakere" value={m.attendees} onSave={async (v) => { await update({ attendees: v || null }); }} />
-      <AutoSaveTextarea label="Notater" value={m.notes} rows={3} onSave={async (v) => { await update({ notes: v || null }); }} />
-      <AutoSaveTextarea label="Viktigste punkter" value={m.key_takeaways} rows={2} onSave={async (v) => { await update({ key_takeaways: v || null }); }} />
-      <AutoSaveTextarea label="Oppfølging" value={m.follow_up_items} rows={2} onSave={async (v) => { await update({ follow_up_items: v || null }); }} />
+      <AutoSaveInput
+        label="Deltakere"
+        value={m.attendees}
+        onSave={async (v) => {
+          await update({ attendees: v || null });
+        }}
+      />
+      <AutoSaveTextarea
+        label="Notater"
+        value={m.notes}
+        rows={3}
+        onSave={async (v) => {
+          await update({ notes: v || null });
+        }}
+      />
+      <AutoSaveTextarea
+        label="Viktigste punkter"
+        value={m.key_takeaways}
+        rows={2}
+        onSave={async (v) => {
+          await update({ key_takeaways: v || null });
+        }}
+      />
+      <AutoSaveTextarea
+        label="Oppfølging"
+        value={m.follow_up_items}
+        rows={2}
+        onSave={async (v) => {
+          await update({ follow_up_items: v || null });
+        }}
+      />
     </li>
   );
 }
@@ -749,7 +1037,9 @@ function NesteTab({ applicationId, steps, loading }: any) {
       },
     });
     if (!res.ok) return toast.error("Kunne ikke lagre aktiviteten.");
-    setOpen(false); setTitle(""); setDue("");
+    setOpen(false);
+    setTitle("");
+    setDue("");
     qc.invalidateQueries({ queryKey: ["next_steps"] });
   };
 
@@ -772,22 +1062,43 @@ function NesteTab({ applicationId, steps, loading }: any) {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle>Neste steg</CardTitle>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild><Button size="sm"><Plus className="h-4 w-4 mr-2" /> Nytt steg</Button></DialogTrigger>
+          <DialogTrigger asChild>
+            <Button size="sm">
+              <Plus className="h-4 w-4 mr-2" /> Nytt steg
+            </Button>
+          </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>Nytt neste steg</DialogTitle></DialogHeader>
+            <DialogHeader>
+              <DialogTitle>Nytt neste steg</DialogTitle>
+            </DialogHeader>
             <div className="space-y-3">
-              <div><Label>Tittel</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-              <div><Label>Frist</Label><Input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></div>
-              <div><Label>Prioritet</Label>
+              <div>
+                <Label>Tittel</Label>
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+              </div>
+              <div>
+                <Label>Frist</Label>
+                <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+              </div>
+              <div>
+                <Label>Prioritet</Label>
                 <Select value={priority} onValueChange={setPriority}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(PRIORITY_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                    {Object.entries(PRIORITY_LABELS).map(([k, v]) => (
+                      <SelectItem key={k} value={k}>
+                        {v}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
             </div>
-            <DialogFooter><Button onClick={add}>Lagre</Button></DialogFooter>
+            <DialogFooter>
+              <Button onClick={add}>Lagre</Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </CardHeader>
@@ -802,7 +1113,9 @@ function NesteTab({ applicationId, steps, loading }: any) {
                 <div className="flex-1">
                   <div className="font-medium">{s.title}</div>
                   {s.due_date && (
-                    <div className={`text-xs ${overdue ? "text-red-600" : "text-muted-foreground"}`}>
+                    <div
+                      className={`text-xs ${overdue ? "text-red-600" : "text-muted-foreground"}`}
+                    >
                       Frist: {fmtDate(s.due_date)}
                     </div>
                   )}
@@ -814,10 +1127,15 @@ function NesteTab({ applicationId, steps, loading }: any) {
         </ul>
         {done.length > 0 && (
           <details>
-            <summary className="text-sm text-muted-foreground cursor-pointer">Fullførte ({done.length})</summary>
+            <summary className="text-sm text-muted-foreground cursor-pointer">
+              Fullførte ({done.length})
+            </summary>
             <ul className="space-y-2 mt-2">
               {done.map((s: any) => (
-                <li key={s.id} className="flex items-center gap-3 text-muted-foreground line-through">
+                <li
+                  key={s.id}
+                  className="flex items-center gap-3 text-muted-foreground line-through"
+                >
                   <input type="checkbox" checked readOnly onClick={() => toggle(s)} />
                   <span>{s.title}</span>
                 </li>
@@ -841,10 +1159,16 @@ function KandidatTab({ applicationId, profile, loading }: any) {
     qc.invalidateQueries({ queryKey: ["candidate_profile", applicationId] });
   };
   const saveArray = async (v: string) => {
-    const arr = v.split("\n").map((s) => s.trim()).filter(Boolean);
+    const arr = v
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
     const { error } = await supabase
       .from("candidate_profiles")
-      .upsert({ application_id: applicationId, key_selling_points: arr.length ? arr : null }, { onConflict: "application_id" });
+      .upsert(
+        { application_id: applicationId, key_selling_points: arr.length ? arr : null },
+        { onConflict: "application_id" },
+      );
     if (error) throw error;
     qc.invalidateQueries({ queryKey: ["candidate_profile", applicationId] });
   };
@@ -853,18 +1177,57 @@ function KandidatTab({ applicationId, profile, loading }: any) {
   const p = profile ?? {};
   return (
     <Card>
-      <CardHeader><CardTitle>Kandidatprofil</CardTitle></CardHeader>
+      <CardHeader>
+        <CardTitle>Kandidatprofil</CardTitle>
+      </CardHeader>
       <CardContent className="grid lg:grid-cols-2 gap-4">
-        <AutoSaveTextarea label="Posisjoneringsvinkel" value={p.positioning_angle} onSave={save("positioning_angle")} />
-        <AutoSaveTextarea label="Differensiatorer" value={p.differentiators} onSave={save("differentiators")} />
-        <AutoSaveTextarea label="Styrkesamsvar" value={p.strengths_match} onSave={save("strengths_match")} />
+        <AutoSaveTextarea
+          label="Posisjoneringsvinkel"
+          value={p.positioning_angle}
+          onSave={save("positioning_angle")}
+        />
+        <AutoSaveTextarea
+          label="Differensiatorer"
+          value={p.differentiators}
+          onSave={save("differentiators")}
+        />
+        <AutoSaveTextarea
+          label="Styrkesamsvar"
+          value={p.strengths_match}
+          onSave={save("strengths_match")}
+        />
         <AutoSaveTextarea label="Gap" value={p.gaps} onSave={save("gaps")} />
-        <AutoSaveTextarea label="Mulige bekymringer" value={p.potential_concerns} onSave={save("potential_concerns")} />
-        <AutoSaveTextarea label="Bekymringshåndtering" value={p.concern_mitigation} onSave={save("concern_mitigation")} />
-        <AutoSaveTextarea label="Selskapets prioriteringer" value={p.company_priorities} onSave={save("company_priorities")} />
-        <AutoSaveTextarea label="Kulturell passform" value={p.cultural_fit_notes} onSave={save("cultural_fit_notes")} />
-        <AutoSaveTextarea label="Referanser planlagt" value={p.references_planned} onSave={save("references_planned")} />
-        <AutoSaveTextarea label="AI-analyse" value={p.ai_analysis} onSave={save("ai_analysis")} rows={6} />
+        <AutoSaveTextarea
+          label="Mulige bekymringer"
+          value={p.potential_concerns}
+          onSave={save("potential_concerns")}
+        />
+        <AutoSaveTextarea
+          label="Bekymringshåndtering"
+          value={p.concern_mitigation}
+          onSave={save("concern_mitigation")}
+        />
+        <AutoSaveTextarea
+          label="Selskapets prioriteringer"
+          value={p.company_priorities}
+          onSave={save("company_priorities")}
+        />
+        <AutoSaveTextarea
+          label="Kulturell passform"
+          value={p.cultural_fit_notes}
+          onSave={save("cultural_fit_notes")}
+        />
+        <AutoSaveTextarea
+          label="Referanser planlagt"
+          value={p.references_planned}
+          onSave={save("references_planned")}
+        />
+        <AutoSaveTextarea
+          label="AI-analyse"
+          value={p.ai_analysis}
+          onSave={save("ai_analysis")}
+          rows={6}
+        />
         <div className="lg:col-span-2">
           <AutoSaveTextarea
             label="Nøkkelpunkter (ett per linje)"
@@ -888,7 +1251,9 @@ function LoggTab({ entries, loading }: any) {
           {entries.map((e: any) => (
             <li key={e.id} className="py-2 flex items-center justify-between gap-3">
               <span>{e.description}</span>
-              <span className="text-xs text-muted-foreground whitespace-nowrap">{fmtDateTime(e.changed_at)}</span>
+              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                {fmtDateTime(e.changed_at)}
+              </span>
             </li>
           ))}
         </ul>
@@ -896,4 +1261,3 @@ function LoggTab({ entries, loading }: any) {
     </Card>
   );
 }
-

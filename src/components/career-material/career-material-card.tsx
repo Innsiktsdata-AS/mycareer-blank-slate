@@ -365,8 +365,8 @@ export function CareerMaterialCard() {
                 ? "analysetjenesten er ikke riktig konfigurert"
                 : "analysetjenesten avviste forespørslene"}
               {workerQ.data.pausedAt ? `, siden ${fmtDateTime(workerQ.data.pausedAt)}` : ""}). Den
-              prøver ett dokument hvert femte minutt og fortsetter av seg selv når det lykkes. Synlig bare
-              for administratorer.
+              prøver ett dokument hvert femte minutt og fortsetter av seg selv når det lykkes.
+              Synlig bare for administratorer.
             </AlertDescription>
           </Alert>
         )}
@@ -434,7 +434,8 @@ function CvImportAction(props: { intakeId: string; highlighted: boolean; already
             ? "CV-en er allerede sendt til CV-importen."
             : "CV-en er sendt til CV-importen. Fullfør gjennomgangen der.",
         );
-      } else if (res.status === "unsupported") toast.error("Bare PDF og Word (.docx) kan sendes til CV-importen.");
+      } else if (res.status === "unsupported")
+        toast.error("Bare PDF og Word (.docx) kan sendes til CV-importen.");
       else if (res.status === "no_file") toast.error("Fant ikke filen i arkivet.");
       else toast.error("Kunne ikke sende CV-en. Prøv igjen.");
     },
@@ -462,7 +463,8 @@ function CvImportAction(props: { intakeId: string; highlighted: boolean; already
       ) : (
         <>
           <span className="text-muted-foreground">
-            Originalen blir liggende i arkivet. Ingenting endres i profilen før du går gjennom CV-en.
+            Originalen blir liggende i arkivet. Ingenting endres i profilen før du går gjennom
+            CV-en.
           </span>
           <Button size="sm" disabled={m.isPending} onClick={() => m.mutate()}>
             {m.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />}

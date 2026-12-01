@@ -31,7 +31,8 @@ import {
  * `research_log` stuck on `pending` forever.
  */
 async function runAnalysisBackground(work: Promise<unknown>): Promise<void> {
-  const er = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+  const er = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } })
+    .EdgeRuntime;
   if (typeof er?.waitUntil === "function") {
     er.waitUntil(work);
     return;
@@ -44,7 +45,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
 
 const COMPANY_SYSTEM_PROMPT = `You are a senior employer analyst. Produce a thorough, evidence-based employer profile for job seekers from the supplied structured research pack. Do not perform new web searches.
 
@@ -278,9 +278,12 @@ function buildCompanySnapshotText(snap: any): string {
     fmt("Betalingsanmerkninger", fin.payment_remarks),
     fmt("Sammendrag", snap.ai_rating_notes),
     v2Dimensions.length
-      ? `Arbeidsgiverdimensjoner v2:\n${v2Dimensions.map((item: any) =>
-        `${item.label ?? item.key}: ${item.score ?? "ikke vurdert"} — ${clampStr(item.rationale, 1200)}`
-      ).join("\n")}`
+      ? `Arbeidsgiverdimensjoner v2:\n${v2Dimensions
+          .map(
+            (item: any) =>
+              `${item.label ?? item.key}: ${item.score ?? "ikke vurdert"} — ${clampStr(item.rationale, 1200)}`,
+          )
+          .join("\n")}`
       : null,
     aiMaturity && typeof aiMaturity === "object"
       ? fmt("AI-modenhet v2", clampStr(JSON.stringify(aiMaturity), 5000))
@@ -344,24 +347,27 @@ function normalizeAnalysisSources(sources: unknown): AnalysisSource[] {
   const seen = new Set<string>();
   const usedIds = new Set<number>();
   for (const item of sources) {
-    const raw = typeof item === "string"
-      ? { url: item, category: "other" }
-      : item && typeof item === "object"
-        ? item as Record<string, unknown>
-        : null;
+    const raw =
+      typeof item === "string"
+        ? { url: item, category: "other" }
+        : item && typeof item === "object"
+          ? (item as Record<string, unknown>)
+          : null;
     if (!raw || typeof raw.url !== "string") continue;
     const t = raw.url.trim();
     if (!/^https?:\/\//i.test(t)) continue;
     const low = t.split("?")[0].split("#")[0].toLowerCase();
     if (seen.has(low)) continue;
     seen.add(low);
-    const category = typeof raw.category === "string" && SOURCE_CATEGORIES.has(raw.category)
-      ? raw.category
-      : "other";
+    const category =
+      typeof raw.category === "string" && SOURCE_CATEGORIES.has(raw.category)
+        ? raw.category
+        : "other";
     const requestedId = Number(raw.id);
-    let id = Number.isInteger(requestedId) && requestedId > 0 && !usedIds.has(requestedId)
-      ? requestedId
-      : out.length + 1;
+    let id =
+      Number.isInteger(requestedId) && requestedId > 0 && !usedIds.has(requestedId)
+        ? requestedId
+        : out.length + 1;
     while (usedIds.has(id)) id++;
     usedIds.add(id);
     out.push({ id, url: t, category });
@@ -395,8 +401,9 @@ function lastAnalyzeCompanySourcesFromRow(row: { research_log?: unknown }): stri
   for (let i = log.length - 1; i >= 0; i--) {
     const e = log[i] as { via?: string; sources?: unknown } | null;
     if (e?.via === "analyze-company" && Array.isArray(e.sources)) {
-      const n = userFacingAnalysisSources(normalizeAnalysisSources(e.sources))
-        .map((source) => source.url);
+      const n = userFacingAnalysisSources(normalizeAnalysisSources(e.sources)).map(
+        (source) => source.url,
+      );
       if (n.length) return n;
     }
   }
@@ -445,19 +452,20 @@ function sourceUpdatedAtFromContext(context: any): string | null {
 function companyPatchFromRegisterContext(context: any): Record<string, unknown> {
   const entity = context?.entity && typeof context.entity === "object" ? context.entity : {};
   const employeeCount = typeof entity.employee_count === "number" ? entity.employee_count : null;
-  const sizeEstimate = employeeCount == null
-    ? null
-    : employeeCount === 0
-      ? "0"
-      : employeeCount <= 4
-        ? "1-4"
-        : employeeCount <= 19
-          ? "5-19"
-          : employeeCount <= 99
-            ? "20-99"
-            : employeeCount <= 499
-              ? "100-499"
-              : "500+";
+  const sizeEstimate =
+    employeeCount == null
+      ? null
+      : employeeCount === 0
+        ? "0"
+        : employeeCount <= 4
+          ? "1-4"
+          : employeeCount <= 19
+            ? "5-19"
+            : employeeCount <= 99
+              ? "20-99"
+              : employeeCount <= 499
+                ? "100-499"
+                : "500+";
   const website = typeof entity.website === "string" ? extractDomain(entity.website) : null;
   return {
     name: typeof entity.legal_name === "string" ? entity.legal_name : undefined,
@@ -473,8 +481,7 @@ function companyPatchFromRegisterContext(context: any): Record<string, unknown> 
   };
 }
 
-const RATE_LIMIT_USER_MESSAGE =
-  "AI-tjenesten er midlertidig opptatt. Prøv igjen om litt.";
+const RATE_LIMIT_USER_MESSAGE = "AI-tjenesten er midlertidig opptatt. Prøv igjen om litt.";
 
 /** Thrown when Anthropic returns HTTP 429 (TPM / RPM). */
 class AnthropicRateLimitError extends Error {
@@ -511,7 +518,9 @@ function buildCandidateFitCompanyContext(snap: any): string {
     fin.profit_latest,
     fin.equity_ratio,
     fin.payment_remarks,
-  ].filter(Boolean).join(" · ");
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const lines = [
     fmt("Selskap", snap.name),
     fmt("Bransje", snap.industry),
@@ -527,13 +536,14 @@ function buildCandidateFitCompanyContext(snap: any): string {
     finLine ? `Økonomi (strukturert): ${finLine}` : null,
     fmt("Økonomi-notat (kort)", clampStr(fin.notes, 1200)),
     v2Dimensions.length
-      ? `Arbeidsgiverdimensjoner (8):\n${v2Dimensions.map((item: any) =>
-        `${item.label ?? item.key}: ${item.score ?? "ikke vurdert"}; ${clampStr(item.rationale, 900)}`
-      ).join("\n")}`
+      ? `Arbeidsgiverdimensjoner (8):\n${v2Dimensions
+          .map(
+            (item: any) =>
+              `${item.label ?? item.key}: ${item.score ?? "ikke vurdert"}; ${clampStr(item.rationale, 900)}`,
+          )
+          .join("\n")}`
       : null,
-    aiMaturity
-      ? fmt("AI-modenhet (5 områder)", clampStr(JSON.stringify(aiMaturity), 4500))
-      : null,
+    aiMaturity ? fmt("AI-modenhet (5 områder)", clampStr(JSON.stringify(aiMaturity), 4500)) : null,
     v2.supplemental_insights
       ? fmt("Tilleggsinnsikt", clampStr(JSON.stringify(v2.supplemental_insights), 4500))
       : null,
@@ -617,7 +627,8 @@ async function callAnthropic(apiKey: string, body: any): Promise<string> {
 
 function xaiWebSearchCount(json: any): number {
   const usage = json?.server_side_tool_usage ?? json?.usage?.server_side_tool_usage ?? {};
-  const direct = usage?.web_search ?? usage?.web_search_requests ?? usage?.SERVER_SIDE_TOOL_WEB_SEARCH;
+  const direct =
+    usage?.web_search ?? usage?.web_search_requests ?? usage?.SERVER_SIDE_TOOL_WEB_SEARCH;
   if (typeof direct === "number" && Number.isFinite(direct)) return Math.max(0, direct);
   if (direct && typeof direct === "object") {
     return Number(direct.count ?? direct.requests) || 0;
@@ -639,10 +650,12 @@ async function callXaiResearch(
     },
     body: JSON.stringify({
       model,
-      input: [{
-        role: "user",
-        content: `${RESEARCH_SYSTEM_PROMPT}\n\n${userMessage}`,
-      }],
+      input: [
+        {
+          role: "user",
+          content: `${RESEARCH_SYSTEM_PROMPT}\n\n${userMessage}`,
+        },
+      ],
       tools: [{ type: "web_search" }],
     }),
   });
@@ -674,42 +687,52 @@ async function rateLimitEmployerJob(
 ) {
   const now = new Date();
   const defaultWaitMs = 90_000;
-  const waitMs = opts.retryAfterMs != null && opts.retryAfterMs > 0
-    ? Math.min(Math.max(opts.retryAfterMs, 15_000), 600_000)
-    : defaultWaitMs;
+  const waitMs =
+    opts.retryAfterMs != null && opts.retryAfterMs > 0
+      ? Math.min(Math.max(opts.retryAfterMs, 15_000), 600_000)
+      : defaultWaitMs;
   const retryAfterAt = new Date(now.getTime() + waitMs).toISOString();
   if (opts.technical) {
     console.error("employer_analysis_jobs rate_limited technical:", opts.technical.slice(0, 2000));
   }
-  await supabase.from("employer_analysis_jobs").update({
-    status: "rate_limited",
-    error_message: RATE_LIMIT_USER_MESSAGE.slice(0, 4000),
-    retry_after_at: retryAfterAt,
-    completed_at: now.toISOString(),
-    current_step: "rate_limited",
-    progress_percent: Math.min(100, Math.max(0, 78)),
-    updated_at: now.toISOString(),
-  }).eq("id", jobId);
+  await supabase
+    .from("employer_analysis_jobs")
+    .update({
+      status: "rate_limited",
+      error_message: RATE_LIMIT_USER_MESSAGE.slice(0, 4000),
+      retry_after_at: retryAfterAt,
+      completed_at: now.toISOString(),
+      current_step: "rate_limited",
+      progress_percent: Math.min(100, Math.max(0, 78)),
+      updated_at: now.toISOString(),
+    })
+    .eq("id", jobId);
 }
 
 async function updateEmployerJob(supabase: any, jobId: string, patch: Record<string, unknown>) {
-  await supabase.from("employer_analysis_jobs").update({
-    ...patch,
-    updated_at: new Date().toISOString(),
-  }).eq("id", jobId);
+  await supabase
+    .from("employer_analysis_jobs")
+    .update({
+      ...patch,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", jobId);
 }
 
 async function failEmployerJob(supabase: any, jobId: string, message: string) {
   const now = new Date().toISOString();
   console.error("employer_analysis_jobs failed:", jobId, message);
   const userMsg = "AI-analysen kunne ikke fullføres akkurat nå. Prøv igjen om litt.";
-  await supabase.from("employer_analysis_jobs").update({
-    status: "failed",
-    error_message: userMsg.slice(0, 4000),
-    completed_at: now,
-    current_step: "failed",
-    updated_at: now,
-  }).eq("id", jobId);
+  await supabase
+    .from("employer_analysis_jobs")
+    .update({
+      status: "failed",
+      error_message: userMsg.slice(0, 4000),
+      completed_at: now,
+      current_step: "failed",
+      updated_at: now,
+    })
+    .eq("id", jobId);
 }
 
 async function getOrCreateEmployerJob(
@@ -733,16 +756,19 @@ async function getOrCreateEmployerJob(
         return { id: active.id as string, reused: true };
       }
       const now = new Date().toISOString();
-      await supabase.from("employer_analysis_jobs").update({
-        status: "queued",
-        error_message: null,
-        retry_after_at: null,
-        completed_at: null,
-        current_step: "queued",
-        progress_percent: 0,
-        started_at: now,
-        updated_at: now,
-      }).eq("id", active.id);
+      await supabase
+        .from("employer_analysis_jobs")
+        .update({
+          status: "queued",
+          error_message: null,
+          retry_after_at: null,
+          completed_at: null,
+          current_step: "queued",
+          progress_percent: 0,
+          started_at: now,
+          updated_at: now,
+        })
+        .eq("id", active.id);
       return { id: active.id as string, reused: false };
     }
     return { id: active.id as string, reused: true };
@@ -777,16 +803,19 @@ async function getOrCreateEmployerJob(
         const until = again.retry_after_at ? new Date(again.retry_after_at as string) : null;
         if (until && until > new Date()) return { id: again.id as string, reused: true };
         const ts = new Date().toISOString();
-        await supabase.from("employer_analysis_jobs").update({
-          status: "queued",
-          error_message: null,
-          retry_after_at: null,
-          completed_at: null,
-          current_step: "queued",
-          progress_percent: 0,
-          started_at: ts,
-          updated_at: ts,
-        }).eq("id", again.id);
+        await supabase
+          .from("employer_analysis_jobs")
+          .update({
+            status: "queued",
+            error_message: null,
+            retry_after_at: null,
+            completed_at: null,
+            current_step: "queued",
+            progress_percent: 0,
+            started_at: ts,
+            updated_at: ts,
+          })
+          .eq("id", again.id);
         return { id: again.id as string, reused: false };
       }
       return { id: again.id as string, reused: true };
@@ -826,8 +855,9 @@ function buildEmployerAnalysisMarkdown(row: any): string {
       "",
       "| Dimensjon | Score | Evidens |",
       "|---|---:|---|",
-      ...v2.dimensions.map((item: any) =>
-        `| ${item.label ?? item.key} | ${item.score ?? "Ikke nok data"} | ${item.evidence_status ?? "—"} |`
+      ...v2.dimensions.map(
+        (item: any) =>
+          `| ${item.label ?? item.key} | ${item.score ?? "Ikke nok data"} | ${item.evidence_status ?? "—"} |`,
       ),
       "",
       ...v2.dimensions.flatMap((item: any) => [
@@ -864,15 +894,16 @@ function buildEmployerAnalysisMarkdown(row: any): string {
       "## AI-modenhet",
       "",
       v2.ai_maturity?.applicable === false
-        ? v2.ai_maturity?.applicability_note ?? "Ikke vurdert for denne virksomheten."
+        ? (v2.ai_maturity?.applicability_note ?? "Ikke vurdert for denne virksomheten.")
         : `**Samlet AI-score:** ${v2.ai_maturity?.score ?? "—"} / 5`,
       "",
       v2.ai_maturity?.narrative ?? "",
       "",
       "| AI-område | Score | Vurdering |",
       "|---|---:|---|",
-      ...Object.values(v2.ai_maturity?.signals ?? {}).map((signal: any) =>
-        `| ${signal.label ?? "AI-signal"} | ${signal.score ?? "Ikke nok data"} | ${signal.rationale ?? ""} |`
+      ...Object.values(v2.ai_maturity?.signals ?? {}).map(
+        (signal: any) =>
+          `| ${signal.label ?? "AI-signal"} | ${signal.score ?? "Ikke nok data"} | ${signal.rationale ?? ""} |`,
       ),
       "",
       "## Register- og regnskapsgrunnlag",
@@ -880,8 +911,8 @@ function buildEmployerAnalysisMarkdown(row: any): string {
       row.financials?.source_kind === "brreg_local_mirror"
         ? `Lokalt speil av Brønnøysundregistrene, siste regnskapsår ${row.financials?.fiscal_year ?? "ukjent"}.`
         : row.financials?.source_kind === "official_web_fallback"
-        ? `Offisiell finansiell fallback fra ${row.financials?.source_type ?? "årsrapport eller investorinformasjon"}.`
-        : "Ingen finansiell informasjon var tilgjengelig for denne analysen.",
+          ? `Offisiell finansiell fallback fra ${row.financials?.source_type ?? "årsrapport eller investorinformasjon"}.`
+          : "Ingen finansiell informasjon var tilgjengelig for denne analysen.",
       "",
       "## Helhetsvurdering",
       "",
@@ -897,8 +928,9 @@ function buildEmployerAnalysisMarkdown(row: any): string {
         "",
         "## Kilder",
         "",
-        ...sources.map((source: any, index: number) =>
-          `- [Kilde ${index + 1}](${source.url}) — ${sourceLabels[source.category] ?? sourceLabels.other}`
+        ...sources.map(
+          (source: any, index: number) =>
+            `- [Kilde ${index + 1}](${source.url}) — ${sourceLabels[source.category] ?? sourceLabels.other}`,
         ),
       );
     }
@@ -931,9 +963,14 @@ function buildEmployerAnalysisMarkdown(row: any): string {
     "",
     "## Dimensjonsnotater",
     "",
-    ...["culture", "leadership", "work_environment", "career_development", "financial_stability", "mission"].map(
-      (k) => `### ${k}\n\n${dim[k] ?? "_—_"}\n`,
-    ),
+    ...[
+      "culture",
+      "leadership",
+      "work_environment",
+      "career_development",
+      "financial_stability",
+      "mission",
+    ].map((k) => `### ${k}\n\n${dim[k] ?? "_—_"}\n`),
     "## Økonomi (strukturert)",
     "",
     "```json",
@@ -951,7 +988,11 @@ async function syncEmployerArtifactDocument(
   supabase: any,
   opts: { jobId: string; userId: string; companyId: string },
 ) {
-  const { data: row } = await supabase.from("companies").select("*").eq("id", opts.companyId).maybeSingle();
+  const { data: row } = await supabase
+    .from("companies")
+    .select("*")
+    .eq("id", opts.companyId)
+    .maybeSingle();
   if (!row?.ai_rated_at) return;
 
   const dedupe = `employer_ai_analysis:${opts.companyId}`;
@@ -968,41 +1009,54 @@ async function syncEmployerArtifactDocument(
   const now = new Date().toISOString();
 
   if (existing?.id) {
-    await supabase.from("documents").update({
-      title,
-      content_text: markdown,
-      company_name: row.name ?? null,
-      updated_at: now,
-    }).eq("id", existing.id);
-    await supabase.from("employer_analysis_jobs").update({
-      artifact_document_id: existing.id,
-      updated_at: now,
-    }).eq("id", opts.jobId);
+    await supabase
+      .from("documents")
+      .update({
+        title,
+        content_text: markdown,
+        company_name: row.name ?? null,
+        updated_at: now,
+      })
+      .eq("id", existing.id);
+    await supabase
+      .from("employer_analysis_jobs")
+      .update({
+        artifact_document_id: existing.id,
+        updated_at: now,
+      })
+      .eq("id", opts.jobId);
     return;
   }
 
   const newDocumentId = crypto.randomUUID();
-  const { data: ins, error } = await supabase.from("documents").insert({
-    id: newDocumentId,
-    document_group_id: newDocumentId,
-    user_id: opts.userId,
-    title,
-    document_type: "annet",
-    content_text: markdown,
-    company_name: row.name ?? null,
-    customization_notes: dedupe,
-    application_id: null,
-  }).select("id").single();
+  const { data: ins, error } = await supabase
+    .from("documents")
+    .insert({
+      id: newDocumentId,
+      document_group_id: newDocumentId,
+      user_id: opts.userId,
+      title,
+      document_type: "annet",
+      content_text: markdown,
+      company_name: row.name ?? null,
+      customization_notes: dedupe,
+      application_id: null,
+    })
+    .select("id")
+    .single();
 
   if (error) {
     console.error("syncEmployerArtifactDocument insert failed:", error);
     return;
   }
 
-  await supabase.from("employer_analysis_jobs").update({
-    artifact_document_id: ins.id,
-    updated_at: now,
-  }).eq("id", opts.jobId);
+  await supabase
+    .from("employer_analysis_jobs")
+    .update({
+      artifact_document_id: ins.id,
+      updated_at: now,
+    })
+    .eq("id", opts.jobId);
 }
 
 type ResearchProvider = "anthropic" | "xai";
@@ -1025,26 +1079,31 @@ const ALLOWED_RESEARCH_MODELS: Record<ResearchProvider, Set<string>> = {
 function productionModelOptions(): Required<AnalysisRunOptions> {
   const requestedProvider = Deno.env.get("EMPLOYER_RESEARCH_PROVIDER") ?? "anthropic";
   const researchProvider: ResearchProvider = requestedProvider === "xai" ? "xai" : "anthropic";
-  const requestedResearchModel = Deno.env.get("EMPLOYER_RESEARCH_MODEL") ??
+  const requestedResearchModel =
+    Deno.env.get("EMPLOYER_RESEARCH_MODEL") ??
     (researchProvider === "xai" ? "grok-4.3" : "claude-haiku-4-5");
   const researchModel = ALLOWED_RESEARCH_MODELS[researchProvider].has(requestedResearchModel)
     ? requestedResearchModel
-    : researchProvider === "xai" ? "grok-4.3" : "claude-haiku-4-5";
+    : researchProvider === "xai"
+      ? "grok-4.3"
+      : "claude-haiku-4-5";
   const requestedAnalysisModel = Deno.env.get("EMPLOYER_ANALYSIS_MODEL") ?? "claude-sonnet-4-6";
   return {
     runMode: "production",
     persist: true,
     researchProvider,
     researchModel,
-    analysisModel: requestedAnalysisModel === "claude-sonnet-4-6"
-      ? requestedAnalysisModel
-      : "claude-sonnet-4-6",
+    analysisModel:
+      requestedAnalysisModel === "claude-sonnet-4-6" ? requestedAnalysisModel : "claude-sonnet-4-6",
     modelRunId: null,
     benchmarkGroupId: null,
   };
 }
 
-function benchmarkModelOptions(provider: unknown, model: unknown): Required<AnalysisRunOptions> | null {
+function benchmarkModelOptions(
+  provider: unknown,
+  model: unknown,
+): Required<AnalysisRunOptions> | null {
   if (provider !== "anthropic" && provider !== "xai") return null;
   if (typeof model !== "string" || !ALLOWED_RESEARCH_MODELS[provider].has(model)) return null;
   return {
@@ -1186,10 +1245,7 @@ Use only these inputs. Return only the JSON object specified in the system instr
     );
     const publicAnalysisSources = userFacingAnalysisSources(analysisSources);
     const analysisV2 = enforceEvidenceReferences(
-      normalizeEmployerAnalysisV2(
-        parsed,
-        evaluationSourceBrandTokens(analysisSources),
-      ),
+      normalizeEmployerAnalysisV2(parsed, evaluationSourceBrandTokens(analysisSources)),
       analysisSources.map((source) => source.id),
     );
     const publicAnalysisV2 = filterPublicEvidenceReferences(
@@ -1197,22 +1253,25 @@ Use only these inputs. Return only the JSON object specified in the system instr
       publicAnalysisSources.map((source) => source.id),
     );
     const registerFinancials = financialsFromRegisterContext(registerContext);
-    const fallbackFinancials = registerFinancials ? null : financialsFromResearchPack(research.pack);
+    const fallbackFinancials = registerFinancials
+      ? null
+      : financialsFromResearchPack(research.pack);
     const registerSourceUpdatedAt = sourceUpdatedAtFromContext(registerContext);
     const persistedAnalysisV2 = {
       ...publicAnalysisV2,
       sources: publicAnalysisSources,
       register_provenance: registerContext
         ? {
-          source: "brreg_local_mirror",
-          organisasjonsnummer: registerContext.organisasjonsnummer ?? (company as any).organisasjonsnummer ?? null,
-          source_updated_at: registerSourceUpdatedAt,
-          financial_years: Array.isArray(registerContext.financial_history)
-            ? registerContext.financial_history
-              .map((item: any) => item?.year)
-              .filter((year: unknown) => typeof year === "number")
-            : [],
-        }
+            source: "brreg_local_mirror",
+            organisasjonsnummer:
+              registerContext.organisasjonsnummer ?? (company as any).organisasjonsnummer ?? null,
+            source_updated_at: registerSourceUpdatedAt,
+            financial_years: Array.isArray(registerContext.financial_history)
+              ? registerContext.financial_history
+                  .map((item: any) => item?.year)
+                  .filter((year: unknown) => typeof year === "number")
+              : [],
+          }
         : null,
       research_provenance: {
         schema_version: research.pack.schema_version,
@@ -1227,17 +1286,17 @@ Use only these inputs. Return only the JSON object specified in the system instr
     };
     const now = new Date().toISOString();
 
-    const researchCost = estimateModelCostUsd(
-      selected.researchModel,
-      research.call.usage,
-      { anthropicWebSearch: selected.researchProvider === "anthropic" },
-    );
+    const researchCost = estimateModelCostUsd(selected.researchModel, research.call.usage, {
+      anthropicWebSearch: selected.researchProvider === "anthropic",
+    });
     const analysisCost = estimateModelCostUsd(selected.analysisModel, analysisCall.usage);
-    const estimatedCost = researchCost == null || analysisCost == null
-      ? null
-      : Math.round((researchCost + analysisCost) * 1_000_000) / 1_000_000;
-    const scoredAiDimensions = Object.values(analysisV2.ai_maturity.signals)
-      .filter((signal) => signal.score !== null).length;
+    const estimatedCost =
+      researchCost == null || analysisCost == null
+        ? null
+        : Math.round((researchCost + analysisCost) * 1_000_000) / 1_000_000;
+    const scoredAiDimensions = Object.values(analysisV2.ai_maturity.signals).filter(
+      (signal) => signal.score !== null,
+    ).length;
 
     const { error: modelRunFinishError } = await supabase
       .from("employer_analysis_model_runs")
@@ -1301,7 +1360,9 @@ Use only these inputs. Return only the JSON object specified in the system instr
         via: "analyze-company",
         analysis_version: 2,
         sources: sourcesArr,
-        source_categories: Array.from(new Set(publicAnalysisSources.map((source) => source.category))),
+        source_categories: Array.from(
+          new Set(publicAnalysisSources.map((source) => source.category)),
+        ),
         dimensions: EMPLOYER_DIMENSIONS.map((dimension) => dimension.key),
         ai_maturity_signals: Object.keys(analysisV2.ai_maturity.signals),
         register_context_used: !!registerContext,
@@ -1373,11 +1434,14 @@ Use only these inputs. Return only the JSON object specified in the system instr
   } catch (e) {
     console.error("runCompanyAnalysis error:", e);
     if (modelRunId) {
-      await supabase.from("employer_analysis_model_runs").update({
-        status: "failed",
-        error_summary: ((e as Error)?.message ?? "unknown").slice(0, 4000),
-        finished_at: new Date().toISOString(),
-      }).eq("id", modelRunId);
+      await supabase
+        .from("employer_analysis_model_runs")
+        .update({
+          status: "failed",
+          error_summary: ((e as Error)?.message ?? "unknown").slice(0, 4000),
+          finished_at: new Date().toISOString(),
+        })
+        .eq("id", modelRunId);
     }
     if (jobId) {
       if (isAnthropicRateLimitError(e)) {
@@ -1463,8 +1527,7 @@ async function runCandidateFit(
       });
     }
 
-    const userMessage =
-      `Selskaps-kontekst (kompakt — ikke full nett-research):\n${buildCandidateFitCompanyContext(snapshot)}\n\nKandidatprofil:\n${capProfileBlockForFit(profileBlock, 9000)}\n\nReturner kun JSON-objektet.`;
+    const userMessage = `Selskaps-kontekst (kompakt — ikke full nett-research):\n${buildCandidateFitCompanyContext(snapshot)}\n\nKandidatprofil:\n${capProfileBlockForFit(profileBlock, 9000)}\n\nReturner kun JSON-objektet.`;
     const text = await callAnthropic(apiKey, {
       model: "claude-sonnet-4-6",
       max_tokens: 2048,
@@ -1671,7 +1734,12 @@ async function runEmployerAnalysisPipeline(
   }
 }
 
-async function markAnalysisFailed(supabase: any, company_id: string, user_id: string, reason: string) {
+async function markAnalysisFailed(
+  supabase: any,
+  company_id: string,
+  user_id: string,
+  reason: string,
+) {
   const now = new Date().toISOString();
   try {
     const { data: existing } = await supabase
@@ -1680,11 +1748,11 @@ async function markAnalysisFailed(supabase: any, company_id: string, user_id: st
       .eq("id", company_id)
       .maybeSingle();
     const existingLog = Array.isArray(existing?.research_log) ? existing!.research_log : [];
-    const newLog = [
-      ...existingLog,
-      { at: now, by: user_id, status: "failed", reason },
-    ].slice(-20);
-    const { error } = await supabase.from("companies").update({ research_log: newLog }).eq("id", company_id);
+    const newLog = [...existingLog, { at: now, by: user_id, status: "failed", reason }].slice(-20);
+    const { error } = await supabase
+      .from("companies")
+      .update({ research_log: newLog })
+      .eq("id", company_id);
     if (error) console.error("markAnalysisFailed research_log update skipped:", error);
   } catch (e) {
     console.error("markAnalysisFailed:", e);
@@ -1728,8 +1796,8 @@ Deno.serve(async (req) => {
       typeof bodyName === "string" && bodyName.trim()
         ? bodyName.trim()
         : typeof bodyCompanyName === "string" && bodyCompanyName.trim()
-        ? bodyCompanyName.trim()
-        : undefined;
+          ? bodyCompanyName.trim()
+          : undefined;
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -1737,11 +1805,7 @@ Deno.serve(async (req) => {
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return jsonErr(
-        401,
-        "authentication_required",
-        "Logg inn på nytt før du starter analysen.",
-      );
+      return jsonErr(401, "authentication_required", "Logg inn på nytt før du starter analysen.");
     }
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
@@ -1756,7 +1820,11 @@ Deno.serve(async (req) => {
       bodyUserId.trim() &&
       bodyUserId.trim() !== resolvedUserId
     ) {
-      return jsonErr(403, "user_id_mismatch", "Forespørselen kan bare kjøres for innlogget bruker.");
+      return jsonErr(
+        403,
+        "user_id_mismatch",
+        "Forespørselen kan bare kjøres for innlogget bruker.",
+      );
     }
 
     const organisationNumber = normalizeOrganisationNumber(bodyOrganisationNumber);
@@ -1804,7 +1872,8 @@ Deno.serve(async (req) => {
       if (bodyBenchmarkGroupId != null && !normalizeUuid(bodyBenchmarkGroupId)) {
         return jsonErr(400, "invalid_benchmark_group_id", "benchmark_group_id må være en UUID.");
       }
-      benchmarkOptions.benchmarkGroupId = normalizeUuid(bodyBenchmarkGroupId) ?? crypto.randomUUID();
+      benchmarkOptions.benchmarkGroupId =
+        normalizeUuid(bodyBenchmarkGroupId) ?? crypto.randomUUID();
     }
 
     const apiKey = Deno.env.get("ANTHROPIC_API_KEY");
@@ -1824,7 +1893,10 @@ Deno.serve(async (req) => {
 
     if (bodyCompanyId) {
       const { data } = await supabase
-        .from("companies").select(COMPANY_SELECT).eq("id", bodyCompanyId).maybeSingle();
+        .from("companies")
+        .select(COMPANY_SELECT)
+        .eq("id", bodyCompanyId)
+        .maybeSingle();
       if (!data) {
         return jsonErr(404, "company_not_found", "Fant ikke selskapet.");
       }
@@ -1855,7 +1927,11 @@ Deno.serve(async (req) => {
           }
           registerContext = await loadEmployerRegisterContext(supabase, organisationNumber);
           if (!registerContext) {
-            return jsonErr(404, "employer_not_found", "Fant ikke organisasjonsnummeret i registerspeilet.");
+            return jsonErr(
+              404,
+              "employer_not_found",
+              "Fant ikke organisasjonsnummeret i registerspeilet.",
+            );
           }
           const { data: linked, error: linkError } = await supabase
             .from("companies")
@@ -1886,25 +1962,40 @@ Deno.serve(async (req) => {
         );
       }
       const { data, error } = await supabase
-        .from("companies").select(COMPANY_SELECT).eq("id", ensuredId).maybeSingle();
-      if (error || !data) throw new Error(`ensured_company_missing: ${error?.message ?? ensuredId}`);
+        .from("companies")
+        .select(COMPANY_SELECT)
+        .eq("id", ensuredId)
+        .maybeSingle();
+      if (error || !data)
+        throw new Error(`ensured_company_missing: ${error?.message ?? ensuredId}`);
       company = data;
     } else {
       const cleanName = String(name).trim();
       const domain = extractDomain(rawDomain ?? cleanName);
       if (domain) {
         const { data } = await supabase
-          .from("companies").select(COMPANY_SELECT).ilike("domain", domain).limit(1).maybeSingle();
+          .from("companies")
+          .select(COMPANY_SELECT)
+          .ilike("domain", domain)
+          .limit(1)
+          .maybeSingle();
         if (data) company = data;
       }
       if (!company) {
         const { data } = await supabase
-          .from("companies").select(COMPANY_SELECT).ilike("name", cleanName).limit(1).maybeSingle();
+          .from("companies")
+          .select(COMPANY_SELECT)
+          .ilike("name", cleanName)
+          .limit(1)
+          .maybeSingle();
         if (data) company = data;
       }
       if (!company) {
         const { data: created, error: insErr } = await supabase
-          .from("companies").insert({ name: cleanName, domain }).select(COMPANY_SELECT).single();
+          .from("companies")
+          .insert({ name: cleanName, domain })
+          .select(COMPANY_SELECT)
+          .single();
         if (insErr) {
           console.error("companies insert failed:", insErr);
           return jsonErr(
@@ -1942,36 +2033,30 @@ Deno.serve(async (req) => {
         .select("id")
         .single();
       if (modelRunError || !modelRun?.id) {
-        return jsonErr(
-          500,
-          "benchmark_create_failed",
-          "Kunne ikke opprette benchmarkkjøringen.",
-        );
+        return jsonErr(500, "benchmark_create_failed", "Kunne ikke opprette benchmarkkjøringen.");
       }
       runAnalysisBackground(
-        runCompanyAnalysis(
-          supabase,
-          apiKey,
-          company,
-          registerContext,
-          resolvedUserId,
-          null,
-          { ...benchmarkOptions, modelRunId: modelRun.id },
-        ),
+        runCompanyAnalysis(supabase, apiKey, company, registerContext, resolvedUserId, null, {
+          ...benchmarkOptions,
+          modelRunId: modelRun.id,
+        }),
       );
-      return new Response(JSON.stringify({
-        ok: true,
-        status: "benchmark_queued",
-        model_run_id: modelRun.id,
-        company_id: company.id,
-        research_provider: benchmarkOptions.researchProvider,
-        research_model: benchmarkOptions.researchModel,
-        analysis_model: benchmarkOptions.analysisModel,
-        benchmark_group_id: benchmarkOptions.benchmarkGroupId,
-      }), {
-        status: 202,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          status: "benchmark_queued",
+          model_run_id: modelRun.id,
+          company_id: company.id,
+          research_provider: benchmarkOptions.researchProvider,
+          research_model: benchmarkOptions.researchModel,
+          analysis_model: benchmarkOptions.analysisModel,
+          benchmark_group_id: benchmarkOptions.benchmarkGroupId,
+        }),
+        {
+          status: 202,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
     }
 
     // Ensure user_company_ratings row exists
@@ -1994,13 +2079,14 @@ Deno.serve(async (req) => {
     // Gjenbruk av lagret analyse (se reuse-policy.ts). Regelen er på hold med
     // mindre EMPLOYER_ANALYSIS_REUSE_ENFORCED=true.
     const registerSourceUpdatedAt = sourceUpdatedAtFromContext(registerContext);
-    const analysisSourceUpdatedAt = typeof company.employer_analysis_source_updated_at === "string"
-      ? company.employer_analysis_source_updated_at
-      : null;
-    const registerHasAdvanced = !!registerSourceUpdatedAt && (
-      !analysisSourceUpdatedAt ||
-      new Date(registerSourceUpdatedAt).getTime() > new Date(analysisSourceUpdatedAt).getTime()
-    );
+    const analysisSourceUpdatedAt =
+      typeof company.employer_analysis_source_updated_at === "string"
+        ? company.employer_analysis_source_updated_at
+        : null;
+    const registerHasAdvanced =
+      !!registerSourceUpdatedAt &&
+      (!analysisSourceUpdatedAt ||
+        new Date(registerSourceUpdatedAt).getTime() > new Date(analysisSourceUpdatedAt).getTime());
     const reuseEnforced = isReuseEnforced(Deno.env.get("EMPLOYER_ANALYSIS_REUSE_ENFORCED"));
     let callerIsAdmin = false;
     if (reuseEnforced && force) {
@@ -2023,13 +2109,18 @@ Deno.serve(async (req) => {
 
     // Load profile (always — needed for candidate fit)
     const { data: profile } = await supabase
-      .from("profiles").select("*").eq("id", resolvedUserId).maybeSingle();
+      .from("profiles")
+      .select("*")
+      .eq("id", resolvedUserId)
+      .maybeSingle();
 
     // Check if user already has a fit score (skip recompute unless forced or company refreshed)
     const { data: existingRating } = await supabase
       .from("user_company_ratings")
       .select("ai_candidate_fit_score")
-      .eq("user_id", resolvedUserId).eq("company_id", company.id).maybeSingle();
+      .eq("user_id", resolvedUserId)
+      .eq("company_id", company.id)
+      .maybeSingle();
     const userHasFit = existingRating?.ai_candidate_fit_score != null;
 
     const candidateFitOnlyFromBody =
@@ -2040,8 +2131,7 @@ Deno.serve(async (req) => {
 
     /** Skip company web research when only personal match is missing (or client requests fit-only). */
     const effectiveCandidateFitOnly =
-      candidateFitOnlyFromBody ||
-      (companyFresh && !userHasFit && !force);
+      candidateFitOnlyFromBody || (companyFresh && !userHasFit && !force);
 
     if (effectiveCandidateFitOnly && !company.employer_analysis_rated_at && !company.ai_rated_at) {
       return jsonErr(
@@ -2056,7 +2146,9 @@ Deno.serve(async (req) => {
 
     const needsBackground = effectiveCandidateFitOnly
       ? true
-      : (!companyFresh ? true : (!userHasFit || !!force));
+      : !companyFresh
+        ? true
+        : !userHasFit || !!force;
     let jobId: string | null = null;
     let already_running = false;
     let rate_limited_wait = false;

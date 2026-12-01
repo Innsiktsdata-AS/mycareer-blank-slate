@@ -1,0 +1,78 @@
+{
+  "version": "1.0",
+  "date": "2026-11-23",
+  "environment": "local synthetic data only",
+  "productionChanged": false,
+  "unitAndLocalIntegration": {
+    "files": 7,
+    "passed": 52
+  },
+  "sqlCanaryGroups": 17,
+  "freshLegacyFixtureMigration": true,
+  "browser": {
+    "passed": true,
+    "checks": [
+      "real login",
+      "server function authentication",
+      "active LinkedIn choice",
+      "Unicode warning",
+      "explicit processing confirmation",
+      "save without paid call",
+      "reload resume",
+      "mobile overflow",
+      "existing general and tailored entrypoints"
+    ],
+    "pageErrors": []
+  },
+  "realTailored": {
+    "passed": true,
+    "cvPages": 1,
+    "letterPages": 1,
+    "modelCalls": 15,
+    "estimatedUsd": 0.583958,
+    "userCorrection": "Synthetic user removed an unsupported generalisation from motivation paragraph"
+  },
+  "realGeneralEnglish": {
+    "passed": true,
+    "pages": 1,
+    "modelCalls": 7,
+    "estimatedUsd": 0.227784,
+    "browserClosedBeforeQuestionsCompleted": true
+  },
+  "earlierDebugPackage": {
+    "modelCalls": 15,
+    "estimatedUsd": 0.578105
+  },
+  "allRealPackagesEstimatedUsd": 1.389847,
+  "models": [
+    "claude-haiku-5-5",
+    "claude-sonnet-5-5",
+    "claude-opus-5-5"
+  ],
+  "modelPolicy": "2026-11-23.2",
+  "contract": "1.1",
+  "capabilities": {
+    "docxWithVerifiedRenderer": true,
+    "pdf": false,
+    "photo": false,
+    "externalCompanySearch": false
+  },
+  "wordVisualInspection": [
+    "Norwegian CV 1 page",
+    "Norwegian letter 1 page",
+    "English general CV 1 page"
+  ],
+  "limitations": [
+    "Small synthetic profiles; no comparative market benchmark",
+    "Legacy fixture is not complete production trigger/schema clone",
+    "Complete staging verification and deployment not performed"
+  ],
+  "existingClaudeClientDenoTests": 7,
+  "finalCodeChecks": {
+    "typescript": true,
+    "targetedEslint": true,
+    "productionBuild": true,
+    "diffWhitespace": true,
+    "noAnthropicKeysInChangedFiles": true
+  }
+}

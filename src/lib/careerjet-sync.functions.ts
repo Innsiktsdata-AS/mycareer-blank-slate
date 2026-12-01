@@ -83,7 +83,7 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
     const { data: runs, error: runsErr } = await supabaseAdmin
       .from("careerjet_sync_runs")
       .select(
-        "id, started_at, finished_at, status, error_summary, rows_fetched, rows_upserted, rows_expired, rows_reactivated, rows_failed, terms_covered, api_errors, cursor_term, cursor_page, meta"
+        "id, started_at, finished_at, status, error_summary, rows_fetched, rows_upserted, rows_expired, rows_reactivated, rows_failed, terms_covered, api_errors, cursor_term, cursor_page, meta",
       )
       .order("started_at", { ascending: false })
       .limit(50);
@@ -156,10 +156,12 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
       console.warn("[careerjet-status] vault RPC threw:", vault_check_error);
     }
 
-
     // Tunge tellinger leses fra det daglige øyeblikksbildet (admin_sync_stats).
     const { data: snapRow } = await (supabaseAdmin as any)
-      .from("admin_sync_stats").select("stats, computed_at").eq("source", "careerjet").maybeSingle();
+      .from("admin_sync_stats")
+      .select("stats, computed_at")
+      .eq("source", "careerjet")
+      .maybeSingle();
     const snap = (snapRow?.stats ?? null) as Record<string, unknown> | null;
     const snapStr = (k: string) => (typeof snap?.[k] === "string" ? (snap[k] as string) : null);
     // Unik indeks på (source, source_external_id) gjør duplikater umulige.
@@ -212,10 +214,16 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
           oldest_last_run_at: t.oldest_last_run_at ?? null,
         };
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
     const last_seen: CareerjetSyncStatus["last_seen"] = snap
-      ? { min: snapStr("min_last_seen"), max: snapStr("max_last_seen"), median: snapStr("median_last_seen") }
+      ? {
+          min: snapStr("min_last_seen"),
+          max: snapStr("max_last_seen"),
+          median: snapStr("median_last_seen"),
+        }
       : null;
     const stats_computed_at = (snapRow?.computed_at as string | undefined) ?? null;
 
