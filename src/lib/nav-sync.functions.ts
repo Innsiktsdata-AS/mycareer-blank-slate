@@ -90,7 +90,8 @@ export type NavTargetInventory = {
   rows_with_event_version: number;
   duplicate_external_ids: number;
   max_last_seen_at: string | null;
-  max_source_event_version: string | null;
+  max_source_event_version: string | null;  /** Når øyeblikksbildet ble beregnet (daglig jobb). */
+  computed_at: string | null;
 };
 
 export type NavRepairProgress = {
@@ -254,7 +255,12 @@ function sanitizeUpstreamHealth(raw: any): NavUpstreamHealth {
 export const getNavSyncStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<NavSyncStatus> => {
-    const { userId } = context as { userId: string };
+    // Admin-sjekkede RPC-er krever auth.uid(): de kalles med brukerens egen økt.
+    // supabaseAdmin kjører som service_role, der auth.uid() er NULL og sjekken avviser.
+    const { userId, supabase: userSupabase } = context as {
+      userId: string;
+      supabase: typeof supabaseAdmin;
+    };
     await assertAdmin(userId);
 
     const { data: runs, error: runsErr } = await supabaseAdmin
@@ -298,7 +304,7 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
 
     let cron: NavSyncStatus["cron"] = null;
     try {
-      const { data: cronRows } = await supabaseAdmin.rpc("get_nav_sync_cron_info");
+      const { data: cronRows } = await userSupabase.rpc("get_nav_sync_cron_info");
       if (Array.isArray(cronRows) && cronRows.length) {
         const c = cronRows[0] as any;
         cron = { jobname: c.jobname, schedule: c.schedule, active: c.active };
@@ -307,7 +313,7 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
 
     let vault: NavSyncStatus["vault"] = { status: "check_error", error: "not_checked" };
     try {
-      const { data: vaultRes, error: vaultErr } = await supabaseAdmin.rpc("nav_sync_vault_secret_status");
+      const { data: vaultRes, error: vaultErr } = await userSupabase.rpc("nav_sync_vault_secret_status");
       if (vaultErr) {
         vault = { status: "check_error", error: vaultErr.message };
       } else if (vaultRes === "present") {
@@ -321,17 +327,21 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
       vault = { status: "check_error", error: String(e?.message ?? e) };
     }
 
-    const { data: dupRows } = await supabaseAdmin.rpc("nav_sync_duplicate_external_ids");
-    const duplicate_external_ids = Array.isArray(dupRows)
-      ? (dupRows as any[]).map((r) => ({ external_id: r.external_id, count: Number(r.count ?? 0) }))
-      : [];
+    // Tunge tellinger leses fra det daglige øyeblikksbildet (admin_sync_stats);
+    // de beregnes av en planlagt jobb, aldri ved sidevisning.
+    const { data: snapRow } = await (supabaseAdmin as any)
+      .from("admin_sync_stats").select("stats, computed_at").eq("source", "nav").maybeSingle();
+    const snap = (snapRow?.stats ?? null) as Record<string, unknown> | null;
+    const snapNum = (k: string) => Number(snap?.[k] ?? 0);
+    const snapStr = (k: string) => (typeof snap?.[k] === "string" ? (snap[k] as string) : null);
 
+    // Unik indeks på (source, source_external_id) gjør duplikater umulige,
+    // så antall distinkte id-er er lik antall rader.
+    const duplicate_external_ids: { external_id: string; count: number }[] = [];
     const { count: spNavCount } = await supabaseAdmin
       .from("source_postings").select("id", { count: "estimated", head: true }).eq("source", "nav");
-    const { data: distinctRow } = await supabaseAdmin.rpc("nav_sync_distinct_external_count");
-    const distinct_external_ids = Number((distinctRow as any) ?? 0);
-    const { data: missingDetailRow } = await supabaseAdmin.rpc("nav_sync_count_missing_nav_detail");
-    const missingDetail = Number((missingDetailRow as any) ?? 0);
+    const distinct_external_ids = spNavCount ?? 0;
+    const missingDetail = snapNum("active_missing_detail");
 
     const { count: canonTotal } = await supabaseAdmin
       .from("canonical_opportunities").select("id", { count: "estimated", head: true }).eq("primary_source", "nav");
@@ -355,27 +365,23 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
       Array.isArray(maxSeen) && maxSeen.length ? (maxSeen[0] as any).last_seen_at : null;
 
     // Target inventory + cursor + repair progress
-    let target_inventory: NavTargetInventory | null = null;
-    try {
-      const { data: invRows } = await supabaseAdmin.rpc("nav_sync_target_inventory");
-      if (Array.isArray(invRows) && invRows.length) {
-        const i = invRows[0] as any;
-        target_inventory = {
-          total: Number(i.total ?? 0),
-          active: Number(i.active ?? 0),
-          inactive: Number(i.inactive ?? 0),
-          active_with_detail: Number(i.active_with_detail ?? 0),
-          active_missing_detail: Number(i.active_missing_detail ?? 0),
-          active_with_extent: Number(i.active_with_extent ?? 0),
-          active_with_engagement: Number(i.active_with_engagement ?? 0),
-          active_with_event_version: Number(i.active_with_event_version ?? 0),
-          rows_with_event_version: Number(i.rows_with_event_version ?? 0),
-          duplicate_external_ids: Number(i.duplicate_external_ids ?? 0),
-          max_last_seen_at: i.max_last_seen_at ?? null,
-          max_source_event_version: i.max_source_event_version ?? null,
-        };
-      }
-    } catch { /* noop */ }
+    const target_inventory: NavTargetInventory | null = snap
+      ? {
+          total: snapNum("total"),
+          active: snapNum("active"),
+          inactive: snapNum("inactive"),
+          active_with_detail: snapNum("active_with_detail"),
+          active_missing_detail: snapNum("active_missing_detail"),
+          active_with_extent: snapNum("active_with_extent"),
+          active_with_engagement: snapNum("active_with_engagement"),
+          active_with_event_version: snapNum("active_with_event_version"),
+          rows_with_event_version: snapNum("rows_with_event_version"),
+          duplicate_external_ids: 0,
+          max_last_seen_at: snapStr("max_last_seen_at"),
+          max_source_event_version: snapStr("max_source_event_version"),
+          computed_at: (snapRow?.computed_at as string | undefined) ?? null,
+        }
+      : null;
 
     let cursor_progress = {
       latest_run_cursor_changed_at: null as string | null,
@@ -385,7 +391,7 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
       max_source_posting_last_seen_at,
     };
     try {
-      const { data: curRows } = await supabaseAdmin.rpc("nav_sync_target_cursor");
+      const { data: curRows } = await userSupabase.rpc("nav_sync_target_cursor");
       if (Array.isArray(curRows) && curRows.length) {
         const c = curRows[0] as any;
         cursor_progress.latest_run_cursor_changed_at = c.latest_cursor_changed_at ?? null;
@@ -397,7 +403,7 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
 
     let repair: NavRepairProgress = { active: null, last_completed: null };
     try {
-      const { data: progRows } = await supabaseAdmin.rpc("nav_sync_repair_progress");
+      const { data: progRows } = await userSupabase.rpc("nav_sync_repair_progress");
       if (Array.isArray(progRows) && progRows.length) {
         const p = progRows[0] as any;
         repair = {
@@ -445,6 +451,8 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
       : { fetched_ok: false, error: cronRes.error, jobs: [] };
 
     const upstream_active = upstream_health.inventory?.active ?? null;
+    // Fra det daglige øyeblikksbildet: databasens anslag for aktive bommer for mye
+    // (målt 23 498 mot eksakt 10 917) til å kunne brukes i et avvik.
     const target_active = target_inventory?.active ?? null;
     const diff = (upstream_active != null && target_active != null)
       ? (target_active - upstream_active) : null;
@@ -452,7 +460,7 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
     // Global target writer lease + temporary repair-cron status
     let lease: NavTargetLease = null;
     try {
-      const { data: lr } = await supabaseAdmin.rpc("nav_target_lease_status");
+      const { data: lr } = await userSupabase.rpc("nav_target_lease_status");
       if (Array.isArray(lr) && lr.length) {
         const l = lr[0] as any;
         lease = {
@@ -469,7 +477,7 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
 
     let repair_cron: NavRepairCron = null;
     try {
-      const { data: rc } = await supabaseAdmin.rpc("get_nav_repair_cron_info");
+      const { data: rc } = await userSupabase.rpc("get_nav_repair_cron_info");
       if (Array.isArray(rc) && rc.length) {
         const c = rc[0] as any;
         repair_cron = { jobname: String(c.jobname), schedule: c.schedule ?? null, active: Boolean(c.active) };

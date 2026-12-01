@@ -14,6 +14,28 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_sync_stats: {
+        Row: {
+          computed_at: string
+          duration_ms: number | null
+          source: string
+          stats: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          computed_at?: string
+          duration_ms?: number | null
+          source: string
+          stats: NonNullable<Json>
+        }
+        Update: {
+          computed_at?: string
+          duration_ms?: number | null
+          source?: string
+          stats?: NonNullable<Json>
+        }
+        Relationships: []
+      }
       ai_integration_setup_sessions: {
         Row: {
           ai_integration_id: string
@@ -10837,6 +10859,10 @@ export type Database = {
       _refresh_company_analysis_atoms: {
         Args: { p_company_id: string }
         Returns: Json
+      }
+      admin_refresh_sync_stats: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       brreg_full_apply_missing: { Args: { p_run_id: number }; Returns: Json }
       brreg_full_apply_refined_filter: {

@@ -67,7 +67,7 @@ function AdminSync() {
         <h1 className="text-2xl font-bold text-foreground">Sync-admin</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Read-only oversikt over kildesyncer (NAV, Careerjet) og datainntak. Ingen muterende handlinger her.
-          Store antall merket «ca.» er anslag fra databasen, ikke eksakte tellinger.
+          Store antall merket «ca.» er anslag fra databasen. Tall merket «beregnet» er eksakte, men oppdateres én gang i døgnet.
         </p>
 
         <div className="mt-6 flex gap-2 border-b border-border">
@@ -248,6 +248,7 @@ function NavTab() {
                     {ad.diff != null ? (ad.diff > 0 ? `+${ad.diff}` : `${ad.diff}`) : "—"}
                   </Big>
                   <Muted>diff (target − upstream)</Muted>
+                  <Muted>target beregnet {fmt(inv?.computed_at ?? null)} (daglig)</Muted>
                 </>
               ) : <Muted>—</Muted>}
             </Card>
@@ -281,6 +282,7 @@ function NavTab() {
                   <Big>{inv.total.toLocaleString("no-NO")}</Big>
                   <Muted>{inv.active.toLocaleString("no-NO")} active · {inv.inactive.toLocaleString("no-NO")} expired</Muted>
                   <Muted>extent: {inv.active_with_extent.toLocaleString("no-NO")} · engagement: {inv.active_with_engagement.toLocaleString("no-NO")}</Muted>
+                  <Muted>beregnet {fmt(inv.computed_at)} (daglig)</Muted>
                 </>
               ) : <Muted>—</Muted>}
             </Card>
@@ -302,7 +304,8 @@ function NavTab() {
               {inv ? (
                 <>
                   <Big alert={inv.active_missing_detail > 0}>{inv.active_missing_detail}</Big>
-                  <Muted>av {inv.active} ACTIVE mangler nav_detail</Muted>
+                  <Muted>av {inv.active.toLocaleString("no-NO")} ACTIVE mangler nav_detail</Muted>
+                  <Muted>beregnet {fmt(inv.computed_at)} (daglig)</Muted>
                 </>
               ) : <Muted>—</Muted>}
             </Card>
@@ -310,7 +313,7 @@ function NavTab() {
               <Big alert={data.duplicates.duplicate_external_ids.length > 0}>
                 {data.duplicates.duplicate_external_ids.length}
               </Big>
-              <Muted>unike id-er med &gt;1 rad</Muted>
+              <Muted>duplikater er sperret av en unik regel i databasen</Muted>
             </Card>
             <Card label="Cursor (target)">
               <div className="text-xs font-mono break-all">
@@ -492,13 +495,13 @@ function CareerjetTab() {
             </Card>
             <Card label="Careerjet source_postings">
               <Big>ca. {data.duplicates.source_postings_careerjet.toLocaleString("no-NO")}</Big>
-              <Muted>{data.duplicates.distinct_external_ids} distinkte external_id</Muted>
+              <Muted>{data.duplicates.distinct_external_ids.toLocaleString("no-NO")} distinkte external_id (beregnet {fmt(data.stats_computed_at)})</Muted>
             </Card>
             <Card label="Duplikater (external_id)">
               <Big alert={data.duplicates.duplicate_external_ids.length > 0}>
                 {data.duplicates.duplicate_external_ids.length}
               </Big>
-              <Muted>unike id-er med &gt;1 rad</Muted>
+              <Muted>duplikater er sperret av en unik regel i databasen</Muted>
             </Card>
           </Grid>
 
@@ -508,6 +511,7 @@ function CareerjetTab() {
                 {data.quality.missing_raw_payload}
               </Big>
               <Muted>av ca. {data.quality.careerjet_source_postings.toLocaleString("no-NO")} aktive</Muted>
+              <Muted>beregnet {fmt(data.stats_computed_at)} (daglig)</Muted>
             </Card>
             <Card label="Canonical (Careerjet)">
               <Big>ca. {data.quality.careerjet_canonical_total.toLocaleString("no-NO")}</Big>
