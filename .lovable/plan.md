@@ -1,100 +1,113 @@
-# Søknadspakken: integrasjon av PR #32, migrasjonsavstemming og frontend
+# Søknadspakken: integrasjon av PR #32, migrasjonsavstemming og frontend (revisjon 2)
 
-Erstatter frontendplan v3 (ligger i git-historikken). Ingenting er endret ennå. Dette er kontrollert i denne runden:
+Erstatter frontendplan v3 (i git-historikken). Ingenting er endret ennå. Revisjon 2 tar inn Codex' fire rettelser og presiseringene; hver av dem er kontrollert mot koden i PR-en.
 
-## Kontrollert status nå
+## Kontrollert status
 
 | Forhold | Funn |
 |---|---|
-| Lovable-koden | Står på `c17070bf`. Ingen `src/components/application-package/`, `src/lib/application-package/` eller `/applications/$id/pakke`. |
-| GitHub `Innsiktsdata-AS/mycareer-blank-slate` | PR #32 er flettet (`32d1d700`, siste rettelse `dbef2f53`). 123 filer, 105 nye. |
-| Synk Lovable ↔ GitHub | Brutt siden 23. nov. GitHub `main` mangler de 8 nyeste Lovable-endringene (regnskap, arbeidsgiversøk, sjeldnere jobber, NAV i bunker, adminstatistikk). Lovable mangler PR #32. De to har altså gått hver sin vei fra `8cb5f680`. |
-| Overlapp | Bare 7 filer er endret på begge sider: `AGENTS.md`, `package.json`, migrasjonsjournalen og fire snapshot-filer (0013–0016). Ingen overlapp i appkode. |
-| Databasen | Ingen `application_package*`-tabeller eller -funksjoner. `cv_document_blocks` mangler `package_requirement_ids` og `user_locked`. `career_atoms_kompetanse_verified_ck` er den gamle regelen. Ingenting fra PR-en er kjørt. |
-| Serverinnstillinger | `ANTHROPIC_API_KEY`: finnes. `APPLICATION_PACKAGE_RENDERER_URL`, `…_RENDERER_SECRET`, `…_WORKER_BASE_URL`, `…_WORKER_SECRET`: finnes ikke. `APPLICATION_PACKAGE_ENABLED` og `…_PREVIEW_MODE`: finnes ikke (tolkes som avslått). |
-| Kodelageret er offentlig | GitHub melder `private: false`. Alle kan lese koden og driftsdokumentene. Bør avklares uavhengig av resten. |
+| Lovable-koden | `c17070bf`. Ingen søknadspakke-filer, ingen `/applications/$id/pakke`. |
+| GitHub `Innsiktsdata-AS/mycareer-blank-slate` | PR #32 flettet (`32d1d700`, siste rettelse `dbef2f53`), 123 filer, 105 nye. |
+| Historikk | Delt fra `8cb5f680` (23. nov). GitHub mangler 8 Lovable-endringer; Lovable mangler PR #32. |
+| Overlapp | 7 filer: `AGENTS.md`, `package.json`, journalen og snapshot 0013–0016. Ingen i appkode. |
+| Databasen | Ingen `application_package*`-objekter, ingen nye kolonner, gammel kompetanseregel. Ingenting fra PR-en er kjørt. |
+| Serverinnstillinger | `ANTHROPIC_API_KEY` finnes. `…_RENDERER_URL`, `…_RENDERER_SECRET`, `…_WORKER_BASE_URL`, `…_WORKER_SECRET`, `…_ENABLED`, `…_PREVIEW_MODE` finnes ikke. |
+| Kodelageret | GitHub melder at det er offentlig. Bør avklares uavhengig av resten. |
 
-Ikke kontrollert: Git-panelets status (jeg har ikke innsyn), og om `ai.model_profiles` finnes i databasen (migrasjon 0015 skriver dit; lesetilgangen min nådde ikke det skjemaet).
+Bekreftet fra Codex' gjennomgang:
+- `/cv-builder` åpner `PackagePage`, som viser «ikke aktivert» når bryteren er av. I dag viser siden en «kommer snart»-side.
+- Uten renderer gir `checkPackageLayout` den blokkerende feilen `layout_unverified`, så dokumentgodkjenning stopper, ikke bare nedlasting.
+- Køtesten velger pakke med `LIMIT 1` uten eier, og testene bruker faste bruker-ID-er.
+- Tre skript peker på migrasjonsfilene med gamle navn.
+
+Uavklart: Git-panelets faktiske tilkobling og status, og hva synken gjør når den våkner.
 
 ## Steg 1 – Samordne kodehistorikken
 
-1. Hente PR #32 fra den flettede commiten og legge de 105 nye filene og 11 av de 18 endrede filene inn oppå gjeldende Lovable-kode, fil for fil. Ingen hard reset, ingen erstatning av prosjektet.
-2. De 7 overlappende filene flettes for hånd:
-   - `AGENTS.md`: Codex' tre nye regler legges til, alle Lovable-reglene beholdes. Filen er nær størrelsesgrensen, så Codex' regler kortes ned uten å endre meningen.
-   - `package.json`: testskriptene og `@playwright/test` tas med. `packageManager: npm`, `engines` og `package-lock.json`-endringene tas ikke med, fordi prosjektet her bygges med bun.
-   - Journal og snapshots: se steg 2.
-3. Prosjektminnet oppdateres med Henriks vedtak: brukerbekreftelse er nok for kompetanse; resultatbelegg kreves bare for automatisk utledet kompetanse.
-4. Hele testsamlingen (687 i dag) pluss Codex' pakketester kjøres, og bygget må være rent.
+1. PR #32 legges inn oppå gjeldende Lovable-kode, fil for fil fra den flettede commiten. Ingen hard reset, ingen erstatning av prosjektet. NAV, regnskap, adminstatistikk, varsler og nettverksforslag røres ikke.
+2. `AGENTS.md`: Codex' tre regler legges til, Lovable-reglene beholdes. `package.json` og låsefiler: se steg 1b.
+3. Prosjektminnet oppdateres: brukerbekreftelse er nok for kompetanse; resultatbelegg kreves bare for automatisk utledet kompetanse.
+4. Til Codex leveres konkret integrasjonsdiff: filliste med status (ny / ren PR-endring / håndflettet), og full diff for de håndflettede.
 
-**Manuell handling hos Henrik (jeg kan ikke gjøre den):** Åpne Project settings → Git og meld tilbake hvilket kodelager og hvilken status som vises. Inntil det er avklart må Codex ikke pushe mer til `main`. Grunnen er at når synken våkner med ulik historikk på de to sidene, erstatter GitHub-versjonen Lovable-versjonen, og de 8 nyeste endringene her ville blitt skjøvet ut til en `lovable-sync`-gren. Riktig vei etter steg 1 er at Codex fletter den nyeste `lovable-sync*`-grenen inn i `main` på GitHub, slik at begge sider blir like.
+**Git-synk – behandles som uavklart.** Jeg forutsetter ikke at noe overskrives, og heller ikke at en `lovable-sync*`-gren oppstår. Før noe flettes på GitHub:
+- Henrik åpner Project settings → Git og melder hvilket kodelager og hvilken status som vises. Det er den eneste manuelle handlingen jeg trenger nå.
+- Begge historikker sikres: Lovable-siden har fire sikkerhetskopigrener av hovedgrenen; Codex merker `32d1d700` på GitHub.
+- Dukker en synkgren opp, sammenlignes innholdet mot begge sider før fletting. Den nyeste velges ikke automatisk.
+- Codex pusher ikke til `main` før dette er avklart.
+
+### Steg 1b – Reproduserbar installasjon
+
+- `engines`, `.nvmrc` (Node 24.14.1), testskriptene og `@playwright/test` beholdes fra PR-en.
+- Begge låsefiler holdes konsistente med flettet `package.json`: `bun.lock` (det Lovable bygger med) og `package-lock.json` (npm 11.11.0, uten `legacy-peer-deps`/`force`).
+- Bevis: ren installasjon fra tom `node_modules` med låste avhengigheter for begge (`bun install --frozen-lockfile` og `npm ci`), etterfulgt av typesjekk og bygg. Resultatet leveres til Codex.
+- `packageManager: npm` beholdes hvis Lovables bygg tåler feltet. Hvis ikke, fjernes bare det feltet, og valget dokumenteres i `docs/operations/` med begrunnelse.
 
 ## Steg 2 – Migrasjonsavstemming (stopper for Codex før kjøring)
 
-Lovables 0013–0017 og journalen beholdes urørt. Søknadspakkens fire filer får nye numre:
+Lovables 0013–0017 og journalen beholdes urørt. Foreslått nummerering, kontrollert på nytt som ledig rett før kjøring:
 
-| Codex (PR #32) | Nytt nummer | Innhold |
+| Codex (PR #32) | Nytt | Innhold |
 |---|---|---|
-| `0013_application_packages` | `0018` | 6 tabeller, kø/lease/kvittering-funksjoner, 2 nye kolonner på `cv_document_blocks` |
-| `0014_application_package_dialog` | `0019` | Lemper `career_atoms_kompetanse_verified_ck` for brukerbekreftet kompetanse; dialogfunksjoner |
-| `0015_application_package_review_headroom` | `0020` | Nye modellprofiler (v2) i `ai.model_profiles`, romsligere kallgrense innenfor samme dollartak |
-| `0016_application_package_fact_selection` | `0021` | Fravalg av fakta bevares; oppdaterte funksjoner |
+| `0013_application_packages` | `0018` | 6 tabeller, kø/lease/kvittering, 2 kolonner på `cv_document_blocks` |
+| `0014_application_package_dialog` | `0019` | Lemper `career_atoms_kompetanse_verified_ck`; dialogfunksjoner |
+| `0015_application_package_review_headroom` | `0020` | Modellprofiler v2 i `ai.model_profiles`; romsligere kallgrense, samme dollartak |
+| `0016_application_package_fact_selection` | `0021` | Fravalg av fakta bevares |
 
-- Journal og snapshot-kjede lages av migrasjonsverktøyet, ikke kopiert fra PR-en. Tidsstemplene blir stigende og senere enn `0017` (`1796127343153`); tre av Codex' fire tidsstempler er eldre enn det og ville blitt hoppet over stille.
-- SQL-en kjøres ordrett. Avstemmingen til Codex inneholder: gammelt → nytt navn, SHA-256 av hver SQL-fil før og etter (skal være like), forventede tabeller/funksjoner/rettigheter, og en forhåndssjekk av at `ai.model_profiles` finnes og at ingen eksisterende `career_atoms`-rad bryter den nye regelen.
-- 0019 fjerner og gjeninnfører en regel på en tabell med ekte data. Den kan be om din godkjenning når den kjøres.
-- **Stopp:** Jeg kjører ingen av de fire før Codex har kvittert avstemmingen. Databasen er felles for forhåndsvisning og karrierenmin.no, så en kjøring er en produksjonskjøring.
-- Etter kjøring: Codex' fire SQL-kontroller (`scripts/canary/application-package-*-tests.sql`) kjøres med syntetiske data og ryddes.
+Avstemmingsdokumentet til Codex inneholder:
+- **Verktøyets håndtering, konkret:** hver fil sendes ordrett som én migrasjon. Verktøyet oppretter en tom Drizzle-migrasjon med neste ledige nummer, skriver SQL-en uendret, lager journalpost med nytt tidsstempel og snapshot med `prevId` lik forrige snapshot, kjører Drizzles sjekk og bruker migrasjonen i én transaksjon. Feiler den, rulles fil og journalpost tilbake. Tre av Codex' tidsstempler er eldre enn `0017` og ville ellers blitt hoppet over stille.
+- **Likhet:** SHA-256 per SQL-fil før og etter, og `--> statement-breakpoint`-inndelingen.
+- **Skjemaavhengigheter:** alle tabeller, kolonner, typer, funksjoner og skjemaer SQL-en leser eller endrer, kontrollert mot databasen (ikke bare `ai.model_profiles`); navnekollisjoner; at ingen eksisterende `career_atoms`-rad bryter ny regel.
+- **Historikk:** `lov_database--migration_history` (inspeksjon) for å bekrefte at journal og brukt historikk stemmer før kjøring.
+- **Rettigheter:** forventet `REVOKE`/`GRANT` per funksjon og RLS per tabell, og kontroll etterpå.
+- **Låser:** hvilke setninger som tar eksklusiv lås på tabeller med ekte data (`career_atoms`, `cv_document_blocks`), radantall og forventet varighet, og forslag til kjøretidspunkt.
+- Testskriptene som peker på gamle filnavn (`setup-application-package-local.mjs`, `run-application-package-local.mjs`, `application-package-fresh-schema.mjs`) oppdateres til nye navn.
 
-## Steg 3 – Frontend
+**Stopp:** ingen kjøring før Codex har kvittert. Databasen er felles for forhåndsvisning og karrierenmin.no. 0019 kan i tillegg be om din godkjenning i en dialog.
 
-PR-en har allerede skjermene og inngangene (`app-sidebar`, `cv-builder`, `cover-letters`, `applications/new`, `applications/$id`, `$id_.pakke`). Jeg bygger ikke nytt ved siden av, men kontrollerer og retter mot kravene:
+## Steg 3 – Frontend, og fungerende innganger med bryteren av
 
-- Fem faser i fast rekkefølge: Grunnlag → Treff og spørsmål → CV → Vurdering → Søknadsbrev.
-- Ett spørsmål om gangen, serverkvittert lagring, gjenåpning på riktig sted, én konkret neste handling.
-- Tre separate beslutninger: bekrefte profilfakta, velge formulering, godkjenne dokumentversjon. Senere fravalg respekteres.
-- Dokumentasjon vises som frivillig støtte, aldri som sperre eller «uverifisert».
-- Norsk grensesnitt; dokumentspråk norsk/engelsk etter valg.
-- Uavklarte forhold og manglende kvalifikasjoner med nøytral bakgrunn; rødt bare for feil som må rettes.
-- PDF og bilde vises bare når serveren melder at de finnes.
-- Generell CV, stillingstilpasset CV og søknadsbrev med stillingskontekst peker til samme arbeidsflyt; frittstående brev beholder sitt formål.
-- Mobil (390 px) og desktop kontrolleres i nettleser.
-
-Bare eksisterende `contract.ts`, `package.functions.ts` og `dialog-readiness.ts` brukes. Ingen nye API-er eller typer.
+- **Bryteren av = dagens oppførsel.** `/cv-builder`, `/cover-letters`, `applications/new`, `applications/$id` og sidemenyen viser nøyaktig det de viser i dag når `APPLICATION_PACKAGE_ENABLED` ikke er på; den nye flyten vises bare når serveren melder at den er aktivert. Hver inngang kontrolleres i nettleser i begge tilstander før publisering. Kan en inngang ikke bevares slik, publiseres ikke den ruteendringen.
+- Eksisterende komponenter, `contract.ts`, `package.functions.ts` og `dialog-readiness.ts` gjenbrukes. Ingen nye API-er eller typer.
+- Kontroll og rettelser mot kravene: fem faser i fast rekkefølge; ett spørsmål om gangen; serverkvittert lagring og gjenåpning; én konkret neste handling; tre separate beslutninger (bekrefte fakta, velge formulering, godkjenne dokumentversjon) med respekt for senere fravalg; dokumentasjon som frivillig støtte; norsk grensesnitt og valgt dokumentspråk; nøytral bakgrunn for uavklarte forhold; PDF og bilde bare når serveren tilbyr dem.
 
 ## Steg 4 – Produksjonsavhengigheter
 
-- `APPLICATION_PACKAGE_ENABLED` forblir avslått og `APPLICATION_PACKAGE_PREVIEW_MODE` settes ikke. Med bryteren av svarer både arbeidsflyten og bakgrunnsarbeideren «ikke konfigurert».
-- **Word-renderer:** `scripts/application-package-renderer.mjs` trenger LibreOffice og pdfinfo. Det kan ikke kjøre i Lovable-hostingen, så tjenesten må driftes et annet sted (av Codex/Innsiktsdata). Når adressen og nøkkelen finnes, ber jeg om dem via sikker hemmelighetslagring. Uten renderer: ingen Word-nedlasting, og eksport skjules.
-- **Arbeiderhemmelighet og base-URL:** hemmeligheten genereres her; base-URL settes til karrierenmin.no, aldri en lokal adresse.
-- **Periodisk køkjøring:** planlagt jobb mot `/api/internal/application-package-worker` som sikkerhetsnett (forslag: hvert 5. minutt), med direkte start fra brukerens handling som hovedvei, i tråd med regelen for planlagte jobber. Opprettes først ved aktivering.
-- **Modelltilgang:** profilene bruker `claude-haiku-5-5`, `claude-sonnet-5-5` og `claude-opus-5-5` med `ANTHROPIC_API_KEY`. Tilgang til hver modell verifiseres med ett lite kall før aktivering.
+- **Renderer er nødvendig for hele forløpet**, også dokumentgodkjenning. Krav: driftet utenfor Lovable-hostingen (LibreOffice og pdfinfo kan ikke kjøre der), HTTPS-adresse som appserveren når, delt hemmelighet, og samme fontmiljø som malen forutsetter. Aksept: en faktisk render-test fra appserveren med et syntetisk dokument som gir riktig hash og sidetall. Uten bestått test aktiveres ikke funksjonen.
+- **Arbeider:** hemmelighet genereres her; base-URL er karrierenmin.no, aldri lokal adresse. Planlagt køkjøring som sikkerhetsnett (forslag hvert 5. minutt), direkte start fra brukerens handling som hovedvei. Opprettes ved aktivering.
+- `APPLICATION_PACKAGE_PREVIEW_MODE` settes ikke i produksjon.
 
-## Steg 5 – Verifisering og overlevering
+## Steg 5 – Test og aktivering
 
-Med syntetiske brukere, aldri Henriks fakta eller dokumenter: mobil, innlogging, lagring og gjenåpning, faktabekreftelse og fravalg, språkvalg, låste avsnitt, CV-godkjenning, valgfritt søknadsbrev. Faktisk Word-nedlasting kan først testes når rendereren finnes. Testdata ryddes.
+Fire adskilte nivåer, rapportert hver for seg:
+1. **Vanlig testkjøring:** hele samlingen (687 i dag) pluss pakkens enhetstester, typesjekk og bygg. Ingen database, ingen modellkall.
+2. **Lokale integrasjonstester:** Codex' SQL-tester og nettlesertester kjøres bare i isolert testdatabase. De kjøres ikke mot produksjon, heller ikke med `ROLLBACK`.
+3. **Betalte modelltester:** egne, eksplisitte kjøringer av hele modellkontrakten per trinn. Jeg oppgir forventet kostnad og ber om klarsignal før hver kjøring. Ett lite kall regnes ikke som bevis.
+4. **Produksjon:** egne avgrensede kontroller skrevet for formålet, med nyopprettede syntetiske brukere, entydige ID-er, eieravgrensning i hver spørring og opprydding. Deretter kontrollert aktivering og røykprøve: innlogging, lagring og gjenåpning, faktabekreftelse og fravalg, språkvalg, låste avsnitt, CV-godkjenning, valgfritt brev, faktisk Word-nedlasting, mobil. Aldri Henriks fakta eller dokumenter.
 
-Rapporten skiller fire nivåer per punkt: implementert, testet, publisert, verifisert aktivt. Den inneholder commit, endrede filer, migrasjonsavstemmingen, driftsavhengigheter og faktiske testresultater.
+Full funksjonstest krever aktivert funksjon i et avgrenset testmiljø før produksjon. Prosjektet har én database for forhåndsvisning og produksjon, så det miljøet må enten være Codex' isolerte oppsett eller et eget testprosjekt; se åpent punkt 2.
 
-## Rekkefølge og stoppunkter
+**Mandat:** produksjonsaktivering er allerede autorisert når de tekniske kontrollene er bestått; jeg ber ikke om nytt generelt samtykke. Jeg avklarer bare konkrete nye kostnader og manuelle handlinger.
+
+## Rekkefølge
 
 ```text
-Steg 1 kode inn  ->  Steg 2 avstemming  ==STOPP: Codex kvitterer==>  kjør 0018-0021
-      ->  Steg 3 frontend  ->  Steg 5 test med bryter av der mulig
-      ==STOPP: renderer + hemmeligheter + autentisert gjennomløp med Codex==>  aktivering
+1 kode inn + 1b installasjonsbevis  ->  integrasjonsdiff til Codex
+2 avstemming  ==STOPP: Codex kvitterer==>  kjør 0018-0021  ->  avgrensede produksjonskontroller
+3 frontend med bryter av = dagens oppførsel  ->  nivå 1 og 2
+==STOPP: renderer bestått, hemmeligheter, nivå 3, gjennomløp i testmiljø==>  aktivering + røykprøve
 ```
-
-Publisering skjer bare når du ber om det. Koden kan publiseres med bryteren av uten at brukere ser søknadspakken.
 
 ## Åpne punkter
 
-1. Hvem drifter Word-rendereren, og på hvilken adresse?
-2. Hva viser Git-panelet (kodelager og status)?
-3. Skal kodelageret på GitHub være offentlig?
+1. Hvem drifter rendereren, og på hvilken HTTPS-adresse?
+2. Hvilket avgrenset testmiljø brukes til full funksjonstest?
+3. Hva viser Git-panelet?
+4. Skal kodelageret være offentlig?
 
 ## Tekniske detaljer
 
-- Import: `codeload.github.com/…/tar.gz/32d1d700` pakkes ut i `/tmp`, og filene kopieres inn etter fillisten fra PR-en. `.git` berøres ikke. `routeTree.gen.ts` lages av bygget, ikke kopiert.
-- Rene PR-endringer (ingen Lovable-endring siden `8cb5f680`): `app-sidebar.tsx`, `cv-upload-flow.tsx`, `cv-uploader.tsx`, `ai-model/types.ts`, `career-facts/approved-facts.ts`, `career-facts.functions.ts`, de fire rutefilene, `_shared/claude/client.ts`, `generate-cover-letter/index.ts`. Edge-funksjonen `generate-cover-letter` må deployes på nytt.
-- Migrasjoner kjøres med `lov_database--migration`, én per fil, i rekkefølge; ingen håndredigering av journal eller snapshots.
-- `/api/internal/application-package-worker` krever `x-worker-secret` (tidskonstant sammenligning) og svarer 503 når bryteren er av; samme mønster som de tre eksisterende interne arbeiderne.
-- Tester kjøres med maks to arbeidere for å ikke presse sandkassens minne.
+- Import fra `codeload.github.com/…/tar.gz/32d1d700` til `/tmp`, kopiert etter PR-ens filliste; `.git` berøres ikke; `routeTree.gen.ts` lages av bygget.
+- Rene PR-endringer: `app-sidebar.tsx`, `cv-upload-flow.tsx`, `cv-uploader.tsx`, `ai-model/types.ts`, `career-facts/approved-facts.ts`, `career-facts.functions.ts`, fire rutefiler, `_shared/claude/client.ts`, `generate-cover-letter/index.ts` (edge-funksjonen deployes på nytt, og eksisterende brevflyt regresjonstestes).
+- Bryterlogikken leses fra eksisterende `package.functions.ts` (`enabled`); ingen ny bryter.
+- `/api/internal/application-package-worker` krever `x-worker-secret` og svarer 503 med bryteren av.
+- Tunge kommandoer kjøres én om gangen med maks to arbeidere.
