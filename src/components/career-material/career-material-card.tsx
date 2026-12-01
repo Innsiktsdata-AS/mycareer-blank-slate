@@ -365,7 +365,7 @@ export function CareerMaterialCard() {
                 ? "analysetjenesten er ikke riktig konfigurert"
                 : "analysetjenesten avviste forespørslene"}
               {workerQ.data.pausedAt ? `, siden ${fmtDateTime(workerQ.data.pausedAt)}` : ""}). Den
-              prøver ett dokument per minutt og fortsetter av seg selv når det lykkes. Synlig bare
+              prøver ett dokument hvert femte minutt og fortsetter av seg selv når det lykkes. Synlig bare
               for administratorer.
             </AlertDescription>
           </Alert>
@@ -723,7 +723,7 @@ function IntakeRow(props: {
 
       <div className="text-xs text-muted-foreground space-y-1">
         {r.status === "queued" && r.channel === "email" && (
-          <p>Analyseres automatisk i bakgrunnen, vanligvis innen et par minutter.</p>
+          <p>Analyseres automatisk i bakgrunnen, vanligvis innen ti minutter.</p>
         )}
         {r.effectiveType && (
           <p>

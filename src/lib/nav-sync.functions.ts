@@ -245,7 +245,7 @@ function sanitizeUpstreamHealth(raw: any): NavUpstreamHealth {
 // --- Trigger removed -------------------------------------------------------
 // /admin/sync is fully read-only. Repair runs are driven automatically by
 // pg_cron job nav-target-repair-3min (SECURITY DEFINER dispatcher), and
-// cursor-sync continues via nav-sync-30min. No client-callable mutation.
+// cursor-sync continues via nav-sync-30min (now every 3 hours). No client-callable mutation.
 
 
 

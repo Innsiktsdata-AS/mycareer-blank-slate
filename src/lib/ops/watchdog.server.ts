@@ -61,8 +61,9 @@ export const SOURCES: SourceConfig[] = [
   {
     key: 'nav',
     navn: 'NAV-synk',
-    intervall: '30 minutter',
-    stilleGrenseMin: 90,
+    // Runde hver 3. time (inntil fire delkjøringer à 200 stillinger).
+    intervall: '3 timer',
+    stilleGrenseMin: 7 * 60,
     forventetVarighetMin: 10,
     kanRyddes: false,
     adminSti: '/admin/nav-sync',
