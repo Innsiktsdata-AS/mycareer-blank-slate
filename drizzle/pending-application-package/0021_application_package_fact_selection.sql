@@ -1,3 +1,14 @@
+-- Lock guard (Lovable, 2026-12-01): wait at most 5 s for a lock and 60 s per statement.
+-- SET LOCAL only has effect inside a transaction. The check below stops the migration
+-- before any change is made if the limits are not in effect in this transaction.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+DO $guard$ BEGIN
+  IF current_setting('lock_timeout') <> '5s' OR current_setting('statement_timeout') <> '1min' THEN
+    RAISE EXCEPTION 'application_package_migration_requires_transaction_timeouts';
+  END IF;
+END $guard$;
+-- End of lock guard. Everything below is byte-identical to Codex PR #32.
 -- Keep profile confirmation separate from subsequent document selection.
 CREATE OR REPLACE FUNCTION public.application_package_confirm_facts(
  p_package_id uuid,p_user_id uuid,p_expected_version integer,p_operation_key text,p_payload_hash text,p_changes jsonb

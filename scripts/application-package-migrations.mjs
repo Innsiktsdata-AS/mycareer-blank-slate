@@ -1,5 +1,6 @@
 // Søknadspakkens migrasjoner, i rekkefølge. Lovable har egne 0013–0017, så
-// Codex' 0013–0016 er omnummerert til 0018–0021 (SQL-en er byte-identisk).
+// Codex' 0013–0016 er omnummerert til 0018–0021. Hver fil starter med et låsevern
+// (5 s lås / 60 s setning, med egenkontroll); resten er byte-identisk med Codex' SQL.
 // Inntil de er kjørt i produksjon ligger filene i drizzle/pending-application-package/;
 // etterpå ligger de i drizzle/migrations/ med samme navn.
 import { existsSync, readFileSync } from "node:fs";

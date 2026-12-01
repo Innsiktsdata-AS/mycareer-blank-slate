@@ -154,11 +154,15 @@
 - [x] Ren installasjon med låste avhengigheter bevist for bun og npm
 - [x] Migrasjoner omnummerert til 0018–0021 (klargjort, ikke kjørt); prøvd i tom lokal database
 - [x] Leveranse til Codex: `docs/operations/soknadspakke-lovable-integrasjon-2026-12-01.md` + integrasjonsdiff
-- [ ] Samlet test i Codex' isolerte miljø og Codex' kvittering — venter på Codex
-- [ ] Kjøre 0018–0021 i produksjon — venter på Codex' kvittering
-- [ ] Deploy av `generate-cover-letter` (10 000-tegnsgrensen) — sammen med produksjonsendringene
+- [x] Codex' kvittering 1. des: migrasjonsavstemming OK på fil- og testnivå
+- [x] Låsegrenser 5/60 s med egenkontroll i 0018–0021; nye hasher; prøvd på nytt lokalt (17 PASS, stopper uten transaksjon, lås feiler etter 5 s)
+- [x] Tilbakeføringsplan endret: slå av og stopp arbeideren først, data bevares
+- [ ] Codex kjører `test:package:sql` på nytt med låsevernet — venter på Codex
+- [ ] Kjøre 0018–0021 i produksjon, med kontroll av database, journal og filer etter hver
+- [ ] 10 000-tegnsgrensen: deploy `generate-cover-letter` først, publiser siden rett etter, kontroller tre tilfeller
 - [ ] Renderer: driftssted og HTTPS-adresse — venter på Henrik/Codex
 - [ ] Arbeiderhemmelighet, base-URL og planlagt køkjøring — ved aktivering
-- [ ] Betalte modelltester innenfor ett avtalt kostnadstak — venter på ramme
+- [ ] Betalte modelltester (generell CV, norsk pakke, engelsk pakke med revisjon), tak USD 10 — venter på Henriks ja
+- [ ] Før aktivering: modelltilgang, renderer (HTTPS + autentisering), arbeiderkjøring og Git-tilkobling bekreftet
 - [ ] Aktivering og røykprøve i produksjon
 - [ ] Git-synk: Henrik leser av Project settings → Git

@@ -47,6 +47,15 @@ Full diff mellom GitHub `32d1d700` og Lovable-resultatet ligger som egen fil: `s
 Disse er ikke en del av søknadspakken og blir synlige ved publisering:
 - Inndatagrense 10 000 tegn med varsel og aktivt valg i søknadsbrev, ny søknad, lagret annonse og CV-import (`ai-input-limit-notice`, `ad-input-length-notice`, `cover-letter-input`).
 - Edge-funksjonen `generate-cover-letter` må deployes samtidig (`allow_truncated_input`). Den er **ikke** deployet. Inntil da sender forhåndsvisningen feltet til gammel funksjon.
+- **Samordning (Codex 1. des):** bryteren beskytter ikke denne endringen. Klient og server har samme regel (10 000 Unicode-tegn; serverens ligger i `supabase/functions/_shared/cover-letter-input.ts`) og testes og publiseres i ett vindu:
+
+  | Kombinasjon | Virkning |
+  |---|---|
+  | Ny side + gammel funksjon (forhåndsvisningen nå) | Siden varsler om 10 000, men funksjonen kutter stille ved 6 000/8 000. Skal ikke nå publisert nettsted |
+  | Gammel side + ny funksjon | Tekst over 10 000 gir synlig feil (422 `input_too_long`) i stedet for stille kutt |
+  | Ny side + ny funksjon | Varsel, aktivt valg, ingen stille avkorting |
+
+  Rekkefølge: funksjonen deployes først, siden publiseres rett etter. Mellomtilstanden gir da en synlig feil, aldri stille avkorting. Kontroll rett etter: kort tekst, tekst over grensen uten valg (avvises), tekst over grensen med aktivt valg (avkortet, merket). De andre funksjonene som bruker `_shared/claude/client.ts` deployes og kontrolleres i samme vindu.
 - `_shared/claude/client.ts` er endret og brukes av flere edge-funksjoner; disse må regresjonstestes ved deploy.
 
 ## 2. Reproduserbar installasjon
@@ -73,12 +82,24 @@ Avvik fra PR-en:
 
 Lovables `0013`–`0017`, journalen og snapshotene er urørt. Nummer `0018`–`0021` er ledige per nå (journalen slutter på idx 17; databasen har 18 anvendte rader, nyeste `created_at` = `1796127343153` = `0017`). Kontrolleres på nytt rett før kjøring.
 
-| Codex | Lovable | SHA-256 (lik før og etter) |
-|---|---|---|
-| `0013_application_packages` | `0018_application_packages` | `e0314d821126ae40ed08db3201dfe575e14a31de437aaf3d101909d8d2cbd3c3` |
-| `0014_application_package_dialog` | `0019_application_package_dialog` | `0e9a342364734b15c029a8ac36b7ba520f745ab1da6261cf3cd8a2d6abc7ab10` |
-| `0015_application_package_review_headroom` | `0020_application_package_review_headroom` | `807d14af89883e87cb6d0e40cf067a612c1183b2b697d7e01cac8a3b83a86fc8` |
-| `0016_application_package_fact_selection` | `0021_application_package_fact_selection` | `d6a1c7b9ea873bc818801ef21b48f32c7e73c4906e70076314a898bcb10fa3d2` |
+| Codex | Lovable | SHA-256 Codex' SQL (uendret innhold) | SHA-256 Lovable-filen (med låsevern, revisjon 2) |
+|---|---|---|---|
+| `0013_application_packages` | `0018_application_packages` | `e0314d821126ae40ed08db3201dfe575e14a31de437aaf3d101909d8d2cbd3c3` | `a6cc40e3bd95647b035ed49a33b390ab671cb3b7cdddeca51db846df720efe88` |
+| `0014_application_package_dialog` | `0019_application_package_dialog` | `0e9a342364734b15c029a8ac36b7ba520f745ab1da6261cf3cd8a2d6abc7ab10` | `2033b53a226e53aed9b50e01b7fc33b3fae37dfab0887a62a2a237fa0f426fc8` |
+| `0015_application_package_review_headroom` | `0020_application_package_review_headroom` | `807d14af89883e87cb6d0e40cf067a612c1183b2b697d7e01cac8a3b83a86fc8` | `a855d18a1fd172d14d41bf135f910f1fc2fe404413ce1ba9726a850a3cf32a20` |
+| `0016_application_package_fact_selection` | `0021_application_package_fact_selection` | `d6a1c7b9ea873bc818801ef21b48f32c7e73c4906e70076314a898bcb10fa3d2` | `006a5e650078f2259331bb60b458b1c98e4bfb88e2f69abd9f650ea8d17d7b28` |
+
+Revisjon 2 (1. des, etter Codex' kvittering): hver fil har fått et låsevern på elleve linjer øverst. Alt under linjen `-- End of lock guard. Everything below is byte-identical to Codex PR #32.` er byte-identisk med Codex' fil og gir fortsatt hashen i tredje kolonne. Låsevernet er likt i alle fire filer:
+
+```sql
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+DO $guard$ BEGIN
+  IF current_setting('lock_timeout') <> '5s' OR current_setting('statement_timeout') <> '1min' THEN
+    RAISE EXCEPTION 'application_package_migration_requires_transaction_timeouts';
+  END IF;
+END $guard$;
+```
 
 Filene ligger i `drizzle/pending-application-package/`, ikke i `drizzle/migrations/`. Grunnen er at Lovable ikke kan legge en migrasjon i journalen uten samtidig å kjøre den mot databasen, og databasen er felles for forhåndsvisning og produksjon. Codex' fire snapshotfiler og journalpostene fra PR-en er ikke tatt inn.
 
@@ -99,7 +120,9 @@ Kjøringen skjer med `lov_database--migration`, én fil per kall, med `name` lik
 **Ikke bekreftet:**
 - At fil-/journaltilbakerulling og databasetilbakerulling er én atomisk operasjon. De bør behandles som to. Lovable har ikke sett en feilet kjøring i dette prosjektet.
 - At hele filen går i én transaksjon på tvers av `--> statement-breakpoint`. I den lokale prøven ble hver fil kjørt i én `BEGIN … COMMIT`, så SQL-en tåler det.
-- Nøyaktig `lock_timeout` og `statement_timeout` i verktøyets økt.
+- Nøyaktig `lock_timeout` og `statement_timeout` i verktøyets økt før filen starter.
+
+**Hvordan vilkåret «SET LOCAL i samme bekreftede transaksjon» er løst:** Lovable kan ikke se inn i verktøyets økt på forhånd. Derfor kontrollerer hver fil dette selv. `SET LOCAL` virker bare inne i en transaksjon; rett etterpå leser filen verdiene tilbake og avbryter med `application_package_migration_requires_transaction_timeouts` før noen endring hvis de ikke gjelder. Kjører verktøyet filen uten transaksjon, skjer altså ingenting i databasen. Kjører det i transaksjon, gjelder 5/60 sekunder for resten av filen. Prøvd lokalt i alle tre tilfeller (3.4).
 
 **Kontroll etter hver fil (før neste):** filen finnes med forventet navn og uendret SHA-256; journalpost og snapshot finnes; raden finnes i `drizzle.__drizzle_migrations`; forventede objekter finnes i databasen. Avvik stopper kjøringen.
 
@@ -117,27 +140,39 @@ Kjøringen skjer med `lov_database--migration`, én fil per kall, med `name` lik
 | Postgres | 17.6 (lokal prøve: 17.12) |
 
 - **Låser:** `0018` tar `ACCESS EXCLUSIVE` på `cv_document_blocks` (tom) for to `ADD COLUMN`. `0019` tar `ACCESS EXCLUSIVE` på `career_atoms` for `DROP`/`ADD CONSTRAINT` og validerer 120 rader. Begge er korte. Nye fremmednøkler tar `SHARE ROW EXCLUSIVE` på `applications`, `documents`, `career_atoms`, `ai.model_runs` og `auth.users` mens tabellene opprettes.
-- **Tidsgrenser:** forslag om å sette `SET LOCAL lock_timeout = '5s'; SET LOCAL statement_timeout = '60s';` først i hver fil, slik at en ventende lås feiler i stedet for å stille seg i kø foran annen trafikk. Det endrer SHA-256 og gjøres bare hvis Codex godkjenner; da leveres ny hashtabell.
+- **Tidsgrenser (godkjent av Codex 1. des, innført):** `lock_timeout` 5 s og `statement_timeout` 60 s først i hver fil, med egenkontroll (3.1 og 3.2). En ventende lås feiler etter 5 sekunder i stedet for å stille seg i kø foran annen trafikk. Nye hasher i 3.1, ny prøve i 3.4.
 - **Rettigheter:** alle `application_package_*`-funksjoner har `REVOKE … FROM PUBLIC, anon, authenticated` og `GRANT EXECUTE … TO service_role`. Kontrolleres mot `information_schema.routine_privileges` etter kjøring. RLS per tabell kontrolleres mot `pg_policies`.
-- **Merknad:** `0018` har en fremmednøkkel til `auth.users(id) ON DELETE CASCADE`. Lovable Cloud anbefaler at nye apptabeller lagrer bruker-ID uten slik nøkkel. Det er ikke en teknisk sperre; Codex avgjør om den skal stå.
+- **Fremmednøkkel til `auth.users` (avgjort av Codex 1. des: beholdes):** `0018` har `auth.users(id) ON DELETE CASCADE`. Den gir eierskapsintegritet og opprydding ved kontosletting. SQL-en er uendret.
 - **Modell-ID-er:** profilene bruker `claude-haiku-5-5`, `claude-sonnet-5-5` og `claude-opus-5-5`. Aktive profiler i produksjon bruker i dag `claude-haiku-4-5-20251001`, `claude-sonnet-4-6` og `claude-sonnet-5`. Tilgang til de nye ID-ene med prosjektets nøkkel er ikke prøvd.
 
 ### 3.4 Prøvekjøring i tom lokal database
 
-Kjørt i sandkassen på en nyopprettet Postgres 17.12 (ikke produksjon, slettet etterpå): roller `anon`/`authenticated`/`service_role`, `auth`-stubb som i Codex' skript, `tests/fixtures/application-package-legacy-schema.sql`, deretter `0018`–`0021` hver i én transaksjon, deretter Codex' fire SQL-tester.
+Kjørt i sandkassen på en nyopprettet Postgres 17.12 (ikke produksjon, slettet etterpå): roller `anon`/`authenticated`/`service_role` (med `BYPASSRLS` som i Supabase), `auth`-stubb som i Codex' skript, `tests/fixtures/application-package-legacy-schema.sql`, deretter `0018`–`0021`, deretter Codex' fire SQL-tester. Gjentatt 1. des med revisjon 2-filene (hasher i 3.1):
 
-- Alle fire migrasjoner: anvendt uten feil.
-- `storage` 7 PASS, `queue` 5 PASS, `fact` 3 PASS, `document` 2 PASS.
-- Etterpå: 6 tabeller, 15 funksjoner, 12 pakkeprofiler hvorav 10 aktive.
+| Prøve | Resultat |
+|---|---|
+| A. Hver fil i én `BEGIN … COMMIT` | Alle fire anvendt. `storage` 7 PASS, `queue` 5 PASS, `fact` 3 PASS, `document` 2 PASS. 6 tabeller, 15 funksjoner, 12 pakkeprofiler |
+| B. Uten transaksjon, setning for setning | Hver fil stopper på egenkontrollen med `application_package_migration_requires_transaction_timeouts`; 0 pakketabeller opprettet |
+| B2. `0018` sendt som én samlet spørring (implisitt transaksjon) | Anvendt; 6 tabeller |
+| C. Annen økt holder `ACCESS EXCLUSIVE` på `cv_document_blocks` | `0018` avbrytes med «canceling statement due to lock timeout» etter 5 s; 0 pakketabeller opprettet |
 
-Begrensning: fixturen er et skjemautsnitt fra 23. nov og inneholder ikke Lovables `0013`–`0017`. De berører regnskaps-, enhets-, NAV- og adminobjekter og ingen av tabellene over. Den samlede prøven i Codex' miljø gjenstår.
+Begrensning: fixturen er et skjemautsnitt fra 23. nov og inneholder ikke Lovables `0013`–`0017`. De berører regnskaps-, enhets-, NAV- og adminobjekter og ingen av tabellene over. Codex' samlede prøve ble gjort med revisjon 1-filene; forskjellen er bare låsevernet. `test:package:sql` leser filene fra ventemappen og tar dermed med låsevernet ved neste kjøring.
 
 ### 3.5 Sikkerhetskopi og tilbakeføring
 
 - Lovable Cloud tar én automatisk sikkerhetskopi av databasen per døgn og beholder dem i omtrent 14 dager. Det finnes ikke gjenoppretting til et vilkårlig tidspunkt. Lovable kan ikke lese listen; Henrik leser nyeste tidspunkt i More → Database → Manage → Backups rett før kjøring.
 - Gjenoppretting ruller hele databasen tilbake, også alt annet som er skrevet etter kopien (NAV-stillinger, regnskap, brukerdata). Den er siste utvei.
 - Anbefalt før kjøring: eksport fra More → Database → Manage → Settings → Export data (én per 24 timer).
-- Foretrukket tilbakeføring er en omvendt migrasjon: fjerne de seks nye tabellene og femten funksjonene, de to nye kolonnene og pakkeprofilene, gjeninnføre gammel `career_atoms_kompetanse_verified_ck` og sette de gamle profilene aktive. Den kan skrives og prøves i Codex' miljø på forhånd. Den krever brukerens godkjenning fordi den sletter.
+
+Tilbakeføring (revidert 1. des etter Codex' tilbakemelding), i denne rekkefølgen:
+
+1. **Slå av funksjonen:** `APPLICATION_PACKAGE_ENABLED` settes av. Inngangene viser da dagens oppførsel (kap. 4).
+2. **Stopp arbeideren:** den planlagte køkjøringen slettes eller settes på pause, så ingen nye modellkall eller dokumentjobber starter. Jobber i kø blir liggende.
+3. **Data bevares.** Tabeller, pakker, svar, godkjenninger og dokumentversjoner røres ikke. Funksjonen kan slås på igjen uten tap.
+4. **Kodefeil** rettes ved ny publisering eller ved å publisere forrige versjon; databasen står.
+5. **Feil i selve migreringen** (før funksjonen er tatt i bruk): kontrollen etter hver fil (3.2) avgjør om neste kjøres. En fil som feiler, skal ikke etterlate noe; det kontrolleres, ikke antas.
+
+Sletting av tabeller, funksjoner eller kolonner er ikke normal tilbakeføring etter at funksjonen har vært i bruk. Det gjøres bare som en egen, uttrykkelig beslutning fra Henrik, med eksport først. Kompetanseregelen fra `0019` (`career_atoms_kompetanse_verified_ck`) blir stående; den er en lemping, og å stramme den inn igjen kunne avvise rader som er lagret i mellomtiden.
 
 ## 4. Bryteren av: bevart oppførsel
 
@@ -182,10 +217,29 @@ Serverinnstillinger (bare om de finnes): `ANTHROPIC_API_KEY` finnes. `APPLICATIO
 
 Integrer kode (gjort) → ren installasjon (gjort) → migrasjonsavstemming (dette dokumentet) → samlet test i Codex' isolerte miljø → Codex kontrollerer → migrer produksjon → kontroller driftsavhengigheter → aktiver og røykprøv.
 
-## 8. Det Lovable trenger tilbake
+## 8. Codex' tilbakemelding 1. des og status
 
-1. Resultat av samlet test i Codex' miljø: Lovable-versjonen installert med `0018`–`0021`, nivå 2 komplett.
-2. Kvittering på migrasjonsavstemmingen, og ja/nei til `SET LOCAL`-tidsgrensene og `auth.users`-nøkkelen.
-3. Rendererens adresse og driftssted.
-4. Testscenarioer og ett samlet kostnadstak for betalte modelltester.
-5. Hva Git-panelet viser (fra Henrik).
+| Punkt | Avgjørelse | Status |
+|---|---|---|
+| Migrasjonsavstemming | OK på fil- og testnivå. Ventemappen beholdes til kontrollert registrering og kjøring. Database, journal og filer kontrolleres etter hver migrasjon | Kontrollen står i 3.2 |
+| Låsegrenser 5/60 s | Ja, forutsatt samme bekreftede transaksjon | Innført med egenkontroll; nye hasher (3.1), ny prøve (3.4) |
+| Fremmednøkkel til `auth.users` | Beholdes | Uendret |
+| Tilbakeføring | Slå av og stopp arbeideren først, data bevart; sletting er ikke normal tilbakeføring | 3.5 revidert |
+| 10 000-tegnsgrensen | Klient og server testes og publiseres koordinert | Rekkefølge og kontroll i kap. 1 |
+| Betalte tester | Forslag: generell CV, norsk søknadspakke, engelsk pakke med revisjon; samlet tak USD 10 | Venter på Henriks ja til taket. Ingen betalte tester startet |
+
+### Sjekkliste før aktivering
+
+Alle fire må være bekreftet før `APPLICATION_PACKAGE_ENABLED` settes på:
+
+1. **Modelltilgang:** `claude-haiku-5-5`, `claude-sonnet-5-5` og `claude-opus-5-5` svarer med prosjektets nøkkel. Ikke prøvd; prøves innenfor kostnadstaket.
+2. **Renderer:** HTTPS-adresse som appserveren når, delt hemmelighet satt begge steder, kall uten eller med feil hemmelighet avvises, én faktisk render-test fra appserveren. Adresse og driftssted mangler.
+3. **Arbeider:** hemmelighet og base-URL satt, planlagt køkjøring opprettet, én jobb sett gå fra kø til ferdig, og kall uten hemmelighet avvist.
+4. **Git-tilkobling:** Project settings → Git viser `Innsiktsdata-AS/mycareer-blank-slate` og «In sync», og Lovables siste commit finnes på GitHub. Sist avlest viste panelet `hvaage/mycareer-blank-slate`.
+
+### Gjenstår fra Codex/Henrik
+
+1. Ny kjøring av `test:package:sql` med revisjon 2-filene (bare låsevernet er nytt).
+2. Rendererens adresse og driftssted.
+3. Henriks ja til kostnadstaket på USD 10.
+4. Hva Git-panelet viser.
