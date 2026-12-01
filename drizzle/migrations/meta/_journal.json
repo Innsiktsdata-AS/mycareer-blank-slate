@@ -99,6 +99,13 @@
       "when": 1795983867447,
       "tag": "0013_regnskap_sync_candidate_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796125965563,
+      "tag": "0014_enheter_browse_order_index",
+      "breakpoints": true
     }
   ]
 }

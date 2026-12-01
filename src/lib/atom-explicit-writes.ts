@@ -94,7 +94,7 @@ export async function insertCareerAtomFields(
     atom_type: fields.atom_type,
     parent_atom_id: fields.parent_atom_id,
     content_no: fields.content_no,
-    structured_data: fields.structured_data as Json,
+    structured_data: fields.structured_data as NonNullable<Json>,
     source_type: fields.source_type,
     source_ref: fields.source_ref,
     source_quote: fields.source_quote,

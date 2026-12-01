@@ -398,7 +398,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
         source_hash: r.source_hash,
         proposal_action: r.proposal_action,
         target_atom_type: r.target_atom_type,
-        proposal_payload: r.proposal_payload as Json,
+        proposal_payload: r.proposal_payload as NonNullable<Json>,
       }),
     );
   }
@@ -408,7 +408,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
         source_hash: r.source_hash,
         proposal_action: r.proposal_action,
         target_atom_type: r.target_atom_type,
-        proposal_payload: r.proposal_payload as Json,
+        proposal_payload: r.proposal_payload as NonNullable<Json>,
       }),
     ),
   );
@@ -418,7 +418,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
       source_hash: row.source_hash,
       proposal_action: row.proposal_action,
       target_atom_type: row.target_atom_type,
-      proposal_payload: row.proposal_payload as Json,
+      proposal_payload: row.proposal_payload as NonNullable<Json>,
     });
     if (fpSeen.has(fp) || rejectFp.has(fp)) {
       skippedDuplicate += 1;
@@ -435,7 +435,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
   const atomProposalPayload = (
     fields: CareerAtomFields,
     decisionLog: Record<string, unknown>,
-  ): Json =>
+  ): NonNullable<Json> =>
     ({
       atom_kind: fields.atom_kind,
       atom_type: fields.atom_type,
@@ -449,7 +449,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
       confidence: fields.confidence,
       viktighet: fields.viktighet,
       decision_log: decisionLog,
-    }) as Json;
+    }) as NonNullable<Json>;
 
   const runPrefCreates = () => {
     for (const pl of plannedPrefs) {
@@ -579,7 +579,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
             confidence_score: gap.plan.confidence_score,
             source_field: gap.plan.source_field,
           },
-        } as Json,
+        } as NonNullable<Json>,
         rationale:
           gap.atomType === "skill"
             ? "Kompetanse kan bare belegges indirekte, gjennom kvalifikasjon, resultat eller rolle."
@@ -617,7 +617,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
         source_hash: sh,
         source_table: "user_career_profiles",
         source_record_id: careerProfile.id,
-        proposal_payload: payload as Json,
+        proposal_payload: payload as NonNullable<Json>,
         rationale: "Avvik mellom ambisjon og dokumentert erfaring i profilen.",
         explanation:
           "Godkjenning lagrer ikke dokumentert erfaring for deg — det bekrefter at du har sett forslaget.",
@@ -654,7 +654,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
           source_hash: sh,
           source_table: "user_career_profiles",
           source_record_id: careerProfile.id,
-          proposal_payload: payload as Json,
+          proposal_payload: payload as NonNullable<Json>,
           rationale: "Mulig motstrid mellom lederambisjon og registrert ledernivå.",
           explanation:
             "Godkjenning markerer at du har tatt stilling — ingen endring skrives automatisk til karrierepreferanser.",
@@ -692,7 +692,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
         source_hash: sh,
         source_table: "user_career_profiles",
         source_record_id: careerProfile.id,
-        proposal_payload: payload as Json,
+        proposal_payload: payload as NonNullable<Json>,
         rationale: "Ufullstendig profilkontekst for målroller.",
         explanation:
           "Godkjenning bekrefter at du har sett hintet — ingen preferanse skrives automatisk.",
@@ -724,7 +724,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
         source_hash: sh,
         source_table: "user_career_profiles",
         source_record_id: careerProfile.id,
-        proposal_payload: payload as Json,
+        proposal_payload: payload as NonNullable<Json>,
         rationale: "Mulig dobbel topp-prioritet mellom lønn og livsbalanse.",
         explanation: "Godkjenning bekrefter gjennomgang — ingen preferanse skrives automatisk.",
         confidence: 0.6,
@@ -769,7 +769,7 @@ export async function generateAtomEnrichmentProposals(): Promise<GenerateAtomEnr
       planned_evidence_count: plannedEvidenceEff.length,
       preferences_auto_structured: preferencesAutoStructured,
       evidence_auto_structured: evidenceAutoStructured,
-    } as Json,
+    } as NonNullable<Json>,
     status: "open",
   };
 
