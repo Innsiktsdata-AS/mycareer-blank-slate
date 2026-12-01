@@ -23,7 +23,6 @@ export type ModelCapabilities = {
   supportsPrefill?: boolean;
 };
 
-
 export type ModelProfile = {
   profileId: string;
   taskKey: string;
@@ -67,6 +66,7 @@ export type ClaudeCallResult =
   | {
       ok: true;
       text: string;
+      stopReason?: string | null;
       requestId: string | null;
       usage: ClaudeUsage;
       modelId: string;
@@ -113,7 +113,10 @@ export function sanitizeRequestOptions(
 
 /** Konfigurasjonsfeil: kallet er ugyldig for valgt modellprofil. Ingen lydløs degradering. */
 export class ClaudeConfigurationError extends Error {
-  constructor(readonly errorCode: string, message: string) {
+  constructor(
+    readonly errorCode: string,
+    message: string,
+  ) {
     super(message);
     this.name = "ClaudeConfigurationError";
   }
@@ -148,8 +151,6 @@ export function sanitizeMessages(
   return messages;
 }
 
-
-
 function isTransient(status: number | null): boolean {
   if (status === null) return true; // nettverksfeil
   return status === 429 || status >= 500;
@@ -183,7 +184,10 @@ export async function callClaude(input: ClaudeCallInput): Promise<ClaudeCallResu
   const apiKey = input.runtime?.apiKey;
   const started = Date.now();
   if (!apiKey) {
-    console.error("[claude] missing_configuration", JSON.stringify({ correlationId: input.correlationId }));
+    console.error(
+      "[claude] missing_configuration",
+      JSON.stringify({ correlationId: input.correlationId }),
+    );
     return {
       ok: false,
       outcome: "provider_error",
@@ -308,6 +312,7 @@ export async function callClaude(input: ClaudeCallInput): Promise<ClaudeCallResu
       return {
         ok: true,
         text: readText(payload),
+        stopReason: payload.stop_reason ?? null,
         requestId: lastRequestId,
         usage,
         modelId: profile.modelId,

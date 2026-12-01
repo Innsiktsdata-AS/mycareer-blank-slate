@@ -81,9 +81,20 @@ export function selectApprovedFacts(
 ): { dated: ApprovedFact[]; undated: ApprovedFact[] } {
   const dated: ApprovedFact[] = [];
   const undated: ApprovedFact[] = [];
+  const byId = new Map(atoms.map((a) => [a.id, a]));
+  const belongsTo = (atom: FactAtomRow, ancestorId: string) => {
+    let current: FactAtomRow | undefined = atom;
+    const seen = new Set<string>();
+    while (current && !seen.has(current.id)) {
+      if (current.id === ancestorId || current.parent_atom_id === ancestorId) return true;
+      seen.add(current.id);
+      current = current.parent_atom_id ? byId.get(current.parent_atom_id) : undefined;
+    }
+    return false;
+  };
   for (const a of atoms) {
     if (!isUserConfirmedFact(a, approvedProposalAtomIds)) continue;
-    if (filter.roleId && a.parent_atom_id !== filter.roleId && a.id !== filter.roleId) continue;
+    if (filter.roleId && !belongsTo(a, filter.roleId)) continue;
     const src = sources.get(a.id);
     const fact: ApprovedFact = {
       id: a.id,

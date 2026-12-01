@@ -15,16 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth-context";
@@ -88,8 +80,6 @@ const primaryGroups: GroupNode[] = [
       "/documentation",
       "/documents",
     ],
-
-
   },
   {
     id: "network",
@@ -134,7 +124,12 @@ const primaryGroups: GroupNode[] = [
       { label: "Leads for søknadsarbeid", to: "/applications" },
       { label: "Lag søknadsdokumenter", to: "/soknadsdokumenter" },
       { label: "Generell CV", to: "/cv-builder", search: { type: "general" }, indent: true },
-      { label: "Stillingstilpasset CV", to: "/cv-builder", search: { type: "tailored" }, indent: true },
+      {
+        label: "Stillingstilpasset CV",
+        to: "/cv-builder",
+        search: { type: "tailored" },
+        indent: true,
+      },
       { label: "Søknadsbrev", to: "/cover-letters", indent: true },
       { label: "Mine søknader", to: "/my-applications" },
       { label: "Neste steg", to: "/next-steps" },
@@ -149,7 +144,6 @@ const primaryGroups: GroupNode[] = [
     ],
   },
 ];
-
 
 const adminGroup: GroupNode = {
   id: "admin",
@@ -175,14 +169,10 @@ const settingsGroup: GroupNode = {
   matchPrefixes: ["/innstillinger", "/integrations"],
 };
 
-
 function matchesGroup(pathname: string, group: GroupNode): boolean {
   const prefixes =
-    group.matchPrefixes ??
-    (group.to ? [group.to] : group.items?.map((i) => i.to) ?? []);
-  return prefixes.some(
-    (p) => pathname === p || pathname.startsWith(p + "/"),
-  );
+    group.matchPrefixes ?? (group.to ? [group.to] : (group.items?.map((i) => i.to) ?? []));
+  return prefixes.some((p) => pathname === p || pathname.startsWith(p + "/"));
 }
 
 function groupForPath(pathname: string, groups: GroupNode[]): string | null {
@@ -192,7 +182,18 @@ function groupForPath(pathname: string, groups: GroupNode[]): string | null {
   return null;
 }
 
-function isSubItemActive(pathname: string, to: string): boolean {
+function isSubItemActive(
+  pathname: string,
+  to: string,
+  itemSearch?: Record<string, unknown>,
+  currentSearch?: Record<string, unknown>,
+): boolean {
+  if (/^\/applications\/[^/]+\/pakke$/.test(pathname))
+    return to === "/cv-builder" && itemSearch?.type === "tailored";
+  if (to === "/cv-builder" && itemSearch?.type)
+    return (
+      (pathname === to || pathname.startsWith(to + "/")) && itemSearch.type === currentSearch?.type
+    );
   return pathname === to || pathname.startsWith(to + "/");
 }
 
@@ -202,6 +203,9 @@ export function AppSidebar() {
   const qc = useQueryClient();
   const { isMobile, openMobile, setOpenMobile } = useSidebar();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const currentSearch = useRouterState({
+    select: (s) => s.location.search as Record<string, unknown>,
+  });
 
   const { data: admin } = useQuery({
     queryKey: ["is-admin", user?.id],
@@ -238,24 +242,18 @@ export function AppSidebar() {
     // «Gjennomgå forslag» ligger alltid i menyen; ventende arbeid markeres på selve punktet.
     const groups = primaryGroups.map((g) => {
       if (g.id !== "career" || !reviewPending || !g.items) return g;
-      const items = g.items.map((i) =>
-        i.to === "/forslag" ? { ...i, badge: "Venter" } : i,
-      );
+      const items = g.items.map((i) => (i.to === "/forslag" ? { ...i, badge: "Venter" } : i));
       return { ...g, items };
     });
     if (admin) groups.push(adminGroup);
     return groups;
   }, [admin, reviewPending]);
 
-
   // Innstillinger ligger i bunnområdet, men må være søkbar for aktiv-gruppe og undermeny.
   const lookupGroups = useMemo(() => [...allGroups, settingsGroup], [allGroups]);
 
   // K3: openGroup tracks pathname, but user-toggles persist until pathname changes.
-  const routeGroup = useMemo(
-    () => groupForPath(pathname, lookupGroups),
-    [pathname, lookupGroups],
-  );
+  const routeGroup = useMemo(() => groupForPath(pathname, lookupGroups), [pathname, lookupGroups]);
   const [openGroup, setOpenGroup] = useState<string | null>(routeGroup);
   const [lastSyncedPath, setLastSyncedPath] = useState(pathname);
 
@@ -286,7 +284,6 @@ export function AppSidebar() {
     },
     [navigate, openGroup, routeGroup],
   );
-
 
   const handleLogout = useCallback(async () => {
     try {
@@ -385,50 +382,51 @@ export function AppSidebar() {
     </div>
   );
 
-  const desktopSubPanel = subPanelOpen && activeGroup ? (
-    <div
-      className="hidden shrink-0 flex-col border-r bg-sidebar/60 text-sidebar-foreground sm:flex"
-      style={{ width: SUBPANEL_WIDTH }}
-      id={`subpanel-${activeGroup.id}`}
-      role="region"
-      aria-label={activeGroup.title}
-    >
-      <div className="flex h-14 items-center border-b px-4">
-        <h2 className="truncate text-sm font-semibold">{activeGroup.title}</h2>
+  const desktopSubPanel =
+    subPanelOpen && activeGroup ? (
+      <div
+        className="hidden shrink-0 flex-col border-r bg-sidebar/60 text-sidebar-foreground sm:flex"
+        style={{ width: SUBPANEL_WIDTH }}
+        id={`subpanel-${activeGroup.id}`}
+        role="region"
+        aria-label={activeGroup.title}
+      >
+        <div className="flex h-14 items-center border-b px-4">
+          <h2 className="truncate text-sm font-semibold">{activeGroup.title}</h2>
+        </div>
+        <nav className="flex-1 overflow-y-auto p-2">
+          <ul className="flex flex-col gap-1">
+            {activeGroup.items!.map((item) => {
+              const active = isSubItemActive(pathname, item.to, item.search, currentSearch);
+              return (
+                <li key={`${item.to}-${item.label}`}>
+                  <Link
+                    to={item.to}
+                    search={item.search as never}
+                    className={cn(
+                      "block rounded-md px-3 py-2 text-sm transition-colors",
+                      item.indent && "ml-3 border-l pl-3",
+                      active
+                        ? "bg-primary/10 font-semibold text-primary"
+                        : "text-sidebar-foreground hover:bg-sidebar-accent/50",
+                    )}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setOpenMobile(false)}
+                  >
+                    {item.label}
+                    {item.badge ? (
+                      <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                        {item.badge}
+                      </span>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
       </div>
-      <nav className="flex-1 overflow-y-auto p-2">
-        <ul className="flex flex-col gap-1">
-          {activeGroup.items!.map((item) => {
-            const active = isSubItemActive(pathname, item.to);
-            return (
-              <li key={`${item.to}-${item.label}`}>
-                <Link
-                  to={item.to}
-                  search={item.search as never}
-                  className={cn(
-                    "block rounded-md px-3 py-2 text-sm transition-colors",
-                    item.indent && "ml-3 border-l pl-3",
-                    active
-                      ? "bg-primary/10 font-semibold text-primary"
-                      : "text-sidebar-foreground hover:bg-sidebar-accent/50",
-                  )}
-                  aria-current={active ? "page" : undefined}
-                  onClick={() => setOpenMobile(false)}
-                >
-                  {item.label}
-                  {item.badge ? (
-                    <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                      {item.badge}
-                    </span>
-                  ) : null}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    </div>
-  ) : null;
+    ) : null;
 
   // ----- Mobile drawer (K2 — explicit Sheet using openMobile state) -----
   const [mobileGroupId, setMobileGroupId] = useState<string | null>(null);
@@ -437,7 +435,7 @@ export function AppSidebar() {
   }, [openMobile]);
 
   const mobileGroup = mobileGroupId
-    ? lookupGroups.find((g) => g.id === mobileGroupId) ?? null
+    ? (lookupGroups.find((g) => g.id === mobileGroupId) ?? null)
     : null;
 
   const mobileNavigate = useCallback(
@@ -451,9 +449,7 @@ export function AppSidebar() {
   const mobileDrawer = (
     <Sheet open={openMobile} onOpenChange={setOpenMobile}>
       <SheetContent side="left" className="flex w-72 flex-col p-0">
-        <SheetTitle className="sr-only">
-          {mobileGroup ? mobileGroup.title : "Hovedmeny"}
-        </SheetTitle>
+        <SheetTitle className="sr-only">{mobileGroup ? mobileGroup.title : "Hovedmeny"}</SheetTitle>
 
         <div className="flex h-14 items-center gap-2 border-b px-3">
           {mobileGroup ? (
@@ -466,9 +462,7 @@ export function AppSidebar() {
               >
                 <ArrowLeft className="h-4 w-4" />
               </Button>
-              <span className="truncate text-sm font-semibold">
-                {mobileGroup.title}
-              </span>
+              <span className="truncate text-sm font-semibold">{mobileGroup.title}</span>
             </>
           ) : (
             <Link
@@ -486,7 +480,7 @@ export function AppSidebar() {
           {mobileGroup && mobileGroup.items ? (
             <ul className="flex flex-col gap-1">
               {mobileGroup.items.map((item) => {
-                const active = isSubItemActive(pathname, item.to);
+                const active = isSubItemActive(pathname, item.to, item.search, currentSearch);
                 return (
                   <li key={`${item.to}-${item.label}`}>
                     <button
@@ -495,18 +489,16 @@ export function AppSidebar() {
                       className={cn(
                         "block w-full rounded-md px-3 py-3 text-left text-base transition-colors",
                         item.indent && "ml-3 border-l pl-3",
-                        active
-                          ? "bg-primary/10 font-semibold text-primary"
-                          : "hover:bg-accent/50",
+                        active ? "bg-primary/10 font-semibold text-primary" : "hover:bg-accent/50",
                       )}
                       aria-current={active ? "page" : undefined}
                     >
                       {item.label}
-                  {item.badge ? (
-                    <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                      {item.badge}
-                    </span>
-                  ) : null}
+                      {item.badge ? (
+                        <span className="ml-2 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                          {item.badge}
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 );
@@ -543,15 +535,15 @@ export function AppSidebar() {
                       onClick={() => setMobileGroupId(g.id)}
                       className={cn(
                         "flex w-full items-center gap-3 rounded-md px-3 py-3 text-left text-base transition-colors",
-                        active
-                          ? "bg-primary/10 font-semibold text-primary"
-                          : "hover:bg-accent/50",
+                        active ? "bg-primary/10 font-semibold text-primary" : "hover:bg-accent/50",
                       )}
                       aria-haspopup="true"
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="flex-1 truncate">{g.title}</span>
-                      <span aria-hidden className="text-muted-foreground">›</span>
+                      <span aria-hidden className="text-muted-foreground">
+                        ›
+                      </span>
                     </button>
                   </li>
                 );
@@ -569,7 +561,9 @@ export function AppSidebar() {
                 >
                   <Settings className="h-4 w-4 shrink-0" />
                   <span className="flex-1 truncate">Innstillinger</span>
-                  <span aria-hidden className="text-muted-foreground">›</span>
+                  <span aria-hidden className="text-muted-foreground">
+                    ›
+                  </span>
                 </button>
               </li>
             </ul>
@@ -611,7 +605,6 @@ export function AppSidebar() {
       </div>
       {mobileDrawer}
     </>
-
   );
 }
 

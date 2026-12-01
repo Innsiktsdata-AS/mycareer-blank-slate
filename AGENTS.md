@@ -1,5 +1,8 @@
 # AGENTS.md
 
+- Brukergrensesnitt: Informasjon, uavklarte forhold og manglende kvalifikasjoner skal ha nøytral bakgrunn. Rød bakgrunn er forbeholdt faktiske feil som krever korrigering, ikke viktighetsgrad alene.
+- Søknadspakkens sluttoversikt og backend bruker samme ferdigstillingsregler. Alle gjenstående profilopplysninger og formuleringer skal vises konkret med handling eller direkte lenke; godkjenning av fakta og valg av formulering er separate brukerbeslutninger.
+
 - Inbound e-post: rutingen bestemmes kun av aliasens `email_job_sources.intake_mode` (`forwarding` → jobb-lead, `career_material` → karrierearkiv), aldri av avsender eller innhold — så jobbvarsler og karrieremateriale aldri blandes.
 - Karrieremateriale: originalen lagres først og låses i `documents`; analyse og forslag skrives bare via service-only `career_material_*`-RPC-er under lease — så alt er sporbart og retry-sikkert.
 - KI-forslag fra innsendt tekst må ha et ordrett utdrag fra originalen, og tall beholdes bare når de står i utdraget — så ingenting oppdiktet kan nå profilen.
@@ -10,5 +13,6 @@
 - Godkjenning av forslag fra karrieremateriale går kun gjennom service-only `career_material_approve_proposal` (låst rad, idempotent) og lagrer kildekobling i `career_atom_sources` — så dobbeltklikk aldri gir duplikater og godkjenningen overlever sletting av kilden.
 - Hendelsesdato (`event_start/end/precision`) settes bare fra brukerbekreftet eller ordrett sitert dato, aldri fra import- eller godkjenningstid; ved kobling av kilde til eksisterende oppføring endres datoen bare med eksplisitt `p_apply_event_date` (standard false), aldri til tom eller mindre presis dato, og gammel/ny dato og opphav lagres i forslagets `diff` — så ingen dato diktes opp eller endres utilsiktet, og endringen kan spores.
 - Generatorer skal hente fakta via `getApprovedCareerFacts` (felles regel for brukerbekreftet), ikke egne spørringer — så alle bruker samme grunnlag.
+- Brukerbekreftelse er tilstrekkelig til å bruke kompetanse, resultater, sertifisering/løyve og erfaring i CV og søknadsbrev. Ekstern dokumentasjon er valgfri støtte, ikke et generelt brukskrav. Hold brukerbekreftelse og dokumentasjonsstatus atskilt; behold bekreftelsen/historikken når dokumentasjon tilknyttes senere. Regelen om resultatbelegg for automatisk utledet kompetanse skal ikke blokkere kompetanse brukeren selv uttrykkelig bekrefter.
 - Nye `documents` blir sin egen dokumentgruppe via databaseregel med mindre en gruppe som tilhører samme bruker oppgis, og kvalifikasjonsopplastinger (`source_context='credential_upload'`) får `career_atom_sources`-kobling via databaseregel — så klientinnsetting aldri feiler på gruppekravet og felles faktaleser ser alle opplastinger.
 - Google Tag Manager og Google-taggen (GA4) settes inn i én felles snutt rett etter `<head>` av `src/server.ts` kun på karrierenmin.no/www, med Consent Mode der `analytics_storage` er avslått til uttrykkelig samtykke (localStorage) og annonsesignaler alltid avslått — så Google finner taggen, forhåndsvisning ikke forurenser statistikk og ingen analyse-informasjonskapsler settes uten samtykke.

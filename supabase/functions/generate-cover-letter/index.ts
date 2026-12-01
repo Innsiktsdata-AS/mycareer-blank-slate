@@ -1,6 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 // Generate a tailored cover letter + structured company analysis via the configured AI provider.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { prepareCoverLetterInput } from "../_shared/cover-letter-input.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,6 +18,7 @@ type Payload = {
   focus?: string;
   guidance?: string;
   application_id?: string | null;
+  allow_truncated_input?: boolean;
   job: {
     company_name?: string | null;
     role_title?: string | null;
@@ -121,12 +123,11 @@ const LENGTH_EN: Record<string, string> = {
   lang: "approx. 450-600 words",
 };
 
-function buildUserMessage(p: Payload): string {
+function buildUserMessage(p: Payload, prepared: { adText: string; profileText: string }): string {
   const lang = p.language === "en" ? "English" : "norsk (bokmål)";
   const typeLabel = (p.language === "en" ? TYPE_LABELS_EN : TYPE_LABELS_NO)[p.letter_type];
   const lengthLabel = (p.language === "en" ? LENGTH_EN : LENGTH_NO)[p.length];
   const job = p.job;
-  const profile = p.profile ?? {};
 
   const jobBlock = [
     `Company: ${job.company_name ?? "(unknown)"}`,
@@ -134,16 +135,19 @@ function buildUserMessage(p: Payload): string {
     job.location && `Location: ${job.location}`,
     job.company_website && `Company website: ${job.company_website}`,
     job.job_url && `Job URL: ${job.job_url}`,
-    (job.recruiter_name || job.contact_name) && `Contact: ${job.contact_name ?? job.recruiter_name}`,
+    (job.recruiter_name || job.contact_name) &&
+      `Contact: ${job.contact_name ?? job.recruiter_name}`,
     job.about_role && `\nAbout the role:\n${job.about_role}`,
     job.about_company && `\nAbout the company:\n${job.about_company}`,
     job.ideal_candidate && `\nIdeal candidate:\n${job.ideal_candidate}`,
     job.key_requirements?.length && `\nKey requirements: ${job.key_requirements.join(", ")}`,
     job.must_have_keywords?.length && `\nMust-have keywords: ${job.must_have_keywords.join(", ")}`,
-    job.ad_text && `\n--- Full ad text ---\n${job.ad_text.slice(0, 6000)}`,
-  ].filter(Boolean).join("\n");
+    prepared.adText && `\n--- Ad text ---\n${prepared.adText}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  const profileBlock = JSON.stringify(profile, null, 2).slice(0, 8000);
+  const profileBlock = prepared.profileText;
 
   return `Write a **${typeLabel}** in ${lang}, length ${lengthLabel}.
 
@@ -169,7 +173,10 @@ function parseBlocks(fullText: string): Record<string, string> {
   const out: Record<string, string> = {};
   const positions: { label: string; start: number; afterLabel: number }[] = [];
   for (const label of LABELS) {
-    const re = new RegExp(`(^|\\n)\\s*(?:#+\\s*)?(?:\\d+\\.\\s*)?\\*{0,2}${label}\\*{0,2}\\s*:?\\s*(?=\\n|$)`, "i");
+    const re = new RegExp(
+      `(^|\\n)\\s*(?:#+\\s*)?(?:\\d+\\.\\s*)?\\*{0,2}${label}\\*{0,2}\\s*:?\\s*(?=\\n|$)`,
+      "i",
+    );
     const m = fullText.match(re);
     if (m && m.index !== undefined) {
       const start = m.index + m[1].length;
@@ -235,9 +242,10 @@ Deno.serve(async (req) => {
     );
 
     const authHeader = req.headers.get("Authorization");
-    const { data: { user }, error: userErr } = await serviceClient.auth.getUser(
-      authHeader?.replace("Bearer ", "") ?? "",
-    );
+    const {
+      data: { user },
+      error: userErr,
+    } = await serviceClient.auth.getUser(authHeader?.replace("Bearer ", "") ?? "");
     if (!user || userErr) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
@@ -247,7 +255,22 @@ Deno.serve(async (req) => {
     const user_id = user.id;
 
     const payload = (await req.json()) as Payload;
-    const userMessage = buildUserMessage(payload);
+    const prepared = prepareCoverLetterInput(
+      { adText: payload.job?.ad_text, profile: payload.profile },
+      payload.allow_truncated_input,
+    );
+    if (!prepared.ok) {
+      return new Response(
+        JSON.stringify({
+          error: "input_too_long",
+          message:
+            "Annonsetekst eller profilgrunnlag er over 10 000 tegn. Forkort grunnlaget eller bekreft at du vil bruke en avkortet versjon.",
+          input_warnings: prepared.warnings,
+        }),
+        { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+    const userMessage = buildUserMessage(payload, prepared);
 
     const aiRes = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -277,7 +300,12 @@ Deno.serve(async (req) => {
             : "AI-generering av søknadsbrev kunne ikke fullføres akkurat nå. Prøv igjen om litt.";
       return new Response(
         JSON.stringify({
-          error: status === 429 ? "ai_rate_limited" : status === 402 ? "ai_payment_required" : "ai_error",
+          error:
+            status === 429
+              ? "ai_rate_limited"
+              : status === 402
+                ? "ai_payment_required"
+                : "ai_error",
           message,
         }),
         {
@@ -373,7 +401,9 @@ Deno.serve(async (req) => {
         company_id = existingRow.id;
 
         const now = new Date().toISOString();
-        const existingLog = Array.isArray(existingRow?.research_log) ? existingRow.research_log : [];
+        const existingLog = Array.isArray(existingRow?.research_log)
+          ? existingRow.research_log
+          : [];
 
         if (company_rating) {
           const THREE_MONTHS_AGO = new Date();
@@ -395,7 +425,8 @@ Deno.serve(async (req) => {
             updatePayload.ai_leadership_score = company_rating.ai_leadership_score;
             updatePayload.ai_work_environment_score = company_rating.ai_work_environment_score;
             updatePayload.ai_career_development_score = company_rating.ai_career_development_score;
-            updatePayload.ai_financial_stability_score = company_rating.ai_financial_stability_score;
+            updatePayload.ai_financial_stability_score =
+              company_rating.ai_financial_stability_score;
             updatePayload.ai_mission_score = company_rating.ai_mission_score;
             updatePayload.ai_overall_score = company_rating.ai_overall_score;
             updatePayload.ai_rating_notes = company_rating.ai_rating_notes;
@@ -418,18 +449,16 @@ Deno.serve(async (req) => {
 
           if (typeof company_rating.ai_candidate_fit_score === "number") {
             const fitReason = extractHelhetsvurdering(match_assessment);
-            const { error: upsertErr } = await serviceClient
-              .from("user_company_ratings")
-              .upsert(
-                {
-                  user_id,
-                  company_id,
-                  ai_candidate_fit_score: company_rating.ai_candidate_fit_score,
-                  ai_candidate_fit_reasoning: fitReason,
-                  updated_at: now,
-                },
-                { onConflict: "user_id,company_id" },
-              );
+            const { error: upsertErr } = await serviceClient.from("user_company_ratings").upsert(
+              {
+                user_id,
+                company_id,
+                ai_candidate_fit_score: company_rating.ai_candidate_fit_score,
+                ai_candidate_fit_reasoning: fitReason,
+                updated_at: now,
+              },
+              { onConflict: "user_id,company_id" },
+            );
             if (upsertErr) console.error("user_company_ratings upsert error:", upsertErr);
           }
         } else {
@@ -457,6 +486,7 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         letter,
+        input_warnings: prepared.warnings,
         job_analysis,
         company_research,
         match_assessment,
@@ -473,7 +503,8 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         error: "ai_error",
-        message: "AI-generering av søknadsbrev kunne ikke fullføres akkurat nå. Prøv igjen om litt.",
+        message:
+          "AI-generering av søknadsbrev kunne ikke fullføres akkurat nå. Prøv igjen om litt.",
       }),
       {
         status: 500,
