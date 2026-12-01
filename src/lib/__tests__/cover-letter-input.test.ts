@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
-import { AdInputLengthNotice } from "@/components/ai-input-limit-notice";
+import { AdInputLengthNotice } from "@/components/ad-input-length-notice";
 import {
-  characterCount, inspectCoverLetterInput, prepareCoverLetterInput,
+  characterCount,
+  inspectCoverLetterInput,
+  prepareCoverLetterInput,
 } from "../../../supabase/functions/_shared/cover-letter-input";
 
 describe("10 000 tegn og eksplisitt avkorting", () => {
@@ -15,11 +17,16 @@ describe("10 000 tegn og eksplisitt avkorting", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it.each([undefined, false, "true", 1])("avviser 10 001 tegn uten ekte bekreftelse (%s)", (consent) => {
-    const result = prepareCoverLetterInput({ adText: "a".repeat(10001) }, consent);
-    expect(result.ok).toBe(false);
-    expect(result.warnings).toEqual([{ field: "ad_text", characters: 10001, limit: 10000, omitted: 1 }]);
-  });
+  it.each([undefined, false, "true", 1])(
+    "avviser 10 001 tegn uten ekte bekreftelse (%s)",
+    (consent) => {
+      const result = prepareCoverLetterInput({ adText: "a".repeat(10001) }, consent);
+      expect(result.ok).toBe(false);
+      expect(result.warnings).toEqual([
+        { field: "ad_text", characters: 10001, limit: 10000, omitted: 1 },
+      ]);
+    },
+  );
 
   it("teller nøyaktig samme serialiserte profil som modellen mottar", () => {
     const profile = { bio: "æ".repeat(10000), skills: ["Norsk", "Ledelse"] };
@@ -56,8 +63,12 @@ describe("10 000 tegn og eksplisitt avkorting", () => {
   });
 
   it("viser varsel bare over grensen og beholder muligheten til å forkorte", () => {
-    const atLimit = renderToStaticMarkup(createElement(AdInputLengthNotice, { text: "a".repeat(10000) }));
-    const over = renderToStaticMarkup(createElement(AdInputLengthNotice, { text: "a".repeat(10001) }));
+    const atLimit = renderToStaticMarkup(
+      createElement(AdInputLengthNotice, { text: "a".repeat(10000) }),
+    );
+    const over = renderToStaticMarkup(
+      createElement(AdInputLengthNotice, { text: "a".repeat(10001) }),
+    );
     expect(atLimit).not.toContain("Teksten er lengre");
     expect(over).toContain("Teksten er lengre");
     expect(over).toContain("Ingen tekst slettes");
@@ -65,11 +76,21 @@ describe("10 000 tegn og eksplisitt avkorting", () => {
   });
 
   it("serveren håndhever samme regel før modellkall, og begge importskjermer varsler", () => {
-    const source = readFileSync(new URL("../../../supabase/functions/generate-cover-letter/index.ts", import.meta.url), "utf8");
-    expect(source.indexOf("if (!prepared.ok)")).toBeLessThan(source.indexOf('fetch("https://api.anthropic.com'));
-    expect(source).not.toMatch(/ad_text\.slice\(0, 6000\)|JSON\.stringify\(profile, null, 2\)\.slice\(0, 8000\)/);
+    const source = readFileSync(
+      new URL("../../../supabase/functions/generate-cover-letter/index.ts", import.meta.url),
+      "utf8",
+    );
+    expect(source.indexOf("if (!prepared.ok)")).toBeLessThan(
+      source.indexOf('fetch("https://api.anthropic.com'),
+    );
+    expect(source).not.toMatch(
+      /ad_text\.slice\(0, 6000\)|JSON\.stringify\(profile, null, 2\)\.slice\(0, 8000\)/,
+    );
     for (const file of ["applications/new.tsx", "applications/$id.tsx"]) {
-      const screen = readFileSync(new URL(`../../routes/_authenticated/${file}`, import.meta.url), "utf8");
+      const screen = readFileSync(
+        new URL(`../../routes/_authenticated/${file}`, import.meta.url),
+        "utf8",
+      );
       expect(screen).toContain("<AdInputLengthNotice");
       expect(screen).toContain("aria-describedby=");
     }

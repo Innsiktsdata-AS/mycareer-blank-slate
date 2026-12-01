@@ -20,7 +20,10 @@ export const getApprovedCareerFacts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => filterSchema.parse(input ?? {}))
   .handler(async ({ data, context }) => {
-    const { atoms, approved, sources } = await readApprovedCareerRows(context.supabase, context.userId);
+    const { atoms, approved, sources } = await readApprovedCareerRows(
+      context.supabase,
+      context.userId,
+    );
     return selectApprovedFacts(atoms, approved, sources, {
       roleId: data.roleId ?? null,
       from: data.from ?? null,

@@ -1,3 +1,4 @@
+import type { ModelCallInput } from "../../src/lib/ai-model/types";
 import { test, expect } from "vitest";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fixture, syntheticModel, PRIVATE } from "./local-fixture";
@@ -13,7 +14,7 @@ test.skipIf(process.env.PREPARE_DIALOG_UI !== "1")(
   async () => {
     const f = await fixture();
     const credentials = JSON.parse(readFileSync(PRIVATE + "/last-synthetic-user.json", "utf8"));
-    let v: any = await executePackageCommand(f.db, f.userId, {
+    let v = await executePackageCommand(f.db, f.userId, {
       command: "createOrResumePackage",
       applicationId: f.appId,
     });
@@ -56,7 +57,7 @@ test.skipIf(process.env.PREPARE_DIALOG_UI !== "1")(
     ];
     const p = {
       ...port,
-      call: async (input: any) => {
+      call: async (input: ModelCallInput) => {
         const r = await port.call(input);
         return input.profile.taskKey.endsWith("_questions")
           ? { ...r, text: JSON.stringify({ questions }) }

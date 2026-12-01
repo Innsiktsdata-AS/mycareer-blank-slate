@@ -1,3 +1,4 @@
+import type { ModelCallInput } from "../../src/lib/ai-model/types";
 import { test, expect } from "vitest";
 import { fixture, syntheticModel } from "./local-fixture";
 import {
@@ -11,11 +12,11 @@ import { loadApprovedCareerContext } from "../../src/lib/career-facts/approved-c
 
 async function setup() {
   const f = await fixture();
-  let view: any = await executePackageCommand(f.db, f.userId, {
+  let view = await executePackageCommand(f.db, f.userId, {
     command: "createOrResumePackage",
     applicationId: f.appId,
   });
-  const send = async (c: any) =>
+  const send = async (c: Record<string, unknown>) =>
     (view = await executePackageCommand(f.db, f.userId, {
       packageId: view.id,
       expectedVersion: view.version,
@@ -39,10 +40,13 @@ async function setup() {
     port,
   };
 }
-function model(port: ReturnType<typeof syntheticModel>, make: (d: any) => any) {
+function model(
+  port: ReturnType<typeof syntheticModel>,
+  make: (d: { item: { key: string; text: string } }) => unknown,
+) {
   return {
     ...port,
-    call: async (input: any) => {
+    call: async (input: ModelCallInput) => {
       if (!input.profile.taskKey.endsWith("_answer_refinement")) return port.call(input);
       return {
         ok: true as const,
@@ -59,7 +63,7 @@ function model(port: ReturnType<typeof syntheticModel>, make: (d: any) => any) {
     },
   };
 }
-const fact = (d: any, type = "skill") => ({
+const fact = (d: { item: { key: string; text: string } }, type = "skill") => ({
   key: "f1",
   answerKey: d.item.key,
   atomType: type,
@@ -93,7 +97,7 @@ test("per-card proposal, direct user-confirmed skill without document/result, mo
       (await executePackageCommand(f.db, f.userId, {
         command: "getPackage",
         packageId: s.view.id,
-      })) as any
+      })) as Awaited<ReturnType<typeof packageView>>
     ).dialog.items[0].text,
   ).toBe(item.text);
   await s.send({ command: "proposeDialogItem", key: item.key, sourceVersion: 1 });
@@ -103,7 +107,7 @@ test("per-card proposal, direct user-confirmed skill without document/result, mo
     model(s.port, (d) => ({ formulation: d.item.text, facts: [fact(d)], existingFactIds: [] })),
   );
   expect(r).toMatchObject({ status: "completed" });
-  let view: any = await executePackageCommand(f.db, f.userId, {
+  let view = await executePackageCommand(f.db, f.userId, {
     command: "getPackage",
     packageId: s.view.id,
   });
@@ -159,7 +163,7 @@ test("per-card proposal, direct user-confirmed skill without document/result, mo
     ),
   ).toMatchObject({ status: "completed" });
   view = await executePackageCommand(f.db, f.userId, { command: "getPackage", packageId: view.id });
-  const motivation = view.dialog.items.find((i: any) => i.key === "q_motivation");
+  const motivation = view.dialog.items.find((i) => i.key === "q_motivation");
   view = await executePackageCommand(f.db, f.userId, {
     command: "acceptDialogItem",
     packageId: view.id,
@@ -215,8 +219,8 @@ test("editing a saved answer fences stale paid output, preserves history and req
   }));
   const port = {
     ...stale,
-    call: async (input: any) => {
-      const view: any = await executePackageCommand(f.db, f.userId, {
+    call: async (input: ModelCallInput) => {
+      const view = await executePackageCommand(f.db, f.userId, {
         command: "getPackage",
         packageId: s.view.id,
       });
@@ -231,7 +235,7 @@ test("editing a saved answer fences stale paid output, preserves history and req
     },
   };
   await runPackageStep(f.db, { packageId: s.view.id, userId: f.userId }, port);
-  const view: any = await executePackageCommand(f.db, f.userId, {
+  const view = await executePackageCommand(f.db, f.userId, {
     command: "getPackage",
     packageId: s.view.id,
   });
@@ -250,7 +254,7 @@ test("editing a saved answer fences stale paid output, preserves history and req
 test("an explicit correction creates a user-confirmed replacement and retains the historical original", async () => {
   const s = await setup(),
     { f } = s;
-  const old = s.view.facts.find((x: any) => x.id === f.ids.role);
+  const old = s.view.facts.find((x) => x.id === f.ids.role);
   const item = {
     key: "fix_role",
     target: "highlight",
@@ -273,7 +277,7 @@ test("an explicit correction creates a user-confirmed replacement and retains th
       })),
     ),
   ).toMatchObject({ status: "completed" });
-  let v: any = await executePackageCommand(f.db, f.userId, {
+  let v = await executePackageCommand(f.db, f.userId, {
     command: "getPackage",
     packageId: s.view.id,
   });
@@ -447,7 +451,7 @@ test("a corrected prompt recovers an older failed job once without changing the 
 test("completion rejects an unselected formulation after fact confirmation and progresses once explicitly selected", async () => {
   const s = await setup(),
     { f } = s;
-  for (const q of s.view.questions.filter((q: any) => q.required)) {
+  for (const q of s.view.questions.filter((q) => q.required)) {
     await s.send({
       command: "saveDialogItem",
       expectedSourceVersion: 0,
@@ -484,10 +488,10 @@ test("completion rejects an unselected formulation after fact confirmation and p
     ),
   ).toMatchObject({ status: "completed" });
   await s.refresh();
-  const proposal = s.view.dialog.items.find((i: any) => i.key === "new_skill").proposal;
+  const proposal = s.view.dialog.items.find((i) => i.key === "new_skill").proposal;
   await s.send({
     command: "confirmFactChanges",
-    changes: proposal.facts.map((f: any) => ({ key: f.key, confirm: true })),
+    changes: proposal.facts.map((f) => ({ key: f.key, confirm: true })),
   });
   await expect(s.send({ command: "finishDialog" })).rejects.toThrow(
     "package_dialog_accept_required",

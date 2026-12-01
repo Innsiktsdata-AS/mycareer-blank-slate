@@ -33,3 +33,17 @@ Funksjonen er beskyttet av `APPLICATION_PACKAGE_ENABLED`. Før aktivering må st
 ## Lokale bevis
 
 Kontrolloggene og en Git-bundle oppbevares under `/Users/henrikvaage/code/karrierenmin-recovery-checks-20261201`. De er ikke produksjonsdata. Original iCloud-kopi og gjenopprettet Git-metadata er beholdt.
+
+## Ny installasjon og isolert integrasjonstest, 1. desember 2026
+
+- Reproduserbar installasjon: Node 24.14.1 / npm 11.11.0. Ny konsistent package-lock.json; endelig `npm ci --no-audit --no-fund` installerte 842 pakker uten force eller legacy-peer-deps.
+- Lint: formatering, eksplisitte any-typer i nye tester og Fast Refresh-avvik ryddet. `lint:package` kontrollerer 79 endrede kodefiler mot hovedgrenens utgangspunkt: null nye avvik, 103 arvede avvik. Full prosjektlint er ikke erklært grønn.
+- Typekontroll og produksjonsbygg består. Bygget bruker `NODE_OPTIONS=--max-old-space-size=6144` og har eksisterende advarsler om foreldede API-er/pakker.
+- Nytt lokalt Supabase-miljø med faktisk Auth/PostgREST og separat database, samt LibreOffice/Poppler-renderer. Ingen endring av ekstern database eller produksjon.
+- 17 SQL-testgrupper og ren migrering fra testens legacy-skjema består.
+- Integrasjonssuite: 94 tester består, 9 eksplisitt valgfrie tester er hoppet over. Tallet 94 inkluderer de 81 enhetstestene.
+- Chrome/Playwright: to sekvensielle tester består. De dekker faktisk innlogging, sideoppdatering, automatisk lagring, formuleringvalg, valgfrie spørsmål, dokumentspråk, mobilbredde 390 px, ferdigstilling, CV-godkjenning og Word-nedlasting. Den nedlastede DOCX-filen er åpnet som ZIP og kontrollert for forventet dokumentinnhold. Desktop- og mobilskjermbilder er inspisert.
+- Modellkall i denne testkjøringen er deterministiske syntetiske svar. Språkvalget og arbeidsflyten er kontrollert; kvaliteten på levende KI-generert engelsk tekst er ikke verifisert i denne runden.
+- Testmiljø og preview/renderer ble stoppet etter kontrollen for å tillate Docker-oppgradering. Databasevolumer og private testartefakter er bevart.
+
+Oppstart og reproduksjon er beskrevet i `soknadspakke-lokalt-testmiljo.md`. Ingen fletting eller produksjonsutrulling inngår i denne kontrollkvitteringen.

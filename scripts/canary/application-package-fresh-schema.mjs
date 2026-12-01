@@ -1,6 +1,20 @@
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-const container = "supabase_db_karrierenmin-soknadspakke-2026-11-23";
+const folder = resolve(
+  process.env.KARRIERENMIN_PACKAGE_TEST_DIR ??
+    join(homedir(), ".codex/test-envs/karrierenmin-soknadspakke-2026-12-01"),
+);
+const container = readFileSync(join(folder, "database-container"), "utf8").trim();
+if (!/^supabase_db_[a-z0-9_-]+$/.test(container)) throw new Error("local_database_required");
+const inspected = spawnSync(
+  "docker",
+  ["inspect", container, "--format", '{{index .Config.Labels "com.supabase.cli.workdir"}}'],
+  { encoding: "utf8" },
+);
+if (inspected.status !== 0 || inspected.stdout.trim() !== folder)
+  throw new Error("isolated_database_required");
 const db = "karrierenmin_package_audit_" + Date.now();
 function run(database, sql) {
   const r = spawnSync(

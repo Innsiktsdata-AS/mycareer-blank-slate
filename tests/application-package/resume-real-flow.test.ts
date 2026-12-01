@@ -16,8 +16,10 @@ test.skipIf(process.env.RESUME_PACKAGE_REAL_AI !== "1")(
       readFileSync(PRIVATE + "/last-real-package.json", "utf8"),
     );
     process.env.ANTHROPIC_API_KEY = readFileSync(PRIVATE + "/anthropic-test-key", "utf8").trim();
-    let view: any = await packageView(db, await ownPackage(db, packageId, userId));
-    const report: any = {
+    let view = await packageView(db, await ownPackage(db, packageId, userId));
+    const report: Record<string, unknown> & {
+      steps: Awaited<ReturnType<typeof runPackageStep>>[];
+    } = {
       startedAt: new Date().toISOString(),
       syntheticDataOnly: true,
       packageId,
@@ -29,7 +31,7 @@ test.skipIf(process.env.RESUME_PACKAGE_REAL_AI !== "1")(
         PRIVATE + "/artifacts/real-model-resume-result.json",
         JSON.stringify(report, null, 2),
       );
-    const send = async (c: any) =>
+    const send = async (c: Record<string, unknown>) =>
       (view = await executePackageCommand(db, userId, { packageId, ...c }));
     const drain = async () => {
       for (let i = 0; i < 8; i++) {
@@ -77,7 +79,7 @@ test.skipIf(process.env.RESUME_PACKAGE_REAL_AI !== "1")(
           contentHash: view.cv.contentHash,
           revision: view.revision,
         });
-      const cv: any = await executePackageCommand(db, userId, {
+      const cv = await executePackageCommand(db, userId, {
         command: "requestExport",
         packageId,
         documentId: view.cv.documentId,
@@ -86,9 +88,9 @@ test.skipIf(process.env.RESUME_PACKAGE_REAL_AI !== "1")(
       });
       writeFileSync(PRIVATE + "/artifacts/real-cv.docx", Buffer.from(cv.export.base64, "base64"));
       report.cvPages = cv.export.pageCount;
-      if (view.letter?.issues.some((i: any) => i.blocking)) {
+      if (view.letter?.issues.some((i) => i.blocking)) {
         const block = view.letter.blocks.find(
-          (b: any) => b.id === "b1" && b.text.includes(" Det er også"),
+          (b) => b.id === "b1" && b.text.includes(" Det er også"),
         );
         if (block) {
           await send({
@@ -120,7 +122,7 @@ test.skipIf(process.env.RESUME_PACKAGE_REAL_AI !== "1")(
           contentHash: view.letter.contentHash,
           revision: view.revision,
         });
-      const letter: any = await executePackageCommand(db, userId, {
+      const letter = await executePackageCommand(db, userId, {
         command: "requestExport",
         packageId,
         documentId: view.letter.documentId,

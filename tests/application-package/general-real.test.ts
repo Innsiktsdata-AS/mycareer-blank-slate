@@ -22,20 +22,22 @@ test.skipIf(process.env.RUN_GENERAL_REAL_AI !== "1")(
       .eq("purpose", "general")
       .single();
     if (error) throw error;
-    let view: any = await packageView(db, p);
+    let view = await packageView(db, p);
     expect(view.intake.language).toBe("en");
     expect(view.intake.adText).toBe("");
     expect(view.questions.length).toBeGreaterThan(0);
     expect(view.applicationId).toBeNull();
     expect(view.status).toBe("requires_input");
-    const report: any = {
+    const report: Record<string, unknown> & {
+      steps: Awaited<ReturnType<typeof runPackageStep>>[];
+    } = {
       syntheticDataOnly: true,
       browserClosedBeforeQuestionsCompleted: true,
       packageId: p.id,
       steps: [],
     };
     process.env.ANTHROPIC_API_KEY = readFileSync(PRIVATE + "/anthropic-test-key", "utf8").trim();
-    const send = async (c: any) =>
+    const send = async (c: Record<string, unknown>) =>
       (view = await executePackageCommand(db, userId, { packageId: p.id, ...c }));
     const drain = async () => {
       for (let i = 0; i < 8; i++) {
@@ -55,7 +57,7 @@ test.skipIf(process.env.RUN_GENERAL_REAL_AI !== "1")(
         command: "submitAnswers",
         expectedVersion: view.version,
         selectedFactIds: view.selectedFactIds,
-        answers: view.questions.map((q: any) => ({
+        answers: view.questions.map((q) => ({
           key: q.key,
           text: ["direction", "motivation"].includes(q.kind)
             ? "I want to work in project management with customer collaboration."
@@ -68,22 +70,25 @@ test.skipIf(process.env.RUN_GENERAL_REAL_AI !== "1")(
         await send({
           command: "confirmFactChanges",
           expectedVersion: view.version,
-          changes: view.factChanges.map((c: any) => ({ key: c.key, confirm: false })),
+          changes: view.factChanges.map((c: Record<string, unknown>) => ({
+            key: c.key,
+            confirm: false,
+          })),
         });
       await send({ command: "generateCv", expectedVersion: view.version });
       await drain();
       report.issues = view.cv?.issues;
       expect(view.cv?.issues).toEqual([]);
       expect(view.cv?.assessed).toBe(true);
-      expect(view.cv.blocks.some((b: any) => /project/i.test(b.text))).toBe(true);
-      expect(view.cv.blocks.every((b: any) => b.requirementIds.length === 0)).toBe(true);
+      expect(view.cv.blocks.some((b) => /project/i.test(b.text))).toBe(true);
+      expect(view.cv.blocks.every((b) => b.requirementIds.length === 0)).toBe(true);
       await send({
         command: "approveDocumentVersion",
         documentId: view.cv.documentId,
         contentHash: view.cv.contentHash,
         revision: view.revision,
       });
-      const e: any = await executePackageCommand(db, userId, {
+      const e = await executePackageCommand(db, userId, {
         command: "requestExport",
         packageId: p.id,
         documentId: view.cv.documentId,

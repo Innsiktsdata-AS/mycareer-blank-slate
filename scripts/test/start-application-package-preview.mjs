@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 const folder = process.env.KARRIERENMIN_PACKAGE_TEST_DIR;
 if (!folder) throw new Error("private_test_folder_required");
@@ -15,7 +15,10 @@ const env = {
   SUPABASE_PUBLISHABLE_KEY: runtime.ANON_KEY,
   VITE_SUPABASE_URL: runtime.API_URL,
   VITE_SUPABASE_PUBLISHABLE_KEY: runtime.ANON_KEY,
-  ANTHROPIC_API_KEY: readFileSync(folder + "/anthropic-test-key", "utf8").trim(),
+  ANTHROPIC_API_KEY:
+    process.env.RUN_PACKAGE_REAL_AI === "1" && existsSync(folder + "/anthropic-test-key")
+      ? readFileSync(folder + "/anthropic-test-key", "utf8").trim()
+      : "",
   APPLICATION_PACKAGE_ENABLED: "true",
   APPLICATION_PACKAGE_PREVIEW_MODE: "true",
   APPLICATION_PACKAGE_WORKER_BASE_URL: `http://127.0.0.1:${port}`,

@@ -7,23 +7,31 @@ export async function countCvFileCharacters(file: File): Promise<number | null> 
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (file.name.toLowerCase().endsWith(".docx")) {
       const maxXmlBytes = 15 * 1024 * 1024;
-      const files = unzipSync(bytes, { filter: (entry) => entry.name === "word/document.xml" && entry.originalSize <= maxXmlBytes });
+      const files = unzipSync(bytes, {
+        filter: (entry) => entry.name === "word/document.xml" && entry.originalSize <= maxXmlBytes,
+      });
       const xml = files["word/document.xml"];
       if (!xml || xml.length > maxXmlBytes) return null;
       const doc = new DOMParser().parseFromString(new TextDecoder().decode(xml), "application/xml");
       if (doc.getElementsByTagName("parsererror").length) return null;
       const ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
       const paragraphs = Array.from(doc.getElementsByTagNameNS(ns, "p"));
-      const text = paragraphs.map((p) => Array.from(p.getElementsByTagNameNS(ns, "t"))
-        .filter((node) => {
-          let parent = node.parentElement;
-          while (parent && parent !== p) {
-            if (parent.namespaceURI === ns && parent.localName === "del") return false;
-            parent = parent.parentElement;
-          }
-          return true;
-        })
-        .map((node) => node.textContent ?? "").join("")).join("\n").trim();
+      const text = paragraphs
+        .map((p) =>
+          Array.from(p.getElementsByTagNameNS(ns, "t"))
+            .filter((node) => {
+              let parent = node.parentElement;
+              while (parent && parent !== p) {
+                if (parent.namespaceURI === ns && parent.localName === "del") return false;
+                parent = parent.parentElement;
+              }
+              return true;
+            })
+            .map((node) => node.textContent ?? "")
+            .join(""),
+        )
+        .join("\n")
+        .trim();
       return text ? characterCount(text) : null;
     }
     if (!file.name.toLowerCase().endsWith(".pdf")) return null;
@@ -37,7 +45,7 @@ export async function countCvFileCharacters(file: File): Promise<number | null> 
       for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
         const page = await pdf.getPage(pageNumber);
         const content = await page.getTextContent();
-        pages.push(content.items.map((item) => "str" in item ? item.str : "").join(" "));
+        pages.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
       }
       const text = pages.join("\n\n").trim();
       return text ? characterCount(text) : null;

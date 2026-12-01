@@ -52,8 +52,10 @@ export function CvUploader({ userId, profile, onChanged }: Props) {
 function OwnCvCard({ userId, profile, onChanged }: Props) {
   const [open, setOpen] = useState(false);
   const hasAny = !!(
-    profile.cv_no_word_path || profile.cv_no_pdf_path ||
-    profile.cv_en_word_path || profile.cv_en_pdf_path
+    profile.cv_no_word_path ||
+    profile.cv_no_pdf_path ||
+    profile.cv_en_word_path ||
+    profile.cv_en_pdf_path
   );
   return (
     <Card>
@@ -67,19 +69,37 @@ function OwnCvCard({ userId, profile, onChanged }: Props) {
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-semibold">Egne CV-er (opplastet)</span>
-                {hasAny && <Badge variant="secondary" className="text-[10px]">Lagret</Badge>}
+                {hasAny && (
+                  <Badge variant="secondary" className="text-[10px]">
+                    Lagret
+                  </Badge>
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 Last opp ferdige CV-filer du allerede har — de lagres som de er, uten analyse.
               </p>
             </div>
-            <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            />
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
           <CardContent className="space-y-6 pt-2">
-            <CvLangBlock lang="no" label="Norsk CV" userId={userId} profile={profile} onChanged={onChanged} />
-            <CvLangBlock lang="en" label="Engelsk CV" userId={userId} profile={profile} onChanged={onChanged} />
+            <CvLangBlock
+              lang="no"
+              label="Norsk CV"
+              userId={userId}
+              profile={profile}
+              onChanged={onChanged}
+            />
+            <CvLangBlock
+              lang="en"
+              label="Engelsk CV"
+              userId={userId}
+              profile={profile}
+              onChanged={onChanged}
+            />
           </CardContent>
         </CollapsibleContent>
       </Collapsible>
@@ -88,8 +108,18 @@ function OwnCvCard({ userId, profile, onChanged }: Props) {
 }
 
 function CvLangBlock({
-  lang, label, userId, profile, onChanged,
-}: { lang: Lang; label: string; userId: string; profile: any; onChanged: () => void }) {
+  lang,
+  label,
+  userId,
+  profile,
+  onChanged,
+}: {
+  lang: Lang;
+  label: string;
+  userId: string;
+  profile: any;
+  onChanged: () => void;
+}) {
   const updatedAt = profile[`cv_${lang}_updated_at`];
   return (
     <div className="space-y-2">
@@ -108,8 +138,18 @@ function CvLangBlock({
 }
 
 function CvSlot({
-  lang, kind, userId, profile, onChanged,
-}: { lang: Lang; kind: Kind; userId: string; profile: any; onChanged: () => void }) {
+  lang,
+  kind,
+  userId,
+  profile,
+  onChanged,
+}: {
+  lang: Lang;
+  kind: Kind;
+  userId: string;
+  profile: any;
+  onChanged: () => void;
+}) {
   const field = `cv_${lang}_${kind}_path` as const;
   const path: string | null = profile[field] ?? null;
   const [busy, setBusy] = useState(false);
@@ -154,7 +194,8 @@ function CvSlot({
     try {
       await supabase.storage.from("job-documents").remove([path]);
       const { error } = await (supabase.from("profiles") as any)
-        .update({ [field]: null }).eq("id", userId);
+        .update({ [field]: null })
+        .eq("id", userId);
       if (error) throw error;
       toast.success("Slettet");
       onChanged();
@@ -174,7 +215,9 @@ function CvSlot({
       </div>
       {path ? (
         <>
-          <div className="text-xs text-muted-foreground truncate" title={fileName}>{fileName}</div>
+          <div className="text-xs text-muted-foreground truncate" title={fileName}>
+            {fileName}
+          </div>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={download} disabled={busy}>
               <Download className="h-3.5 w-3.5 mr-1" /> Last ned
@@ -233,13 +276,20 @@ function GeneralGeneratedCard({ userId }: { userId: string }) {
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-semibold">Generelle CV-er (generert)</span>
-                {count > 0 && <Badge variant="secondary" className="text-[10px]">{count}</Badge>}
+                {count > 0 && (
+                  <Badge variant="secondary" className="text-[10px]">
+                    {count}
+                  </Badge>
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Bygges fra Karriereoversikten via CV-bygger. Velg språk og godkjenn en egen versjon for hvert språk.
+                Bygges fra Karriereoversikten via CV-bygger. Velg språk og godkjenn en egen versjon
+                for hvert språk.
               </p>
             </div>
-            <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            />
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
@@ -268,7 +318,15 @@ function GeneralGeneratedCard({ userId }: { userId: string }) {
   );
 }
 
-function GeneralSlot({ lang, label, doc }: { lang: "no" | "en"; label: string; doc: GeneratedCvRow | null }) {
+function GeneralSlot({
+  lang,
+  label,
+  doc,
+}: {
+  lang: "no" | "en";
+  label: string;
+  doc: GeneratedCvRow | null;
+}) {
   const handleDownload = async () => {
     if (!doc?.file_path) return;
     try {
@@ -286,17 +344,13 @@ function GeneralSlot({ lang, label, doc }: { lang: "no" | "en"; label: string; d
       </div>
       {doc ? (
         <>
-          <div className="text-xs text-muted-foreground">
-            Generert {fmtDate(doc.created_at)}
-          </div>
+          <div className="text-xs text-muted-foreground">Generert {fmtDate(doc.created_at)}</div>
           <Button size="sm" variant="outline" onClick={handleDownload}>
             <Download className="h-3.5 w-3.5 mr-1" /> Last ned
           </Button>
         </>
       ) : (
-        <p className="text-xs text-muted-foreground">
-          Ingen {label.toLowerCase()} versjon ennå.
-        </p>
+        <p className="text-xs text-muted-foreground">Ingen {label.toLowerCase()} versjon ennå.</p>
       )}
     </div>
   );
@@ -330,13 +384,20 @@ function TailoredGeneratedCard({ userId }: { userId: string }) {
               <div className="flex items-center gap-2">
                 <Briefcase className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-semibold">Stillingstilpassede CV-er (generert)</span>
-                {count > 0 && <Badge variant="secondary" className="text-[10px]">{count}</Badge>}
+                {count > 0 && (
+                  <Badge variant="secondary" className="text-[10px]">
+                    {count}
+                  </Badge>
+                )}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Skreddersydd til en spesifikk stillingsannonse — startes fra siden til den enkelte søknaden.
+                Skreddersydd til en spesifikk stillingsannonse — startes fra siden til den enkelte
+                søknaden.
               </p>
             </div>
-            <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`}
+            />
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
@@ -351,8 +412,11 @@ function TailoredGeneratedCard({ userId }: { userId: string }) {
               search={{ type: "tailored", lang: sourceLang, translate }}
               helper={
                 <>
-                  Tilpasset CV knyttes til en spesifikk søknad. Velg stillingen
-                  fra <Link to="/applications" className="underline text-foreground">Mine søknader</Link>.
+                  Tilpasset CV knyttes til en spesifikk søknad. Velg stillingen fra{" "}
+                  <Link to="/applications" className="underline text-foreground">
+                    Mine søknader
+                  </Link>
+                  .
                 </>
               }
             />
@@ -360,15 +424,15 @@ function TailoredGeneratedCard({ userId }: { userId: string }) {
             {q.isLoading ? (
               <Skeleton className="h-24 w-full" />
             ) : !sorted.length ? (
-              <p className="text-sm text-muted-foreground">
-                Ingen tilpassede CV-er ennå.
-              </p>
+              <p className="text-sm text-muted-foreground">Ingen tilpassede CV-er ennå.</p>
             ) : (
               <ul className="divide-y rounded-md border">
                 {sorted.map((row) => {
                   const lang = (row.render_language ?? "").toLowerCase();
-                  const langLabel = lang === "en" ? "EN" : lang === "no" ? "NO" : (row.render_language ?? "—");
-                  const company = row.applications?.company_name ?? row.company_name ?? "Ukjent selskap";
+                  const langLabel =
+                    lang === "en" ? "EN" : lang === "no" ? "NO" : (row.render_language ?? "—");
+                  const company =
+                    row.applications?.company_name ?? row.company_name ?? "Ukjent selskap";
                   const role = row.applications?.role_title ?? "";
                   const handleDownload = async () => {
                     if (!row.file_path) return;
@@ -383,12 +447,22 @@ function TailoredGeneratedCard({ userId }: { userId: string }) {
                       <span className="text-xs text-muted-foreground tabular-nums w-20 shrink-0">
                         {fmtDate(row.created_at)}
                       </span>
-                      <span className="font-medium truncate flex-1 min-w-0" title={`${company}${role ? " — " + role : ""}`}>
+                      <span
+                        className="font-medium truncate flex-1 min-w-0"
+                        title={`${company}${role ? " — " + role : ""}`}
+                      >
                         {company}
                         {role && <span className="text-muted-foreground"> — {role}</span>}
                       </span>
-                      <Badge variant="secondary" className="shrink-0">{langLabel}</Badge>
-                      <Button size="sm" variant="outline" onClick={handleDownload} className="shrink-0">
+                      <Badge variant="secondary" className="shrink-0">
+                        {langLabel}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleDownload}
+                        className="shrink-0"
+                      >
                         <Download className="h-3.5 w-3.5 mr-1" /> Last ned
                       </Button>
                     </li>
@@ -408,8 +482,14 @@ function TailoredGeneratedCard({ userId }: { userId: string }) {
 // ---------------------------------------------------------------------------
 
 function LangAndTranslatePanel({
-  sourceLang, setSourceLang, translate, setTranslate, otherLang,
-  ctaLabel, search, helper,
+  sourceLang,
+  setSourceLang,
+  translate,
+  setTranslate,
+  otherLang,
+  ctaLabel,
+  search,
+  helper,
 }: {
   sourceLang: "no" | "en";
   setSourceLang: (v: "no" | "en") => void;
@@ -439,10 +519,13 @@ function LangAndTranslatePanel({
           </label>
         </RadioGroup>
       </div>
-      <p className="text-xs text-muted-foreground">Velg språk for denne CV-versjonen. En ny versjon på det andre språket kontrolleres og godkjennes separat.</p>
+      <p className="text-xs text-muted-foreground">
+        Velg språk for denne CV-versjonen. En ny versjon på det andre språket kontrolleres og
+        godkjennes separat.
+      </p>
       {helper && <p className="text-xs text-muted-foreground">{helper}</p>}
       <Button asChild size="sm">
-        <Link to="/cv-builder" search={{...search,translate:false} as any}>
+        <Link to="/cv-builder" search={{ ...search, translate: false } as any}>
           <Sparkles className="h-3.5 w-3.5 mr-1" />
           {ctaLabel}
         </Link>
@@ -450,4 +533,3 @@ function LangAndTranslatePanel({
     </div>
   );
 }
-

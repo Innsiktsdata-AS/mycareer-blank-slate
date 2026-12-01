@@ -21,7 +21,7 @@ test.skipIf(process.env.RUN_OWN_DIALOG_UPGRADE !== "1")(
       return digest(r.data);
     };
     const before = await profile();
-    let v: any = await executePackageCommand(db, userId, {
+    let v = await executePackageCommand(db, userId, {
       command: "createOrResumePackage",
       applicationId,
     });
@@ -30,8 +30,8 @@ test.skipIf(process.env.RUN_OWN_DIALOG_UPGRADE !== "1")(
       await db.from("application_packages").select("model_calls,spent_usd").eq("id", v.id).single()
     ).data;
     expect(carry.selection.length).toBe(v.facts.length);
-    const selected = carry.selection.flatMap((choice: any) => {
-      const matches = v.facts.filter((f: any) => f.content === choice.content);
+    const selected = carry.selection.flatMap((choice: { content: string; selected: boolean }) => {
+      const matches = v.facts.filter((f) => f.content === choice.content);
       expect(matches).toHaveLength(1);
       return choice.selected ? [matches[0].id] : [];
     });
@@ -42,7 +42,7 @@ test.skipIf(process.env.RUN_OWN_DIALOG_UPGRADE !== "1")(
       selectedFactIds: selected,
     });
     for (const a of carry.answers) {
-      const q = v.questions.find((q: any) => q.key === a.key);
+      const q = v.questions.find((q) => q.key === a.key);
       expect(q).toBeTruthy();
       v = await executePackageCommand(db, userId, {
         command: "saveDialogItem",

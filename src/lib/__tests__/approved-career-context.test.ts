@@ -35,14 +35,14 @@ const atom = (id: string, extra: Record<string, unknown> = {}) => ({
 });
 
 function client(
-  tables: Record<string, any[]>,
+  tables: Record<string, Array<{ id: string; [key: string]: unknown }>>,
   options: { rowCap?: number; failTable?: string; inconsistent?: boolean } = {},
 ) {
   let page = 0;
   return {
     from(table: string) {
       let rows = [...(tables[table] ?? [])];
-      const q: any = {
+      const q = {
         select: () => q,
         eq: (key: string, value: unknown) => {
           rows = rows.filter((r) => r[key] === value);

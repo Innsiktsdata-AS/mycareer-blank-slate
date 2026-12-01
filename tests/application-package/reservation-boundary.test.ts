@@ -1,3 +1,4 @@
+import type { ModelCallInput } from "../../src/lib/ai-model/types";
 import { test, expect } from "vitest";
 import { fixture, syntheticModel } from "./local-fixture";
 import {
@@ -13,12 +14,12 @@ test("dialogue headroom keeps both the call limit and unchanged USD2 reservation
     let calls = 0;
     const counted = {
       ...port,
-      call: async (input: any) => {
+      call: async (input: ModelCallInput) => {
         calls++;
         return port.call(input);
       },
     };
-    let view: any = await executePackageCommand(f.db, f.userId, {
+    let view = await executePackageCommand(f.db, f.userId, {
       command: "createOrResumePackage",
       applicationId: f.appId,
     });

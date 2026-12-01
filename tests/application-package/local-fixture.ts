@@ -1,10 +1,13 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { ModelCallInput } from "../../src/lib/ai-model/types";
 import { createClient } from "@supabase/supabase-js";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import type { PackageIntake } from "../../src/lib/application-package/contract";
 export const PRIVATE =
   process.env.KARRIERENMIN_PACKAGE_TEST_DIR ??
-  "/Users/henrikvaage/.codex/test-envs/karrierenmin-soknadspakke-2026-11-23";
+  join(homedir(), ".codex/test-envs/karrierenmin-soknadspakke-2026-12-01");
 export function localEnvironment() {
   const d = JSON.parse(readFileSync(PRIVATE + "/local-runtime.json", "utf8"));
   if (!/^http:\/\/127\.0\.0\.1:55321$/.test(d.API_URL))
@@ -29,7 +32,7 @@ export async function fixture() {
   if (error) throw error;
   const userId = data.user.id;
   const appId = randomUUID();
-  const check = async (p: PromiseLike<any>) => {
+  const check = async (p: PromiseLike<{ data: unknown; error: unknown }>) => {
     const r = await p;
     if (r.error) throw r.error;
     return r.data;
@@ -145,11 +148,16 @@ export async function fixture() {
 export function syntheticModel() {
   return {
     configured: async () => true,
-    call: async (input: any) => {
-      const d = JSON.parse(input.messages[0].content.slice(6));
+    call: async (input: ModelCallInput) => {
+      const d = JSON.parse(input.messages[0].content.slice(6)) as {
+        context?: { facts: Array<{ id: string; type: string; content: string }> };
+        analysis?: { requirements: Array<{ id: string }> };
+        intake: { purpose: string };
+        blocks: Array<{ id: string; text: string; factIds: string[] }>;
+      };
       const f = d.context?.facts ?? [];
       const req = d.analysis?.requirements ?? [];
-      let out: any;
+      let out: unknown;
       if (input.system.includes("Extract only explicit new career facts"))
         out = { factChanges: [] };
       else if (input.profile.taskKey.endsWith("_ad_analysis"))
@@ -171,7 +179,7 @@ export function syntheticModel() {
         };
       else if (input.profile.taskKey.endsWith("_matching"))
         out = {
-          coverage: req.map((r: any) => ({
+          coverage: req.map((r: { id: string }) => ({
             requirementId: r.id,
             status: "strong",
             factIds: [f[0].id],
@@ -199,8 +207,8 @@ export function syntheticModel() {
             {
               id: "experience",
               section: "experience",
-              text: f.find((x: any) => x.type === "role").content,
-              factIds: [f.find((x: any) => x.type === "role").id],
+              text: f.find((x) => x.type === "role").content,
+              factIds: [f.find((x) => x.type === "role").id],
               requirementIds: d.intake.purpose === "general" ? [] : ["r1"],
               locked: false,
             },
@@ -215,8 +223,8 @@ export function syntheticModel() {
               section: "letter",
               text:
                 "Jeg søker fordi jeg vil arbeide tettere med kunder. " +
-                f.find((x: any) => x.type === "role").content,
-              factIds: [f.find((x: any) => x.type === "role").id],
+                f.find((x) => x.type === "role").content,
+              factIds: [f.find((x) => x.type === "role").id],
               requirementIds: d.intake.purpose === "general" ? [] : ["r1"],
               locked: false,
             },
@@ -224,7 +232,7 @@ export function syntheticModel() {
         };
       else if (input.profile.taskKey.endsWith("_claim_review"))
         out = {
-          claims: d.blocks.map((b: any) => ({
+          claims: d.blocks.map((b) => ({
             blockId: b.id,
             text: b.text,
             factIds: b.factIds,
@@ -245,7 +253,7 @@ export function syntheticModel() {
           improvementQuestions: [],
         };
       return {
-        ok: true,
+        ok: true as const,
         text: JSON.stringify(out),
         stopReason: "end_turn",
         requestId: "synthetic-" + input.correlationId,

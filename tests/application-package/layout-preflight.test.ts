@@ -1,3 +1,4 @@
+import type { ModelCallInput } from "../../src/lib/ai-model/types";
 import { expect, test } from "vitest";
 import { fixture, syntheticModel } from "./local-fixture";
 import {
@@ -10,11 +11,11 @@ import { runPackageStep } from "../../src/lib/application-package/worker.server"
 test("oversized drafts receive one layout repair before paid claim checking, without being approved", async () => {
   const f = await fixture(),
     base = syntheticModel();
-  let view: any = await executePackageCommand(f.db, f.userId, {
+  let view = await executePackageCommand(f.db, f.userId, {
     command: "createOrResumePackage",
     applicationId: f.appId,
   });
-  const send = async (c: any) =>
+  const send = async (c: Record<string, unknown>) =>
     (view = await executePackageCommand(f.db, f.userId, {
       packageId: view.id,
       expectedVersion: view.version,
@@ -23,7 +24,7 @@ test("oversized drafts receive one layout repair before paid claim checking, wit
   let calls = 0;
   const port = {
     ...base,
-    call: async (input: any) => {
+    call: async (input: ModelCallInput) => {
       calls++;
       const response = await base.call(
         input.profile.taskKey.endsWith("_rewrite")
@@ -86,6 +87,6 @@ test("oversized drafts receive one layout repair before paid claim checking, wit
   expect(await step()).toMatchObject({ status: "completed" });
   await refresh();
   expect(view.cv.assessed).toBe(true);
-  expect(view.cv.issues.some((i: any) => i.blocking)).toBe(false);
-  expect(view.versions.some((v: any) => v.documentId === original)).toBe(true);
+  expect(view.cv.issues.some((i) => i.blocking)).toBe(false);
+  expect(view.versions.some((v) => v.documentId === original)).toBe(true);
 });

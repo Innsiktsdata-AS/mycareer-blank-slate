@@ -15,11 +15,13 @@ test.skipIf(process.env.RUN_PACKAGE_REAL_AI !== "1")(
     const f = await fixture();
     process.env.ANTHROPIC_API_KEY = readFileSync(PRIVATE + "/anthropic-test-key", "utf8").trim();
     const { db, userId } = f;
-    let view: any = await executePackageCommand(db, userId, {
+    let view = await executePackageCommand(db, userId, {
       command: "createOrResumePackage",
       applicationId: f.appId,
     });
-    const report: any = {
+    const report: Record<string, unknown> & {
+      steps: Awaited<ReturnType<typeof runPackageStep>>[];
+    } = {
       startedAt: new Date().toISOString(),
       syntheticDataOnly: true,
       packageId: view.id,
@@ -37,7 +39,7 @@ test.skipIf(process.env.RUN_PACKAGE_REAL_AI !== "1")(
         PRIVATE + "/artifacts/real-model-flow-result.json",
         JSON.stringify(report, null, 2),
       );
-    const send = async (c: any) =>
+    const send = async (c: Record<string, unknown>) =>
       (view = await executePackageCommand(db, userId, { packageId: view.id, ...c }));
     const drain = async () => {
       for (let i = 0; i < 8; i++) {
@@ -78,7 +80,7 @@ test.skipIf(process.env.RUN_PACKAGE_REAL_AI !== "1")(
       await send({
         command: "submitAnswers",
         expectedVersion: view.version,
-        answers: view.questions.map((q: any) => ({
+        answers: view.questions.map((q) => ({
           key: q.key,
           text:
             q.kind === "motivation"
@@ -95,7 +97,10 @@ test.skipIf(process.env.RUN_PACKAGE_REAL_AI !== "1")(
         await send({
           command: "confirmFactChanges",
           expectedVersion: view.version,
-          changes: view.factChanges.map((c: any) => ({ key: c.key, confirm: false })),
+          changes: view.factChanges.map((c: Record<string, unknown>) => ({
+            key: c.key,
+            confirm: false,
+          })),
         });
       await send({ command: "generateCv", expectedVersion: view.version });
       await drain();
@@ -108,7 +113,7 @@ test.skipIf(process.env.RUN_PACKAGE_REAL_AI !== "1")(
         contentHash: view.cv.contentHash,
         revision: view.revision,
       });
-      const cv: any = await executePackageCommand(db, userId, {
+      const cv = await executePackageCommand(db, userId, {
         command: "requestExport",
         packageId: view.id,
         documentId: view.cv.documentId,
@@ -128,7 +133,7 @@ test.skipIf(process.env.RUN_PACKAGE_REAL_AI !== "1")(
         contentHash: view.letter.contentHash,
         revision: view.revision,
       });
-      const letter: any = await executePackageCommand(db, userId, {
+      const letter = await executePackageCommand(db, userId, {
         command: "requestExport",
         packageId: view.id,
         documentId: view.letter.documentId,

@@ -14,7 +14,7 @@ test.skipIf(process.env.RUN_DIALOG_REAL_AI !== "1")(
   async () => {
     const f = await fixture();
     process.env.ANTHROPIC_API_KEY = readFileSync(PRIVATE + "/anthropic-test-key", "utf8").trim();
-    let v: any = await executePackageCommand(f.db, f.userId, {
+    let v = await executePackageCommand(f.db, f.userId, {
       command: "createOrResumePackage",
       applicationId: f.appId,
     });
@@ -40,7 +40,7 @@ test.skipIf(process.env.RUN_DIALOG_REAL_AI !== "1")(
       ],
       ["role", "Jeg arbeidet som prosjektleder i FjordEksempel AS."],
     ];
-    const report: any[] = [];
+    const report: unknown[] = [];
     for (const [kind, text] of notes) {
       const key = "real_" + kind;
       v = await executePackageCommand(f.db, f.userId, {
@@ -74,13 +74,13 @@ test.skipIf(process.env.RUN_DIALOG_REAL_AI !== "1")(
         { mode: 0o600 },
       );
       expect(result).toMatchObject({ status: "completed" });
-      const proposal = v.dialog.items.find((i: any) => i.key === key).proposal;
-      expect(proposal.facts.some((f: any) => f.atomType === kind)).toBe(true);
+      const proposal = v.dialog.items.find((i) => i.key === key).proposal;
+      expect(proposal.facts.some((f) => f.atomType === kind)).toBe(true);
       v = await executePackageCommand(f.db, f.userId, {
         command: "confirmFactChanges",
         packageId: v.id,
         expectedVersion: v.version,
-        changes: proposal.facts.map((f: any) => ({ key: f.key, confirm: true })),
+        changes: proposal.facts.map((f) => ({ key: f.key, confirm: true })),
       });
       v = await executePackageCommand(f.db, f.userId, {
         command: "acceptDialogItem",

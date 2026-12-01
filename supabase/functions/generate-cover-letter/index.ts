@@ -135,14 +135,17 @@ function buildUserMessage(p: Payload, prepared: { adText: string; profileText: s
     job.location && `Location: ${job.location}`,
     job.company_website && `Company website: ${job.company_website}`,
     job.job_url && `Job URL: ${job.job_url}`,
-    (job.recruiter_name || job.contact_name) && `Contact: ${job.contact_name ?? job.recruiter_name}`,
+    (job.recruiter_name || job.contact_name) &&
+      `Contact: ${job.contact_name ?? job.recruiter_name}`,
     job.about_role && `\nAbout the role:\n${job.about_role}`,
     job.about_company && `\nAbout the company:\n${job.about_company}`,
     job.ideal_candidate && `\nIdeal candidate:\n${job.ideal_candidate}`,
     job.key_requirements?.length && `\nKey requirements: ${job.key_requirements.join(", ")}`,
     job.must_have_keywords?.length && `\nMust-have keywords: ${job.must_have_keywords.join(", ")}`,
     prepared.adText && `\n--- Ad text ---\n${prepared.adText}`,
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   const profileBlock = prepared.profileText;
 
@@ -170,7 +173,10 @@ function parseBlocks(fullText: string): Record<string, string> {
   const out: Record<string, string> = {};
   const positions: { label: string; start: number; afterLabel: number }[] = [];
   for (const label of LABELS) {
-    const re = new RegExp(`(^|\\n)\\s*(?:#+\\s*)?(?:\\d+\\.\\s*)?\\*{0,2}${label}\\*{0,2}\\s*:?\\s*(?=\\n|$)`, "i");
+    const re = new RegExp(
+      `(^|\\n)\\s*(?:#+\\s*)?(?:\\d+\\.\\s*)?\\*{0,2}${label}\\*{0,2}\\s*:?\\s*(?=\\n|$)`,
+      "i",
+    );
     const m = fullText.match(re);
     if (m && m.index !== undefined) {
       const start = m.index + m[1].length;
@@ -236,9 +242,10 @@ Deno.serve(async (req) => {
     );
 
     const authHeader = req.headers.get("Authorization");
-    const { data: { user }, error: userErr } = await serviceClient.auth.getUser(
-      authHeader?.replace("Bearer ", "") ?? "",
-    );
+    const {
+      data: { user },
+      error: userErr,
+    } = await serviceClient.auth.getUser(authHeader?.replace("Bearer ", "") ?? "");
     if (!user || userErr) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
@@ -253,11 +260,15 @@ Deno.serve(async (req) => {
       payload.allow_truncated_input,
     );
     if (!prepared.ok) {
-      return new Response(JSON.stringify({
-        error: "input_too_long",
-        message: "Annonsetekst eller profilgrunnlag er over 10 000 tegn. Forkort grunnlaget eller bekreft at du vil bruke en avkortet versjon.",
-        input_warnings: prepared.warnings,
-      }), { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(
+        JSON.stringify({
+          error: "input_too_long",
+          message:
+            "Annonsetekst eller profilgrunnlag er over 10 000 tegn. Forkort grunnlaget eller bekreft at du vil bruke en avkortet versjon.",
+          input_warnings: prepared.warnings,
+        }),
+        { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
     }
     const userMessage = buildUserMessage(payload, prepared);
 
@@ -289,7 +300,12 @@ Deno.serve(async (req) => {
             : "AI-generering av søknadsbrev kunne ikke fullføres akkurat nå. Prøv igjen om litt.";
       return new Response(
         JSON.stringify({
-          error: status === 429 ? "ai_rate_limited" : status === 402 ? "ai_payment_required" : "ai_error",
+          error:
+            status === 429
+              ? "ai_rate_limited"
+              : status === 402
+                ? "ai_payment_required"
+                : "ai_error",
           message,
         }),
         {
@@ -385,7 +401,9 @@ Deno.serve(async (req) => {
         company_id = existingRow.id;
 
         const now = new Date().toISOString();
-        const existingLog = Array.isArray(existingRow?.research_log) ? existingRow.research_log : [];
+        const existingLog = Array.isArray(existingRow?.research_log)
+          ? existingRow.research_log
+          : [];
 
         if (company_rating) {
           const THREE_MONTHS_AGO = new Date();
@@ -407,7 +425,8 @@ Deno.serve(async (req) => {
             updatePayload.ai_leadership_score = company_rating.ai_leadership_score;
             updatePayload.ai_work_environment_score = company_rating.ai_work_environment_score;
             updatePayload.ai_career_development_score = company_rating.ai_career_development_score;
-            updatePayload.ai_financial_stability_score = company_rating.ai_financial_stability_score;
+            updatePayload.ai_financial_stability_score =
+              company_rating.ai_financial_stability_score;
             updatePayload.ai_mission_score = company_rating.ai_mission_score;
             updatePayload.ai_overall_score = company_rating.ai_overall_score;
             updatePayload.ai_rating_notes = company_rating.ai_rating_notes;
@@ -430,18 +449,16 @@ Deno.serve(async (req) => {
 
           if (typeof company_rating.ai_candidate_fit_score === "number") {
             const fitReason = extractHelhetsvurdering(match_assessment);
-            const { error: upsertErr } = await serviceClient
-              .from("user_company_ratings")
-              .upsert(
-                {
-                  user_id,
-                  company_id,
-                  ai_candidate_fit_score: company_rating.ai_candidate_fit_score,
-                  ai_candidate_fit_reasoning: fitReason,
-                  updated_at: now,
-                },
-                { onConflict: "user_id,company_id" },
-              );
+            const { error: upsertErr } = await serviceClient.from("user_company_ratings").upsert(
+              {
+                user_id,
+                company_id,
+                ai_candidate_fit_score: company_rating.ai_candidate_fit_score,
+                ai_candidate_fit_reasoning: fitReason,
+                updated_at: now,
+              },
+              { onConflict: "user_id,company_id" },
+            );
             if (upsertErr) console.error("user_company_ratings upsert error:", upsertErr);
           }
         } else {
@@ -486,7 +503,8 @@ Deno.serve(async (req) => {
     return new Response(
       JSON.stringify({
         error: "ai_error",
-        message: "AI-generering av søknadsbrev kunne ikke fullføres akkurat nå. Prøv igjen om litt.",
+        message:
+          "AI-generering av søknadsbrev kunne ikke fullføres akkurat nå. Prøv igjen om litt.",
       }),
       {
         status: 500,

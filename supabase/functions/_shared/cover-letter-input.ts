@@ -24,10 +24,18 @@ export function inspectCoverLetterInput(input: {
   const adText = input.adText ?? "";
   const profileText = JSON.stringify(input.profile ?? {}, null, 2);
   const warnings: InputLengthWarning[] = [];
-  for (const [field, text] of [["ad_text", adText], ["profile", profileText]] as const) {
+  for (const [field, text] of [
+    ["ad_text", adText],
+    ["profile", profileText],
+  ] as const) {
     const characters = characterCount(text);
     if (characters > COVER_LETTER_INPUT_LIMIT) {
-      warnings.push({ field, characters, limit: COVER_LETTER_INPUT_LIMIT, omitted: characters - COVER_LETTER_INPUT_LIMIT });
+      warnings.push({
+        field,
+        characters,
+        limit: COVER_LETTER_INPUT_LIMIT,
+        omitted: characters - COVER_LETTER_INPUT_LIMIT,
+      });
     }
   }
   return { adText, profileText, warnings };

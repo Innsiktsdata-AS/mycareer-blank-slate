@@ -12,11 +12,11 @@ import type { ApplicationPackageView } from "../../src/lib/application-package/c
 test("isolated authenticated package journey, ownership, version approvals and real DOCX", async () => {
   const f = await fixture();
   const { db, userId, appId } = f;
-  let view: any = await executePackageCommand(db, userId, {
+  let view = await executePackageCommand(db, userId, {
     command: "createOrResumePackage",
     applicationId: appId,
   });
-  const send = async (c: any) =>
+  const send = async (c: Record<string, unknown>) =>
     (view = await executePackageCommand(db, userId, { packageId: view.id, ...c }));
   const port = syntheticModel();
   const drain = async () => {
@@ -70,7 +70,7 @@ test("isolated authenticated package journey, ownership, version approvals and r
     revision: view.revision,
   });
   expect(view.letter.approved).toBe(true);
-  const exported: any = await executePackageCommand(db, userId, {
+  const exported = await executePackageCommand(db, userId, {
     command: "requestExport",
     packageId: view.id,
     documentId: old.documentId,
@@ -82,7 +82,7 @@ test("isolated authenticated package journey, ownership, version approvals and r
     PRIVATE + "/artifacts/synthetic-cv.docx",
     Buffer.from(exported.export.base64, "base64"),
   );
-  const letter: any = await executePackageCommand(db, userId, {
+  const letter = await executePackageCommand(db, userId, {
     command: "requestExport",
     packageId: view.id,
     documentId: view.letter.documentId,
@@ -103,7 +103,7 @@ test("isolated authenticated package journey, ownership, version approvals and r
   await drain();
   expect(view.cv.approved).toBe(false);
   expect(view.cv.assessed).toBe(false);
-  expect(view.cv.issues.some((i: any) => i.blocking)).toBe(true);
+  expect(view.cv.issues.some((i) => i.blocking)).toBe(true);
   await expect(
     send({
       command: "approveDocumentVersion",
@@ -118,7 +118,7 @@ test("isolated authenticated package journey, ownership, version approvals and r
   })) as ApplicationPackageView;
   expect(reloaded.cv?.issues.some((i) => i.blocking)).toBe(true);
   // Historical approval is kept and can be downloaded, while the edited hash cannot.
-  const history: any = await executePackageCommand(db, userId, {
+  const history = await executePackageCommand(db, userId, {
     command: "requestExport",
     packageId: view.id,
     documentId: old.documentId,
@@ -168,15 +168,15 @@ test("isolated authenticated package journey, ownership, version approvals and r
 test("general CV uses no ad or synthetic application and reuses full review/export flow", async () => {
   const f = await fixture();
   const { db, userId } = f;
-  let view: any = await executePackageCommand(db, userId, {
+  let view = await executePackageCommand(db, userId, {
     command: "createOrResumeGeneralPackage",
   });
-  const again: any = await executePackageCommand(db, userId, {
+  const again = await executePackageCommand(db, userId, {
     command: "createOrResumeGeneralPackage",
   });
   expect(again.id).toBe(view.id);
   expect(view.applicationId).toBeNull();
-  const send = async (c: any) =>
+  const send = async (c: Record<string, unknown>) =>
     (view = await executePackageCommand(db, userId, { packageId: view.id, ...c }));
   const port = syntheticModel();
   const drain = async () => {
@@ -203,7 +203,7 @@ test("general CV uses no ad or synthetic application and reuses full review/expo
   await send({
     command: "submitAnswers",
     expectedVersion: view.version,
-    answers: view.questions.map((q: any) => ({
+    answers: view.questions.map((q) => ({
       key: q.key,
       text: "Prosjektledelse med kunder.",
       disposition: "answered",
@@ -220,7 +220,7 @@ test("general CV uses no ad or synthetic application and reuses full review/expo
     contentHash: view.cv.contentHash,
     revision: view.revision,
   });
-  const e: any = await executePackageCommand(db, userId, {
+  const e = await executePackageCommand(db, userId, {
     command: "requestExport",
     packageId: view.id,
     documentId: view.cv.documentId,
