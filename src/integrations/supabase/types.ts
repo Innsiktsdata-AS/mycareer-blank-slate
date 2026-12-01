@@ -12161,6 +12161,10 @@ export type Database = {
         }
         Returns: Json
       }
+      nav_sync_apply_canonical_updates: {
+        Args: { p_items: Json }
+        Returns: number
+      }
       nav_sync_count_missing_nav_detail: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -12174,6 +12178,13 @@ export type Database = {
         Returns: {
           count: number
           external_id: string
+        }[]
+      }
+      nav_sync_fingerprints: {
+        Args: { p_items: Json }
+        Returns: {
+          fp: string
+          idx: number
         }[]
       }
       nav_sync_repair_progress: {

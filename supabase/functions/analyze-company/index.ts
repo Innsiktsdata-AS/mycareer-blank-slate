@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { decideCompanyReuse, isReuseEnforced } from "./reuse-policy.ts";
 import {
   buildRegisterContextText,
   EMPLOYER_DIMENSIONS,
@@ -44,7 +45,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const COMPANY_CACHE_DAYS = 90;
 
 const COMPANY_SYSTEM_PROMPT = `You are a senior employer analyst. Produce a thorough, evidence-based employer profile for job seekers from the supplied structured research pack. Do not perform new web searches.
 
@@ -1991,11 +1991,8 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Determine if company analysis is fresh (cache window)
-    const ratedAtValue = company.employer_analysis_rated_at ?? company.ai_rated_at;
-    const ratedAt = ratedAtValue ? new Date(ratedAtValue).getTime() : 0;
-    const ageMs = Date.now() - ratedAt;
-    const cacheMs = COMPANY_CACHE_DAYS * 24 * 60 * 60 * 1000;
+    // Gjenbruk av lagret analyse (se reuse-policy.ts). Regelen er på hold med
+    // mindre EMPLOYER_ANALYSIS_REUSE_ENFORCED=true.
     const registerSourceUpdatedAt = sourceUpdatedAtFromContext(registerContext);
     const analysisSourceUpdatedAt = typeof company.employer_analysis_source_updated_at === "string"
       ? company.employer_analysis_source_updated_at
@@ -2004,12 +2001,25 @@ Deno.serve(async (req) => {
       !analysisSourceUpdatedAt ||
       new Date(registerSourceUpdatedAt).getTime() > new Date(analysisSourceUpdatedAt).getTime()
     );
-    const companyFresh =
-      company.employer_analysis_version === 2 &&
-      !!company.employer_analysis_rated_at &&
-      ageMs < cacheMs &&
-      !registerHasAdvanced &&
-      !force;
+    const reuseEnforced = isReuseEnforced(Deno.env.get("EMPLOYER_ANALYSIS_REUSE_ENFORCED"));
+    let callerIsAdmin = false;
+    if (reuseEnforced && force) {
+      const { data: adminFlag } = await supabase.rpc("has_role", {
+        _user_id: resolvedUserId,
+        _role: "admin",
+      });
+      callerIsAdmin = adminFlag === true;
+    }
+    const reuse = decideCompanyReuse({
+      analysisVersion: company.employer_analysis_version,
+      ratedAt: company.employer_analysis_rated_at ?? null,
+      nowMs: Date.now(),
+      registerHasAdvanced,
+      force: !!force,
+      isAdmin: callerIsAdmin,
+      enforced: reuseEnforced,
+    });
+    const companyFresh = reuse.companyFresh;
 
     // Load profile (always — needed for candidate fit)
     const { data: profile } = await supabase
@@ -2114,6 +2124,8 @@ Deno.serve(async (req) => {
         retry_after_at,
         message: rate_limited_wait ? RATE_LIMIT_USER_MESSAGE : undefined,
         candidate_fit_only: effectiveCandidateFitOnly || undefined,
+        company_reused: reuse.forceDenied || undefined,
+        company_reuse_until: reuse.forceDenied ? reuse.reuseUntil : undefined,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );

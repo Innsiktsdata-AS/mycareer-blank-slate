@@ -162,7 +162,7 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
 
     const { count: spCount } = await supabaseAdmin
       .from("source_postings")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("source", "careerjet");
 
     const { data: distinctRow } = await supabaseAdmin.rpc("careerjet_sync_distinct_external_count");
@@ -173,23 +173,23 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
 
     const { count: canonTotal } = await supabaseAdmin
       .from("canonical_opportunities")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("primary_source", "careerjet");
 
     const { count: canonWithGrace } = await supabaseAdmin
       .from("canonical_opportunities")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("primary_source", "careerjet")
       .not("live_until", "is", null);
 
     const { count: userOpps } = await supabaseAdmin
       .from("user_opportunities")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("card_source", "careerjet");
 
     const { count: inactive } = await supabaseAdmin
       .from("source_postings")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("source", "careerjet")
       .in("posting_status", ["expired", "removed"]);
 

@@ -327,25 +327,25 @@ export const getNavSyncStatus = createServerFn({ method: "GET" })
       : [];
 
     const { count: spNavCount } = await supabaseAdmin
-      .from("source_postings").select("id", { count: "exact", head: true }).eq("source", "nav");
+      .from("source_postings").select("id", { count: "estimated", head: true }).eq("source", "nav");
     const { data: distinctRow } = await supabaseAdmin.rpc("nav_sync_distinct_external_count");
     const distinct_external_ids = Number((distinctRow as any) ?? 0);
     const { data: missingDetailRow } = await supabaseAdmin.rpc("nav_sync_count_missing_nav_detail");
     const missingDetail = Number((missingDetailRow as any) ?? 0);
 
     const { count: canonTotal } = await supabaseAdmin
-      .from("canonical_opportunities").select("id", { count: "exact", head: true }).eq("primary_source", "nav");
+      .from("canonical_opportunities").select("id", { count: "estimated", head: true }).eq("primary_source", "nav");
     const { count: canonWithGrace } = await supabaseAdmin
-      .from("canonical_opportunities").select("id", { count: "exact", head: true })
+      .from("canonical_opportunities").select("id", { count: "estimated", head: true })
       .eq("primary_source", "nav").not("live_until", "is", null);
     const nowIso = new Date().toISOString();
     const { count: canonExpiredVisible } = await supabaseAdmin
-      .from("canonical_opportunities").select("id", { count: "exact", head: true })
+      .from("canonical_opportunities").select("id", { count: "estimated", head: true })
       .eq("primary_source", "nav").not("live_until", "is", null).gt("live_until", nowIso);
     const { count: userOppsNav } = await supabaseAdmin
-      .from("user_opportunities").select("id", { count: "exact", head: true }).eq("card_source", "nav");
+      .from("user_opportunities").select("id", { count: "estimated", head: true }).eq("card_source", "nav");
     const { count: inactiveSp } = await supabaseAdmin
-      .from("source_postings").select("id", { count: "exact", head: true })
+      .from("source_postings").select("id", { count: "estimated", head: true })
       .eq("source", "nav").in("posting_status", ["expired", "removed"]);
 
     const { data: maxSeen } = await supabaseAdmin

@@ -125,10 +125,16 @@ function StartAnalysisButton({
       }
       return res;
     },
-    onSuccess: () => {
-      toast.success("Arbeidsgiveranalyse startet", {
-        description: "Analysen kjører i bakgrunnen. Panelet oppdateres når den er ferdig.",
-      });
+    onSuccess: (res) => {
+      if ((res as { company_reused?: boolean } | null)?.company_reused) {
+        toast.message("Arbeidsgiveranalysen gjenbrukes", {
+          description: "Analysen er nylig laget og brukes videre. Din personlige match oppdateres.",
+        });
+      } else {
+        toast.success("Arbeidsgiveranalyse startet", {
+          description: "Analysen kjører i bakgrunnen. Panelet oppdateres når den er ferdig.",
+        });
+      }
       qc.invalidateQueries({ queryKey: ["employer-analysis-view"] });
       if (companyId) qc.invalidateQueries({ queryKey: ["company", companyId] });
     },

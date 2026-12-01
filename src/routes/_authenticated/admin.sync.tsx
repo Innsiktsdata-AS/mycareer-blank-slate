@@ -67,6 +67,7 @@ function AdminSync() {
         <h1 className="text-2xl font-bold text-foreground">Sync-admin</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Read-only oversikt over kildesyncer (NAV, Careerjet) og datainntak. Ingen muterende handlinger her.
+          Store antall merket «ca.» er anslag fra databasen, ikke eksakte tellinger.
         </p>
 
         <div className="mt-6 flex gap-2 border-b border-border">
@@ -490,7 +491,7 @@ function CareerjetTab() {
               )}
             </Card>
             <Card label="Careerjet source_postings">
-              <Big>{data.duplicates.source_postings_careerjet}</Big>
+              <Big>ca. {data.duplicates.source_postings_careerjet.toLocaleString("no-NO")}</Big>
               <Muted>{data.duplicates.distinct_external_ids} distinkte external_id</Muted>
             </Card>
             <Card label="Duplikater (external_id)">
@@ -506,18 +507,18 @@ function CareerjetTab() {
               <Big alert={data.quality.missing_raw_payload > 0}>
                 {data.quality.missing_raw_payload}
               </Big>
-              <Muted>av {data.quality.careerjet_source_postings} aktive</Muted>
+              <Muted>av ca. {data.quality.careerjet_source_postings.toLocaleString("no-NO")} aktive</Muted>
             </Card>
             <Card label="Canonical (Careerjet)">
-              <Big>{data.quality.careerjet_canonical_total}</Big>
-              <Muted>{data.quality.careerjet_canonical_with_grace} med live_until satt</Muted>
+              <Big>ca. {data.quality.careerjet_canonical_total.toLocaleString("no-NO")}</Big>
+              <Muted>ca. {data.quality.careerjet_canonical_with_grace.toLocaleString("no-NO")} med live_until satt</Muted>
             </Card>
             <Card label="user_opportunities (Careerjet)">
               <Big>{data.quality.user_opportunities_careerjet}</Big>
               <Muted>card_source = 'careerjet'</Muted>
             </Card>
             <Card label="INACTIVE source_postings">
-              <Big>{data.quality.inactive_source_postings}</Big>
+              <Big>ca. {data.quality.inactive_source_postings.toLocaleString("no-NO")}</Big>
               <Muted>posting_status expired/removed</Muted>
             </Card>
           </Grid>
