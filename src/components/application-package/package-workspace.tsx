@@ -805,31 +805,43 @@ function AssessmentPhase({ state, busy, cmd }: PhaseProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          Ærlig vurdering <Badge variant="secondary">KI-vurdering</Badge>
-        </CardTitle>
+        <CardTitle>CV-utkastet er klart for gjennomgang</CardTitle>
         <CardDescription>
-          Dette er råd, ikke krav. Du bestemmer selv hva du vil gjøre med dem.
+          Les og rediger CV-teksten nedenfor. Når CV-en er godkjent, kan du lage søknadsbrevet.
+          Forbedringsforslagene er valgfrie og krever ingen ny godkjenning av profilopplysningene
+          dine.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <p>{a.fit}</p>
-        <ListBlock title="Dette kan styrkes" items={a.strengthen} />
-        <ListBlock title="Det som skiller deg ut" items={a.differentiation} />
-        <ListBlock title="Hull" items={a.gaps} icon />
-        <ListBlock title="Risikoer" items={a.risks} icon />
-        <ListBlock title="Spørsmål som kan gjøre CV-en bedre" items={a.improvementQuestions} />
-        <div>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={practice}
-            onClick={() => setPractice(!practice)}
-          >
-            {practice ? "Skjul intervjutrening" : "Vis intervjutrening (valgfritt)"}
-          </Button>
-          {practice && <ListBlock title="Mulige intervjuspørsmål" items={a.interviewQuestions} />}
-        </div>
+        <a className="text-sm underline" href={`#doc-${state.cv!.documentId}`}>
+          Gå til CV-teksten
+        </a>
+        <details className="rounded-md border p-3">
+          <summary className="cursor-pointer font-medium">
+            Se vurdering og valgfrie forbedringsforslag
+          </summary>
+          <div className="mt-3 flex flex-col gap-4">
+            <p>{a.fit}</p>
+            <ListBlock title="Dette kan styrkes" items={a.strengthen} />
+            <ListBlock title="Det som skiller deg ut" items={a.differentiation} />
+            <ListBlock title="Mulige avklaringer" items={a.gaps} />
+            <ListBlock title="Punkter å være forberedt på" items={a.risks} />
+            <ListBlock title="Spørsmål som kan gjøre CV-en bedre" items={a.improvementQuestions} />
+            <div>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={practice}
+                onClick={() => setPractice(!practice)}
+              >
+                {practice ? "Skjul intervjutrening" : "Vis intervjutrening (valgfritt)"}
+              </Button>
+              {practice && (
+                <ListBlock title="Mulige intervjuspørsmål" items={a.interviewQuestions} />
+              )}
+            </div>
+          </div>
+        </details>
       </CardContent>
       <CardFooter className="flex flex-col gap-2 sm:flex-row sm:justify-end">
         <Button

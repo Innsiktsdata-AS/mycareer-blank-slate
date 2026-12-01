@@ -3,6 +3,7 @@ import type { PackageCommand, DialogItem, PackageDialog } from "./contract";
 import { basisFor, commit, digest } from "./service.server";
 import { loadApprovedCareerContext } from "../career-facts/approved-context.server";
 import { DIALOG_PROMPT_VERSION } from "./dialog-prompt.server";
+import { dialogReadiness } from "./dialog-readiness";
 
 export const emptyDialog = (): PackageDialog => ({
   items: [],
@@ -192,36 +193,15 @@ export async function executeDialogCommand(db: PackageDb, p: PackageRow, c: Pack
     return;
   }
   if (c.command === "finishDialog") {
-    for (const q of p.workflow.questions ?? []) {
-      const item = dialog.items.find((i) => i.target === "question" && i.targetId === q.key);
-      if (
-        q.required &&
-        ((!item && !p.workflow.answers?.some((a) => a.key === q.key)) ||
-          (item &&
-            ["answered", "estimate", "skipped"].includes(item.disposition) &&
-            !item.text.trim()))
-      )
-        throw new Error("package_required_answer");
-    }
-    for (const item of dialog.items) {
-      const question = p.workflow.questions?.find(
-        (q) => item.target === "question" && q.key === item.targetId,
-      );
-      if (!item.text.trim() && !question?.required) continue;
-      if (
-        ["unsure", "no_experience", "skipped"].includes(item.disposition) ||
-        (item.disposition === "cannot_quantify" && !item.text.trim())
-      )
-        continue;
-      if (
-        !item.proposal ||
-        item.acceptedHash !== item.proposal.hash ||
-        item.proposal.sourceVersion !== item.sourceVersion
-      )
-        throw new Error("package_dialog_accept_required");
-    }
-    if (p.workflow.factChanges?.some((f) => f.status === "pending"))
-      throw new Error("package_dialog_confirm_facts_first");
+    const readiness = dialogReadiness(
+      p.workflow.questions ?? [],
+      dialog.items,
+      p.workflow.factChanges ?? [],
+      p.workflow.answers ?? [],
+    );
+    if (readiness.missingRequired.length) throw new Error("package_required_answer");
+    if (readiness.pendingFacts.length) throw new Error("package_dialog_confirm_facts_first");
+    if (readiness.unreviewedItems.length) throw new Error("package_dialog_accept_required");
     const answers = (p.workflow.questions ?? []).flatMap((q) => {
       const item = dialog.items.find((i) => i.target === "question" && i.targetId === q.key);
       if (!item) return p.workflow.answers?.filter((a) => a.key === q.key) ?? [];
@@ -258,6 +238,7 @@ export async function executeDialogCommand(db: PackageDb, p: PackageRow, c: Pack
       p,
       c,
       {
+        intake: basis.intake,
         workflow,
         status: p.purpose === "general" ? "requires_input" : "running",
         phase: 1,

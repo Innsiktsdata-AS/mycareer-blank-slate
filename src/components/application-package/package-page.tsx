@@ -59,6 +59,7 @@ export function PackagePage({
       return result as ApplicationPackageView;
     },
     refetchInterval: (q) => (q.state.data?.status === "running" ? 4000 : false),
+    refetchIntervalInBackground: true,
     retry: false,
   });
   async function onCommand(command: PackageCommand) {
@@ -79,11 +80,17 @@ export function PackagePage({
       await query.refetch();
     } catch (e) {
       const message =
-        e instanceof Error && e.message.includes("version_conflict")
-          ? "Grunnlaget ble oppdatert. Siden er hentet på nytt; se gjennom før du lagrer igjen."
-          : e instanceof Error && e.message.includes("layout_too_long")
-            ? "Dokumentet er for langt. Kort ned teksten før du laster ned."
-            : "Handlingen ble ikke fullført. Teksten din er bevart; kontroller valgene og prøv igjen.";
+        e instanceof Error && e.message.includes("package_dialog_accept_required")
+          ? "Gjennomgangen er ikke ferdig: Noen svar mangler et valgt forslag. Under «Fullfør» ser du hvilke svar som gjenstår."
+          : e instanceof Error && e.message.includes("package_dialog_confirm_facts_first")
+            ? "Nye profilopplysninger venter på ditt valg. Under «Fullfør» kan du lese, godkjenne, redigere eller avvise dem."
+            : e instanceof Error && e.message.includes("package_required_answer")
+              ? "Et obligatorisk spørsmål mangler svar. Under «Fullfør» ser du hvilket spørsmål det gjelder."
+              : e instanceof Error && e.message.includes("version_conflict")
+                ? "Grunnlaget ble oppdatert. Siden er hentet på nytt; se gjennom før du lagrer igjen."
+                : e instanceof Error && e.message.includes("layout_too_long")
+                  ? "Dokumentet er for langt. Kort ned teksten før du laster ned."
+                  : "Handlingen ble ikke fullført. Teksten din er bevart; kontroller valgene og prøv igjen.";
       setError(message);
       await query.refetch();
       throw new Error(message);
@@ -109,7 +116,7 @@ export function PackagePage({
           Generell CV fra din godkjente karriereprofil
         </p>
       )}
-      {error && (
+      {error && query.data?.phase !== 1 && (
         <Alert variant="destructive" className="my-3">
           <AlertDescription>{error}</AlertDescription>
         </Alert>

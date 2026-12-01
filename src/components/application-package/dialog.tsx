@@ -48,6 +48,8 @@ import {
   dialogSaveSourceVersion,
   sameDialogInput as sameInput,
 } from "@/lib/application-package/dialog-drafts";
+import { dialogReadiness } from "@/lib/application-package/dialog-readiness";
+import { suggestedDocumentLanguage } from "@/lib/application-package/document-language";
 
 /* ------------------------------------------------------------------ */
 /* Typer og hjelpere                                                   */
@@ -433,7 +435,6 @@ export function ApplicationPackageDialog({ state, busy, onCommand }: Props) {
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
           <div className="flex-1">
             <p>{commandError}</p>
-            <p className="text-muted-foreground">Teksten din er beholdt.</p>
           </div>
           <Button size="sm" variant="ghost" onClick={() => setCommandError(null)} aria-label="Lukk">
             <X className="h-4 w-4" />
@@ -594,10 +595,16 @@ export function ApplicationPackageDialog({ state, busy, onCommand }: Props) {
           factById={factById}
           selection={currentSelection}
           dirtyCount={dirtyKeys.length}
-          pendingFacts={pendingFacts.length}
           locked={locked}
-          storedByKey={storedByKey}
           onOpenQuestion={(i) => setView({ kind: "questions", index: i })}
+          onOpenItem={(item) => {
+            const index = state.questions.findIndex(
+              (q) => item.target === "question" && q.key === item.targetId,
+            );
+            if (index >= 0) setView({ kind: "questions", index });
+            else openCard(item.key, { target: item.target, targetId: item.targetId });
+          }}
+          send={send}
           onFinish={() =>
             void send({
               command: "finishDialog",
@@ -1180,14 +1187,12 @@ function ItemCard({
                   ? "Velg hvilken opplysning som skal rettes først."
                   : proposalCurrent
                     ? "Forslaget nedenfor gjelder dette utkastet."
-                    : "KI lager et forslag bare når du trykker. Forslaget er merket som KI-generert."}
+                    : "Forslaget lages først når du trykker."}
             </p>
           </div>
         )}
         {!needsAi && saved && !textMissing && draft.disposition !== "answered" && (
-          <p className="text-sm text-muted-foreground">
-            Lagret. Dette trenger ikke KI-forslag, og det brukes ikke som sikker påstand.
-          </p>
+          <p className="text-sm text-muted-foreground">Svaret er lagret.</p>
         )}
 
         {proposal && (
@@ -1316,9 +1321,6 @@ function ProposalView({
       aria-label="Forslag til formulering"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="secondary">
-          <Sparkles className="mr-1 h-3 w-3" /> KI-forslag
-        </Badge>
         {!current && <Badge variant="outline">Utdatert – svaret er endret</Badge>}
         {accepted && <Badge>Brukes i søknaden</Badge>}
       </div>
@@ -1435,7 +1437,7 @@ function FactProposal({
         <Badge variant="outline">
           {status === "confirmed"
             ? selectedCategory.label
-            : `AI foreslår: ${proposedCategory.label}`}
+            : `Foreslått kategori: ${proposedCategory.label}`}
         </Badge>
         {base.isEstimate && <Badge variant="outline">Anslag</Badge>}
         {period && <span className="text-xs text-muted-foreground">{period}</span>}
@@ -1574,10 +1576,10 @@ function FinishView({
   factById,
   selection,
   dirtyCount,
-  pendingFacts,
   locked,
-  storedByKey,
   onOpenQuestion,
+  onOpenItem,
+  send,
   onFinish,
   onGenerateCv,
 }: {
@@ -1586,38 +1588,239 @@ function FinishView({
   factById: Map<string, Fact>;
   selection: string[];
   dirtyCount: number;
-  pendingFacts: number;
   locked: boolean;
-  storedByKey: Map<string, DialogItem>;
   onOpenQuestion: (index: number) => void;
+  onOpenItem: (item: DialogItem) => void;
+  send: (raw: unknown) => Promise<boolean>;
   onFinish: () => void;
   onGenerateCv: () => void;
 }) {
   const accepted = items.filter(
     (i) => i.acceptedHash && i.proposal && i.proposal.hash === i.acceptedHash,
   );
-  const missingRequired = state.questions
-    .map((q, i) => ({ q, i, item: storedByKey.get(questionKey(q)) }))
-    .filter(
-      ({ q, item }) =>
-        q.required &&
-        (!item ||
-          item.disposition === "skipped" ||
-          (NEEDS_TEXT.includes(item.disposition) && item.text.trim() === "")),
-    );
+  const { missingRequired, unreviewedItems, pendingFacts, ready } = dialogReadiness(
+    state.questions,
+    items,
+    state.factChanges,
+    state.answers,
+  );
   const finalized = !!state.dialog?.finalizedHash && state.status !== "running";
-  const canFinish = !locked && dirtyCount === 0 && missingRequired.length === 0;
+  const canFinish = !locked && dirtyCount === 0 && ready && selection.length > 0;
+  const recommendedLanguage = suggestedDocumentLanguage(state.intake?.adText ?? "");
+  const itemTitle = (item: DialogItem) => {
+    const index = state.questions.findIndex(
+      (q) => item.target === "question" && q.key === item.targetId,
+    );
+    if (index >= 0) return `Spørsmål ${index + 1}: ${state.questions[index].text}`;
+    return item.target === "highlight"
+      ? "Endring av en fremhevet opplysning"
+      : item.target === "requirement"
+        ? "Innspill til et stillingskrav"
+        : "Ditt eget innspill";
+  };
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">Oppsummering før CV</CardTitle>
         <CardDescription>
-          Kort du hoppet over sperrer ikke CV-en. Det som ikke er bekreftet, brukes ikke som sikker
-          påstand.
+          Bekreft nye profilopplysninger og velg formuleringene du vil bruke. Dette er to separate
+          valg. Spørsmål du har valgt å hoppe over, sperrer ikke CV-en.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
+        {state.intake && (
+          <div className="flex flex-col gap-2 rounded-md border p-3">
+            <Label htmlFor="package-document-language">
+              Språk på {state.purpose === "general" ? "CV-en" : "CV og søknadsbrev"}
+            </Label>
+            <Select
+              value={state.intake.language}
+              disabled={locked || state.phase > 1}
+              onValueChange={(language) =>
+                void send({
+                  command: "setDocumentLanguage",
+                  packageId: state.id,
+                  expectedVersion: state.version,
+                  language,
+                })
+              }
+            >
+              <SelectTrigger
+                id="package-document-language"
+                aria-describedby="package-document-language-help"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="no">Norsk</SelectItem>
+                <SelectItem value="en">Engelsk</SelectItem>
+              </SelectContent>
+            </Select>
+            <p id="package-document-language-help" className="text-xs text-muted-foreground">
+              {recommendedLanguage && (
+                <>
+                  Anbefalt: {recommendedLanguage === "en" ? "Engelsk" : "Norsk"}, basert på
+                  annonsens språk. Du kan velge et annet språk.{" "}
+                </>
+              )}
+              Veiledningen og dialogen fortsetter på norsk. Svarene og godkjenningene dine beholdes
+              når du bytter dokumentspråk.
+            </p>
+          </div>
+        )}
+        {!finalized && (!ready || dirtyCount > 0 || selection.length === 0) && (
+          <section
+            className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3"
+            aria-label="Dette gjenstår før CV"
+          >
+            <h3 className="font-medium">Dette gjenstår før du kan fortsette</h3>
+            {dirtyCount > 0 && (
+              <p>{dirtyCount} kort er ikke lagret ennå. Åpne svarene og prøv lagringen igjen.</p>
+            )}
+            {selection.length === 0 && (
+              <p>Velg minst én profilopplysning for fremheving under «Oversikt».</p>
+            )}
+            {missingRequired.map(({ question, index }) => (
+              <div key={question.key} className="rounded-md border bg-background p-3">
+                <p className="font-medium">
+                  Spørsmål {index + 1}: {question.text}
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Svar på spørsmålet eller velg «Usikker».
+                </p>
+                <Button
+                  className="mt-2"
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => onOpenQuestion(index)}
+                >
+                  Åpne spørsmålet
+                </Button>
+              </div>
+            ))}
+            {pendingFacts.length > 0 && (
+              <section
+                className="flex flex-col gap-2"
+                aria-label="Profilopplysninger som venter på godkjenning"
+              >
+                <h4 className="font-medium">
+                  Bekreft nye profilopplysninger ({pendingFacts.length})
+                </h4>
+                <p className="text-muted-foreground">
+                  Les hver opplysning nedenfor. Godkjenn, rediger eller avvis den her. Din
+                  bekreftelse er tilstrekkelig.
+                </p>
+                {pendingFacts.map((fact) => {
+                  const item = items.find((i) => i.key === fact.answerKey);
+                  return (
+                    <div key={fact.key} className="flex flex-col gap-1">
+                      {item && (
+                        <p className="text-xs text-muted-foreground">Fra {itemTitle(item)}</p>
+                      )}
+                      <FactProposal
+                        fact={fact}
+                        change={fact}
+                        knownFacts={state.facts}
+                        locked={locked}
+                        onDecide={(confirm, edited) =>
+                          void send({
+                            command: "confirmFactChanges",
+                            packageId: state.id,
+                            expectedVersion: state.version,
+                            changes: [
+                              edited
+                                ? { key: fact.key, confirm, edited }
+                                : { key: fact.key, confirm },
+                            ],
+                          })
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+            {unreviewedItems.length > 0 && (
+              <section
+                className="flex flex-col gap-2"
+                aria-label="Formuleringer som venter på gjennomgang"
+              >
+                <h4 className="font-medium">Velg formuleringer ({unreviewedItems.length})</h4>
+                {unreviewedItems.map((item) => {
+                  const proposal =
+                    item.proposal?.sourceVersion === item.sourceVersion ? item.proposal : null;
+                  const factsConfirmed =
+                    !!proposal &&
+                    proposal.facts.every((f) =>
+                      state.factChanges.some((c) => c.key === f.key && c.status === "confirmed"),
+                    );
+                  const excluded = proposal?.facts.some((f) =>
+                    state.factChanges.some((c) => c.key === f.key && c.status === "excluded"),
+                  );
+                  return (
+                    <div
+                      key={item.key}
+                      className="flex flex-col gap-2 rounded-md border bg-background p-3"
+                    >
+                      <p className="font-medium">{itemTitle(item)}</p>
+                      {proposal ? (
+                        <>
+                          <p className="whitespace-pre-wrap">{proposal.formulation}</p>
+                          <p className="text-muted-foreground">
+                            {excluded
+                              ? "En opplysning er avvist. Endre svaret og lag et nytt forslag."
+                              : factsConfirmed
+                                ? "Formuleringen er ikke valgt ennå. Les den og velg om du vil bruke den."
+                                : "Bekreft profilopplysningene over før du velger denne formuleringen."}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              disabled={locked || !factsConfirmed}
+                              onClick={() =>
+                                void send({
+                                  command: "acceptDialogItem",
+                                  packageId: state.id,
+                                  expectedVersion: state.version,
+                                  key: item.key,
+                                  proposalHash: proposal.hash,
+                                })
+                              }
+                            >
+                              Bruk formuleringen
+                            </Button>
+                            <Button
+                              variant="outline"
+                              disabled={locked}
+                              onClick={() => onOpenItem(item)}
+                            >
+                              Se eller endre svaret
+                            </Button>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <p className="text-muted-foreground">
+                            Svaret er lagret, men mangler et forslag du kan godkjenne. Åpne svaret
+                            og velg «Lag forslag til formulering».
+                          </p>
+                          <Button
+                            className="self-start"
+                            variant="outline"
+                            disabled={locked}
+                            onClick={() => onOpenItem(item)}
+                          >
+                            Åpne svaret og lag forslag
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </section>
+            )}
+          </section>
+        )}
         <section>
           <h3 className="mb-1 font-medium">Valgt for fremheving ({selection.length})</h3>
           <details>
@@ -1635,42 +1838,19 @@ function FinishView({
           {accepted.length === 0 ? (
             <p className="text-muted-foreground">Ingen ennå – det er helt greit.</p>
           ) : (
-            <ul className="space-y-2">
-              {accepted.map((i) => (
-                <li key={i.key} className="rounded-md border p-2">
-                  <FileText className="mr-1 inline h-4 w-4" />
-                  {i.proposal?.formulation}
-                </li>
-              ))}
-            </ul>
+            <details>
+              <summary className="cursor-pointer">Se valgte formuleringer</summary>
+              <ul className="mt-2 space-y-2">
+                {accepted.map((i) => (
+                  <li key={i.key} className="rounded-md border p-2">
+                    <FileText className="mr-1 inline h-4 w-4" />
+                    {i.proposal?.formulation}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
         </section>
-
-        {missingRequired.length > 0 && (
-          <div role="alert" className="rounded-md border p-2">
-            <p className="font-medium">Dette må besvares (du kan svare «Usikker»):</p>
-            <ul className="mt-1 space-y-1">
-              {missingRequired.map(({ q, i }) => (
-                <li key={q.key}>
-                  <Button variant="link" className="h-auto p-0" onClick={() => onOpenQuestion(i)}>
-                    {q.text}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {dirtyCount > 0 && (
-          <p className="text-muted-foreground">
-            {dirtyCount} kort er ikke lagret ennå. Vent til de er lagret, eller prøv å lagre igjen.
-          </p>
-        )}
-        {pendingFacts > 0 && (
-          <p className="text-muted-foreground">
-            {pendingFacts} foreslåtte opplysninger venter på svar fra deg. De tas ikke med før du
-            godkjenner dem.
-          </p>
-        )}
 
         {finalized ? (
           <div className="flex flex-col gap-2">
@@ -1678,11 +1858,12 @@ function FinishView({
               <CheckCircle2 className="h-4 w-4" /> Gjennomgangen er fullført.
             </p>
             <Button disabled={locked} onClick={onGenerateCv}>
-              <Sparkles className="mr-1 h-4 w-4" /> Lag CV
+              <Sparkles className="mr-1 h-4 w-4" /> Lag CV på{" "}
+              {state.intake?.language === "en" ? "engelsk" : "norsk"}
             </Button>
           </div>
         ) : (
-          <Button disabled={!canFinish || pendingFacts > 0} onClick={onFinish}>
+          <Button disabled={!canFinish} onClick={onFinish}>
             <Check className="mr-1 h-4 w-4" /> Fullfør gjennomgangen
           </Button>
         )}

@@ -1,5 +1,6 @@
 // src/components/application-package/phases.tsx
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, Loader2, Lock, LockOpen, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { characterCount } from "@/lib/cover-letter-input";
+import { suggestedDocumentLanguage } from "@/lib/application-package/document-language";
 import {
   intakeSchema,
   packageCommandSchema,
@@ -88,6 +90,13 @@ export function IntakePhase({
   const [language, setLanguage] = useState<PackageIntake["language"]>(
     initialLanguage ?? saved?.language ?? "no",
   );
+  const [languageSource, setLanguageSource] = useState<"suggested" | "user">(
+    initialLanguage ? "user" : (saved?.languageSource ?? "suggested"),
+  );
+  const recommendedLanguage = suggestedDocumentLanguage(adText);
+  useEffect(() => {
+    if (languageSource !== "user" && recommendedLanguage) setLanguage(recommendedLanguage);
+  }, [languageSource, recommendedLanguage]);
   // Tomt med mindre lagret svar finnes – krever aktivt valg.
   const [liChoice, setLiChoice] = useState<LinkedinChoice | null>(saved?.linkedin.choice ?? null);
   const [liUrl, setLiUrl] = useState(
@@ -118,6 +127,7 @@ export function IntakePhase({
     adText: state.purpose === "general" ? "" : adText,
     sourceUrl: sourceUrl.trim() || null,
     language,
+    languageSource,
     linkedin,
     // capabilities.photo=false: aldri sende bilde-ID i denne versjonen.
     photoDocumentId: state.capabilities.photo ? (saved?.photoDocumentId ?? null) : null,
@@ -246,9 +256,18 @@ export function IntakePhase({
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium">Språk på dokumentet</legend>
         <p className="text-xs text-muted-foreground">
-          Du lager ett språk om gangen. Bytt språk i grunnlaget for å lage en ny språkversjon.
+          {recommendedLanguage
+            ? `Anbefalt: ${recommendedLanguage === "en" ? "Engelsk" : "Norsk"}, basert på annonsens språk. `
+            : ""}
+          Du kan velge norsk eller engelsk. Veiledningen fortsetter på norsk.
         </p>
-        <RadioGroup value={language} onValueChange={(v) => setLanguage(v === "en" ? "en" : "no")}>
+        <RadioGroup
+          value={language}
+          onValueChange={(v) => {
+            setLanguage(v === "en" ? "en" : "no");
+            setLanguageSource("user");
+          }}
+        >
           <div className="flex items-center gap-2">
             <RadioGroupItem id="lang-no" value="no" />
             <Label htmlFor="lang-no">Norsk</Label>
@@ -386,11 +405,12 @@ export function DocumentPhase({
   const { send, error } = useCommandSender(onCommand);
   const title = doc.kind === "cv" ? "CV" : "Søknadsbrev";
   const blocking = doc.issues.filter((i) => i.blocking);
-  const general = doc.issues.filter((i) => !i.blockId);
+  const general = doc.issues.filter((i) => !i.blockId && i.code !== "review_required");
+  const usedFactIds = [...new Set(doc.blocks.flatMap((block) => block.factIds))];
   const approveReason = doc.approved
     ? null
     : !doc.assessed
-      ? "Kontroller denne versjonen før du godkjenner."
+      ? "Vi fullfører kontroll og vurdering av utkastet før du kan godkjenne det."
       : blocking.length > 0
         ? `${blocking.length} ${blocking.length === 1 ? "feil" : "feil"} må rettes før godkjenning.`
         : null;
@@ -404,16 +424,26 @@ export function DocumentPhase({
           {title}
         </h2>
         <Badge variant="outline">Versjon {doc.version}</Badge>
-        <Badge variant="secondary">KI-generert utkast</Badge>
         {doc.approved && (
           <Badge>
             <CheckCircle2 className="mr-1 h-3 w-3" />
             Godkjent av deg
           </Badge>
         )}
-        {!doc.assessed && <Badge variant="outline">Ikke kontrollert</Badge>}
+        {!doc.assessed && <Badge variant="outline">{busy ? "Kontroll pågår" : "Utkast"}</Badge>}
       </header>
       <CommandError error={error} />
+      <div className="rounded-md border bg-muted/30 p-3 text-sm">
+        <p>
+          Utkastet bygger på profilopplysninger du allerede har godkjent. Vi kontrollerer at teksten
+          gjengir dem riktig og følger kravene til dokumentet.
+        </p>
+        <p className="mt-1">
+          {busy
+            ? "Du kan lese utkastet mens behandlingen pågår. Redigering blir tilgjengelig når arbeidet er ferdig."
+            : "Du kan redigere teksten direkte i feltene nedenfor. Lagrede endringer gir en ny dokumentversjon."}
+        </p>
+      </div>
 
       {doc.blocks.map((b) => (
         <BlockEditor
@@ -430,37 +460,50 @@ export function DocumentPhase({
       ))}
 
       <details className="rounded border p-3">
-        <summary>Se belegg for tekstblokkene</summary>
-        {doc.blocks.map((b) => (
-          <div key={b.id} className="my-2 text-sm">
-            <p className="font-medium">{b.text.slice(0, 90)}</p>
-            <ul className="list-disc pl-5">
-              {b.factIds.map((id) => (
-                <li key={id}>
-                  {state.facts.find((f) => f.id === id)?.content ??
-                    "Faktum fra denne versjonens lagrede grunnlag"}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        <summary>Se allerede godkjent profilgrunnlag ({usedFactIds.length})</summary>
+        <p className="my-2 text-sm text-muted-foreground">
+          Denne listen er til orientering. Du trenger ikke godkjenne opplysningene på nytt.
+        </p>
+        <Link
+          to="/karriere/erfaring"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm underline"
+        >
+          Rediger profilgrunnlaget i en egen fane
+        </Link>
+        <p className="my-2 text-xs text-muted-foreground">
+          Profilendringer tas med når du lager et nytt utkast. Denne dokumentversjonen beholdes.
+        </p>
+        <ul className="list-disc space-y-1 pl-5 text-sm">
+          {usedFactIds.map((id) => (
+            <li key={id}>
+              {state.facts.find((f) => f.id === id)?.content ??
+                "Opplysning fra denne versjonens lagrede grunnlag"}
+            </li>
+          ))}
+        </ul>
       </details>
       <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={() => send({ command: "reviewClaims", ...ref })}
-        >
-          <ShieldAlert className="mr-2 h-4 w-4" />
-          Kontroller påstander
-        </Button>
-        <Button
-          variant="outline"
-          disabled={busy || blocking.length > 0}
-          onClick={() => send({ command: "getAssessment", ...ref })}
-        >
-          Få vurdering
-        </Button>
+        {!busy && !doc.assessed && (
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => send({ command: "reviewClaims", ...ref })}
+          >
+            <ShieldAlert className="mr-2 h-4 w-4" />
+            Kontroller utkastet
+          </Button>
+        )}
+        {!busy && !doc.assessed && (
+          <Button
+            variant="outline"
+            disabled={busy || blocking.length > 0}
+            onClick={() => send({ command: "getAssessment", ...ref })}
+          >
+            Få vurdering
+          </Button>
+        )}
         <Button
           disabled={busy || approveReason !== null || doc.approved}
           aria-describedby={`ar-${doc.documentId}`}
@@ -539,7 +582,7 @@ function BlockEditor({
         aria-label={`Tekst, ${block.section}`}
         rows={Math.min(12, Math.max(2, Math.ceil(draft.length / 90)))}
         value={draft}
-        readOnly={block.locked}
+        readOnly={block.locked || busy}
         onChange={(e) => setDraft(e.target.value)}
       />
       {block.locked && (

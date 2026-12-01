@@ -31,7 +31,7 @@ test("output limit preserves intake, exposes the actual cause and never accepts 
   );
   expect(result).toMatchObject({ status: "failed", code: "model_output_limit" });
   const saved = await ownPackage(f.db, p.id, f.userId);
-  expect(saved.intake).toEqual(f.intake);
+  expect(saved.intake).toMatchObject(f.intake);
   const view = await packageView(f.db, saved);
   expect(view.error?.message).toContain("lengdegrensen");
   expect(view.analysis).toBeNull();

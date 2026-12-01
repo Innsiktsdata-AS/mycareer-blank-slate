@@ -1,7 +1,7 @@
 // Versioned task policy. Existing general-CV/letter task profiles are untouched.
-export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-24.1";
+export const PACKAGE_MODEL_POLICY_VERSION = "2026-11-24.2";
 export const PACKAGE_BUDGET_USD = 2;
-export const PACKAGE_MAX_MODEL_CALLS = 24;
+export const PACKAGE_MAX_MODEL_CALLS = 32;
 export const PACKAGE_MAX_ATTEMPTS_PER_STEP = 2;
 
 export type PackageModelTask =
@@ -78,8 +78,8 @@ export const PACKAGE_MODEL_POLICIES: Record<PackageModelTask, Policy> = {
   claim_review: {
     ...balanced,
     taskKey: "application_package_claim_review",
-    maxTokens: 8000,
-    effort: "high",
+    maxTokens: 12000,
+    effort: "medium",
     maxWebSearches: 0,
   },
   assessment: {
@@ -100,18 +100,19 @@ export const PACKAGE_MODEL_POLICIES: Record<PackageModelTask, Policy> = {
     ...balanced,
     taskKey: "application_package_rewrite",
     maxTokens: 8000,
-    effort: "high",
+    effort: "low",
     maxWebSearches: 0,
   },
 };
 
 export function packageProfileSpec(task: PackageModelTask) {
   const policy = PACKAGE_MODEL_POLICIES[task];
+  const version = ["claim_review", "rewrite"].includes(task) ? 2 : 1;
   return {
-    profile_key: `${policy.taskKey}_v1`,
+    profile_key: `${policy.taskKey}_v${version}`,
     task_key: policy.taskKey,
     model_id: policy.modelId,
-    prompt_version: "1.0.0",
+    prompt_version: version === 2 ? "1.1.0" : "1.0.0",
     max_tokens: policy.maxTokens,
     request_options: {
       thinking: {

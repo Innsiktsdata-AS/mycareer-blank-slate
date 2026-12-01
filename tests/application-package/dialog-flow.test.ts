@@ -4,6 +4,7 @@ import {
   executePackageCommand,
   ownPackage,
   packageView,
+  basisFor,
 } from "../../src/lib/application-package/service.server";
 import { runPackageStep } from "../../src/lib/application-package/worker.server";
 import { loadApprovedCareerContext } from "../../src/lib/career-facts/approved-context.server";
@@ -441,4 +442,79 @@ test("a corrected prompt recovers an older failed job once without changing the 
     acceptedHash: null,
   });
   expect(latest.workflow.dialog?.items[0].proposal?.facts).toEqual([]);
+});
+
+test("completion rejects an unselected formulation after fact confirmation and progresses once explicitly selected", async () => {
+  const s = await setup(),
+    { f } = s;
+  for (const q of s.view.questions.filter((q: any) => q.required)) {
+    await s.send({
+      command: "saveDialogItem",
+      expectedSourceVersion: 0,
+      item: {
+        key: "q_" + q.key,
+        target: "question",
+        targetId: q.key,
+        intent: "add",
+        replacesFactId: null,
+        text: "",
+        disposition: "unsure",
+      },
+    });
+  }
+  await s.send({
+    command: "saveDialogItem",
+    expectedSourceVersion: 0,
+    item: {
+      key: "new_skill",
+      target: "free",
+      targetId: "",
+      intent: "add",
+      replacesFactId: null,
+      text: "Jeg behersker Claude.",
+      disposition: "answered",
+    },
+  });
+  await s.send({ command: "proposeDialogItem", key: "new_skill", sourceVersion: 1 });
+  expect(
+    await runPackageStep(
+      f.db,
+      { packageId: s.view.id, userId: f.userId },
+      model(s.port, (d) => ({ formulation: d.item.text, existingFactIds: [], facts: [fact(d)] })),
+    ),
+  ).toMatchObject({ status: "completed" });
+  await s.refresh();
+  const proposal = s.view.dialog.items.find((i: any) => i.key === "new_skill").proposal;
+  await s.send({
+    command: "confirmFactChanges",
+    changes: proposal.facts.map((f: any) => ({ key: f.key, confirm: true })),
+  });
+  await expect(s.send({ command: "finishDialog" })).rejects.toThrow(
+    "package_dialog_accept_required",
+  );
+  await s.send({ command: "acceptDialogItem", key: "new_skill", proposalHash: proposal.hash });
+  const beforeLanguage = await ownPackage(f.db, s.view.id, f.userId);
+  await s.send({ command: "setDocumentLanguage", language: "en" });
+  const english = await ownPackage(f.db, s.view.id, f.userId);
+  expect(english.workflow).toEqual(beforeLanguage.workflow);
+  expect(english.model_calls).toBe(beforeLanguage.model_calls);
+  expect(english.current_revision).toBe(beforeLanguage.current_revision);
+  expect((await basisFor(f.db, english)).intake).toMatchObject({
+    language: "en",
+    languageSource: "user",
+  });
+  await s.send({ command: "setDocumentLanguage", language: "no" });
+  expect((await basisFor(f.db, await ownPackage(f.db, s.view.id, f.userId))).intake.language).toBe(
+    "no",
+  );
+  await s.send({ command: "finishDialog" });
+  expect(s.view.status).toBe("running");
+  await expect(s.send({ command: "setDocumentLanguage", language: "en" })).rejects.toThrow(
+    "package_language_change_requires_new_documents",
+  );
+  expect(
+    await runPackageStep(f.db, { packageId: s.view.id, userId: f.userId }, s.port),
+  ).toMatchObject({ status: "completed" });
+  await s.refresh();
+  expect(s.view.nextAction).toContain("CV");
 });

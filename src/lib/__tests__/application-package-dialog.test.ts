@@ -116,7 +116,7 @@ test("motivation with career background has no conflicting instruction to extrac
   };
   const prompt = buildDialogPrompt(motivation, basis);
   expect(prompt.system).toContain("facts MUST be exactly []");
-  expect(prompt.system).not.toContain("propose the newly stated facts");
+  expect(prompt.system).not.toContain("propose ONLY the facts explicitly stated");
   expect(prompt.system).not.toContain("A skill explicitly stated by the user can be PROPOSED");
   expect(() => parseDialogProposal(output(), motivation, context, "run", "motivation")).toThrow(
     "dialog_personal_answer_contains_facts",
@@ -125,7 +125,59 @@ test("motivation with career background has no conflicting instruction to extrac
   expect(
     parseDialogProposal(JSON.stringify(result), motivation, context, "run", "motivation").facts,
   ).toEqual([]);
-  expect(buildDialogPrompt(item, basis).system).toContain("propose the newly stated facts");
+  expect(buildDialogPrompt(item, basis).system).toContain(
+    "propose ONLY the facts explicitly stated",
+  );
+  const qualification = {
+    ...item,
+    target: "question" as const,
+    targetId: "qualification",
+    text: "Noen Claude 101-kurs.",
+  };
+  const qualifiedBasis: PackageBasis = {
+    ...basis,
+    questions: [
+      {
+        ...basis.questions![0],
+        key: "qualification",
+        kind: "qualification",
+        text: "Er du villig til å ta Google Cloud-sertifiseringer? Engelsk er B2.",
+      },
+    ],
+    context: {
+      ...context,
+      facts: [
+        {
+          id: "11111111-1111-4111-8111-111111111111",
+          type: "language",
+          content: "Engelsk B2",
+          roleId: null,
+          parentId: null,
+          contentEn: null,
+          structuredData: {},
+          evidenceIds: [],
+          attestation: "selvrapportert",
+          validFrom: null,
+          validTo: null,
+          sourceVersion: "1",
+          event: null,
+          registeredAt: "2026-11-24",
+          sourceType: "user_input",
+          documentation: "none",
+          documentId: null,
+        },
+      ],
+    },
+  };
+  const newNotes = JSON.parse(buildDialogPrompt(qualification, qualifiedBasis).data);
+  expect(newNotes.facts).toEqual([]);
+  expect(newNotes.question).toEqual({ key: "qualification", kind: "qualification" });
+  expect(JSON.stringify(newNotes)).not.toContain("B2");
+  expect(JSON.stringify(newNotes)).not.toContain("Google Cloud");
+  const wording = JSON.parse(
+    buildDialogPrompt({ ...qualification, intent: "wording" }, qualifiedBasis).data,
+  );
+  expect(wording.facts[0].content).toBe("Engelsk B2");
 });
 test("historical raw drafts are preserved for audit but excluded from generation prompts", () => {
   const basis: PackageBasis = {

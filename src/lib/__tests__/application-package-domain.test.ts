@@ -83,6 +83,52 @@ const parse = (
   blocks: import("../application-package/contract").PackageBlock[] = [],
 ) => parsePackageOutput(step, JSON.stringify(o), b, blocks);
 describe("package evidence and consent boundaries", () => {
+  test("document checks retain approved facts and semantic details without import IDs or renewed documentation grading", () => {
+    const richer = structuredClone(basis);
+    richer.context.facts[0].structuredData = {
+      logical_key: "archive-only",
+      import_id: "import-only",
+      description: "Ledet team",
+      issuer: "Utsteder",
+      is_estimate: true,
+    };
+    const data = JSON.parse(
+      buildPackagePrompt("claim_review", richer, [
+        {
+          id: "b1",
+          section: "experience",
+          text: "Prosjektleder",
+          factIds: [uuid],
+          requirementIds: [],
+          locked: false,
+        },
+      ]).data,
+    );
+    expect(data.context.facts[0]).toMatchObject({
+      id: uuid,
+      content: "Prosjektleder",
+      structuredData: { description: "Ledet team", issuer: "Utsteder", is_estimate: true },
+    });
+    expect(data.context.facts[0]).not.toHaveProperty("documentation");
+    expect(data.context.facts[0].structuredData).not.toHaveProperty("import_id");
+    expect(data).not.toHaveProperty("matching");
+    expect(data.intake).not.toHaveProperty("adText");
+    expect(data.answers).toEqual(basis.answers);
+    expect(richer.context.facts[0].structuredData).toHaveProperty("import_id", "import-only");
+    const letter = JSON.parse(
+      buildPackagePrompt("claim_review", richer, [
+        {
+          id: "b1",
+          section: "letter",
+          text: "Jeg søker",
+          factIds: [],
+          requirementIds: [],
+          locked: false,
+        },
+      ]).data,
+    );
+    expect(letter.intake.adText).toBe(basis.intake.adText);
+  });
   test("ad extraction receives only the ad and language; matching retains the full approved profile", () => {
     const data = JSON.parse(buildPackagePrompt("ad_analysis", basis).data);
     expect(data).toEqual({

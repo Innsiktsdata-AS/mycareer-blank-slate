@@ -1,6 +1,7 @@
 # AGENTS.md
 
 - Brukergrensesnitt: Informasjon, uavklarte forhold og manglende kvalifikasjoner skal ha nøytral bakgrunn. Rød bakgrunn er forbeholdt faktiske feil som krever korrigering, ikke viktighetsgrad alene.
+- Søknadspakkens sluttoversikt og backend bruker samme ferdigstillingsregler. Alle gjenstående profilopplysninger og formuleringer skal vises konkret med handling eller direkte lenke; godkjenning av fakta og valg av formulering er separate brukerbeslutninger.
 
 - Inbound e-post: rutingen bestemmes kun av aliasens `email_job_sources.intake_mode` (`forwarding` → jobb-lead, `career_material` → karrierearkiv), aldri av avsender eller innhold — så jobbvarsler og karrieremateriale aldri blandes.
 - Karrieremateriale: originalen lagres først og låses i `documents`; analyse og forslag skrives bare via service-only `career_material_*`-RPC-er under lease — så alt er sporbart og retry-sikkert.

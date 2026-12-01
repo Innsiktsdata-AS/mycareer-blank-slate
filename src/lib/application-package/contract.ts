@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { characterCount } from "@/lib/cover-letter-input";
 
-export const PACKAGE_CONTRACT_VERSION = "1.2";
+export const PACKAGE_CONTRACT_VERSION = "1.3";
 export const PACKAGE_PHASES = [
   "Grunnlag",
   "Treff og spørsmål",
@@ -24,6 +24,7 @@ export const intakeSchema = z
     adText: z.string(),
     sourceUrl: z.string().url().nullable(),
     language: z.enum(["no", "en"]),
+    languageSource: z.enum(["suggested", "user"]).optional(),
     linkedin: z.discriminatedUnion("choice", [
       z
         .object({
@@ -429,6 +430,14 @@ export const packageCommandSchema = z.discriminatedUnion("command", [
   z.object({ command: z.literal("createOrResumeGeneralPackage") }).strict(),
   z.object({ command: z.literal("createOrResumePackage"), applicationId: id }).strict(),
   z.object({ command: z.literal("getPackage"), packageId: id }).strict(),
+  z
+    .object({
+      command: z.literal("setDocumentLanguage"),
+      packageId: id,
+      expectedVersion: z.number().int().nonnegative(),
+      language: z.enum(["no", "en"]),
+    })
+    .strict(),
   z
     .object({
       command: z.literal("saveIntake"),

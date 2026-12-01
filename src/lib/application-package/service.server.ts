@@ -20,6 +20,7 @@ import {
 import { checkPackageLayout, rendererConfigured } from "./export.server";
 import { loadApprovedCareerContext } from "../career-facts/approved-context.server";
 import { validateAnswers, type PackageBasis } from "./domain";
+import { suggestedDocumentIntake } from "./document-language";
 
 export { digest } from "./hash.server";
 import { digest } from "./hash.server";
@@ -53,6 +54,10 @@ export async function basisFor(db: PackageDb, p: PackageRow): Promise<PackageBas
   if (error || !data) throw new Error("package_basis_not_found");
   return {
     ...data.snapshot,
+    intake:
+      p.intake && p.phase <= 1 && !p.workflow.cvDocumentId
+        ? suggestedDocumentIntake(p.intake)
+        : (p.intake ?? data.snapshot.intake),
     selectedFactIds: p.workflow.selectedFactIds ?? data.snapshot.selectedFactIds,
     analysis: p.workflow.analysis,
     matching: p.workflow.matching,
@@ -161,7 +166,7 @@ const STEP_LABELS: Record<string, string> = {
   fact_changes: "Konkretiserer svarene",
   cv: "Skriver CV",
   letter: "Skriver søknadsbrev",
-  claim_review: "Kontrollerer påstander",
+  claim_review: "Kvalitetssikrer utkastet",
   assessment: "Vurderer dokumentet",
   rewrite: "Retter utkastet",
 };
@@ -199,7 +204,8 @@ export async function packageView(db: PackageDb, p: PackageRow): Promise<Applica
           ? "CV-en er godkjent og kan lastes ned."
           : ACTIONS[p.next_action]) ?? "Gå gjennom neste steg.",
     savedAt: p.updated_at,
-    intake: p.intake,
+    intake:
+      p.intake && p.phase <= 1 && !w.cvDocumentId ? suggestedDocumentIntake(p.intake) : p.intake,
     analysis: w.analysis ?? null,
     matching: w.matching ?? null,
     previousMatching: w.previousMatching ?? null,
@@ -329,8 +335,22 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
     await executeDialogCommand(db, p, c);
     return packageView(db, await ownPackage(db, p.id, userId));
   }
-  if (c.command === "saveIntake" || c.command === "startAnalysis") {
-    const intake = c.command === "saveIntake" ? c.intake : (p.intake as PackageIntake);
+  if (c.command === "setDocumentLanguage") {
+    if (!p.intake) throw new Error("package_intake_required");
+    if (
+      p.status === "running" ||
+      p.phase > 1 ||
+      p.workflow.cvDocumentId ||
+      p.workflow.letterDocumentId
+    )
+      throw new Error("package_language_change_requires_new_documents");
+    if (c.language !== p.intake.language || p.intake.languageSource !== "user")
+      await commit(db, p, c, {
+        intake: { ...p.intake, language: c.language, languageSource: "user" },
+      });
+  } else if (c.command === "saveIntake" || c.command === "startAnalysis") {
+    const suppliedIntake = c.command === "saveIntake" ? c.intake : p.intake;
+    const intake = suppliedIntake ? suggestedDocumentIntake(suppliedIntake) : null;
     if (!intake) throw new Error("package_intake_required");
     if (intake.purpose !== p.purpose) throw new Error("package_purpose_mismatch");
     if (intake.photoDocumentId) throw new Error("package_photo_not_available");
@@ -473,6 +493,7 @@ export async function executePackageCommand(db: PackageDb, userId: string, input
       p,
       c,
       {
+        intake: basis.intake,
         workflow: {
           ...p.workflow,
           selectedFactIds: selected,

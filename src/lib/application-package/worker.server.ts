@@ -121,6 +121,29 @@ export async function runPackageStep(
           .eq("document_id", doc.documentId)
           .single()
       : { data: null };
+    if (
+      run.step === "claim_review" &&
+      doc &&
+      (artifact?.metadata?.repairCount ?? 0) < 1 &&
+      artifact?.metadata?.layoutVerified &&
+      artifact.metadata.layoutPages > (doc.kind === "cv" ? 2 : 1) &&
+      doc.blocks.some((block) => !block.locked)
+    ) {
+      const layout = await checkPackageLayout(basis.intake, doc.blocks, doc.kind);
+      if (layout.layoutIssues.some((issue) => issue.code === "layout_too_long")) {
+        // No claim has been checked or approved here. Shorten once, then run
+        // the full claim check against the replacement document and its hash.
+        await finish({ layoutPreflight: layout }, {}, p.phase, "running", "wait", {
+          step: "rewrite",
+          input: {
+            documentId: doc.documentId,
+            contentHash: doc.contentHash,
+            issues: layout.layoutIssues,
+          },
+        });
+        return { worked: true, step: run.step, status: "completed", layoutPreflight: true };
+      }
+    }
     if (run.step === "rewrite") {
       basis.reviewFeedback = run.input_payload.issues;
       basis.lockedBlocks = doc!.blocks.filter((b) => b.locked);

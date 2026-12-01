@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   PACKAGE_MODEL_POLICIES,
   PACKAGE_BUDGET_USD,
+  PACKAGE_MAX_MODEL_CALLS,
   actualCallUsd,
   packageProfileSpec,
   reserveCallUsd,
@@ -9,6 +10,14 @@ import {
 } from "../../../supabase/functions/_shared/application-package/model-policy";
 
 describe("oppgavespesifikk kvalitet og kostnad", () => {
+  it("bounds shortening effort and leaves room for a complete claim check without raising the package cap", () => {
+    expect(packageProfileSpec("rewrite").request_options.output_config.effort).toBe("low");
+    expect(packageProfileSpec("claim_review").max_tokens).toBe(12000);
+    expect(packageProfileSpec("claim_review").request_options.output_config.effort).toBe("medium");
+    expect(packageProfileSpec("claim_review").profile_key).toMatch(/_v2$/);
+    expect(PACKAGE_BUDGET_USD).toBe(2);
+    expect(PACKAGE_MAX_MODEL_CALLS).toBe(32);
+  });
   it("gives ad extraction room for complete JSON without consuming output on thinking", () => {
     const ad = packageProfileSpec("ad_analysis");
     expect(ad.max_tokens).toBe(8000);
