@@ -103,6 +103,7 @@ import { Route as ApiAiIntegrationsSetupSessionRouteImport } from './routes/api/
 import { Route as ApiCvAtomizationJobsRouteImport } from './routes/api/cv/atomization-jobs'
 import { Route as ApiCvGenerationsRouteImport } from './routes/api/cv/generations'
 import { Route as ApiCvProposeCvAtomsRouteImport } from './routes/api/cv/propose-cv-atoms'
+import { Route as ApiInternalApplicationPackagePreflightRouteImport } from './routes/api/internal/application-package-preflight'
 import { Route as ApiInternalApplicationPackageWorkerRouteImport } from './routes/api/internal/application-package-worker'
 import { Route as ApiInternalCvGenerationWorkerRouteImport } from './routes/api/internal/cv-generation-worker'
 import { Route as ApiInternalLinkedinImportWorkerRouteImport } from './routes/api/internal/linkedin-import-worker'
@@ -132,6 +133,7 @@ import { Route as ApiCvGenerationsJobIdRouteImport } from './routes/api/cv/gener
 import { Route as ApiPublicAiIntegrationsClaimRouteImport } from './routes/api/public/ai-integrations/claim'
 import { Route as ApiPublicCvAtomizationWorkerRouteImport } from './routes/api/public/cv/atomization-worker'
 import { Route as ApiPublicInboundJobEmailRouteImport } from './routes/api/public/inbound/job-email'
+import { Route as ApiPublicJobsApplicationPackageRouteImport } from './routes/api/public/jobs/application-package'
 import { Route as ApiPublicJobsCareerMaterialRouteImport } from './routes/api/public/jobs/career-material'
 import { Route as ApiPublicJobsNetworkSuggestionsRouteImport } from './routes/api/public/jobs/network-suggestions'
 import { Route as ApiPublicLinkedinWorkerRouteImport } from './routes/api/public/linkedin/worker'
@@ -675,6 +677,12 @@ const ApiCvProposeCvAtomsRoute = ApiCvProposeCvAtomsRouteImport.update({
   path: '/api/cv/propose-cv-atoms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiInternalApplicationPackagePreflightRoute =
+  ApiInternalApplicationPackagePreflightRouteImport.update({
+    id: '/api/internal/application-package-preflight',
+    path: '/api/internal/application-package-preflight',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiInternalApplicationPackageWorkerRoute =
   ApiInternalApplicationPackageWorkerRouteImport.update({
     id: '/api/internal/application-package-worker',
@@ -841,6 +849,12 @@ const ApiPublicInboundJobEmailRoute =
   ApiPublicInboundJobEmailRouteImport.update({
     id: '/api/public/inbound/job-email',
     path: '/api/public/inbound/job-email',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicJobsApplicationPackageRoute =
+  ApiPublicJobsApplicationPackageRouteImport.update({
+    id: '/api/public/jobs/application-package',
+    path: '/api/public/jobs/application-package',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicJobsCareerMaterialRoute =
@@ -1011,6 +1025,7 @@ export interface FileRoutesByFullPath {
   '/api/cv/atomization-jobs': typeof ApiCvAtomizationJobsRouteWithChildren
   '/api/cv/generations': typeof ApiCvGenerationsRouteWithChildren
   '/api/cv/propose-cv-atoms': typeof ApiCvProposeCvAtomsRoute
+  '/api/internal/application-package-preflight': typeof ApiInternalApplicationPackagePreflightRoute
   '/api/internal/application-package-worker': typeof ApiInternalApplicationPackageWorkerRoute
   '/api/internal/cv-generation-worker': typeof ApiInternalCvGenerationWorkerRoute
   '/api/internal/linkedin-import-worker': typeof ApiInternalLinkedinImportWorkerRoute
@@ -1052,6 +1067,7 @@ export interface FileRoutesByFullPath {
   '/api/public/ai-integrations/claim': typeof ApiPublicAiIntegrationsClaimRoute
   '/api/public/cv/atomization-worker': typeof ApiPublicCvAtomizationWorkerRoute
   '/api/public/inbound/job-email': typeof ApiPublicInboundJobEmailRoute
+  '/api/public/jobs/application-package': typeof ApiPublicJobsApplicationPackageRoute
   '/api/public/jobs/career-material': typeof ApiPublicJobsCareerMaterialRoute
   '/api/public/jobs/network-suggestions': typeof ApiPublicJobsNetworkSuggestionsRoute
   '/api/public/linkedin/worker': typeof ApiPublicLinkedinWorkerRoute
@@ -1147,6 +1163,7 @@ export interface FileRoutesByTo {
   '/api/cv/atomization-jobs': typeof ApiCvAtomizationJobsRouteWithChildren
   '/api/cv/generations': typeof ApiCvGenerationsRouteWithChildren
   '/api/cv/propose-cv-atoms': typeof ApiCvProposeCvAtomsRoute
+  '/api/internal/application-package-preflight': typeof ApiInternalApplicationPackagePreflightRoute
   '/api/internal/application-package-worker': typeof ApiInternalApplicationPackageWorkerRoute
   '/api/internal/cv-generation-worker': typeof ApiInternalCvGenerationWorkerRoute
   '/api/internal/linkedin-import-worker': typeof ApiInternalLinkedinImportWorkerRoute
@@ -1188,6 +1205,7 @@ export interface FileRoutesByTo {
   '/api/public/ai-integrations/claim': typeof ApiPublicAiIntegrationsClaimRoute
   '/api/public/cv/atomization-worker': typeof ApiPublicCvAtomizationWorkerRoute
   '/api/public/inbound/job-email': typeof ApiPublicInboundJobEmailRoute
+  '/api/public/jobs/application-package': typeof ApiPublicJobsApplicationPackageRoute
   '/api/public/jobs/career-material': typeof ApiPublicJobsCareerMaterialRoute
   '/api/public/jobs/network-suggestions': typeof ApiPublicJobsNetworkSuggestionsRoute
   '/api/public/linkedin/worker': typeof ApiPublicLinkedinWorkerRoute
@@ -1289,6 +1307,7 @@ export interface FileRoutesById {
   '/api/cv/atomization-jobs': typeof ApiCvAtomizationJobsRouteWithChildren
   '/api/cv/generations': typeof ApiCvGenerationsRouteWithChildren
   '/api/cv/propose-cv-atoms': typeof ApiCvProposeCvAtomsRoute
+  '/api/internal/application-package-preflight': typeof ApiInternalApplicationPackagePreflightRoute
   '/api/internal/application-package-worker': typeof ApiInternalApplicationPackageWorkerRoute
   '/api/internal/cv-generation-worker': typeof ApiInternalCvGenerationWorkerRoute
   '/api/internal/linkedin-import-worker': typeof ApiInternalLinkedinImportWorkerRoute
@@ -1330,6 +1349,7 @@ export interface FileRoutesById {
   '/api/public/ai-integrations/claim': typeof ApiPublicAiIntegrationsClaimRoute
   '/api/public/cv/atomization-worker': typeof ApiPublicCvAtomizationWorkerRoute
   '/api/public/inbound/job-email': typeof ApiPublicInboundJobEmailRoute
+  '/api/public/jobs/application-package': typeof ApiPublicJobsApplicationPackageRoute
   '/api/public/jobs/career-material': typeof ApiPublicJobsCareerMaterialRoute
   '/api/public/jobs/network-suggestions': typeof ApiPublicJobsNetworkSuggestionsRoute
   '/api/public/linkedin/worker': typeof ApiPublicLinkedinWorkerRoute
@@ -1431,6 +1451,7 @@ export interface FileRouteTypes {
     | '/api/cv/atomization-jobs'
     | '/api/cv/generations'
     | '/api/cv/propose-cv-atoms'
+    | '/api/internal/application-package-preflight'
     | '/api/internal/application-package-worker'
     | '/api/internal/cv-generation-worker'
     | '/api/internal/linkedin-import-worker'
@@ -1472,6 +1493,7 @@ export interface FileRouteTypes {
     | '/api/public/ai-integrations/claim'
     | '/api/public/cv/atomization-worker'
     | '/api/public/inbound/job-email'
+    | '/api/public/jobs/application-package'
     | '/api/public/jobs/career-material'
     | '/api/public/jobs/network-suggestions'
     | '/api/public/linkedin/worker'
@@ -1567,6 +1589,7 @@ export interface FileRouteTypes {
     | '/api/cv/atomization-jobs'
     | '/api/cv/generations'
     | '/api/cv/propose-cv-atoms'
+    | '/api/internal/application-package-preflight'
     | '/api/internal/application-package-worker'
     | '/api/internal/cv-generation-worker'
     | '/api/internal/linkedin-import-worker'
@@ -1608,6 +1631,7 @@ export interface FileRouteTypes {
     | '/api/public/ai-integrations/claim'
     | '/api/public/cv/atomization-worker'
     | '/api/public/inbound/job-email'
+    | '/api/public/jobs/application-package'
     | '/api/public/jobs/career-material'
     | '/api/public/jobs/network-suggestions'
     | '/api/public/linkedin/worker'
@@ -1708,6 +1732,7 @@ export interface FileRouteTypes {
     | '/api/cv/atomization-jobs'
     | '/api/cv/generations'
     | '/api/cv/propose-cv-atoms'
+    | '/api/internal/application-package-preflight'
     | '/api/internal/application-package-worker'
     | '/api/internal/cv-generation-worker'
     | '/api/internal/linkedin-import-worker'
@@ -1749,6 +1774,7 @@ export interface FileRouteTypes {
     | '/api/public/ai-integrations/claim'
     | '/api/public/cv/atomization-worker'
     | '/api/public/inbound/job-email'
+    | '/api/public/jobs/application-package'
     | '/api/public/jobs/career-material'
     | '/api/public/jobs/network-suggestions'
     | '/api/public/linkedin/worker'
@@ -1795,6 +1821,7 @@ export interface RootRouteChildren {
   ApiCvAtomizationJobsRoute: typeof ApiCvAtomizationJobsRouteWithChildren
   ApiCvGenerationsRoute: typeof ApiCvGenerationsRouteWithChildren
   ApiCvProposeCvAtomsRoute: typeof ApiCvProposeCvAtomsRoute
+  ApiInternalApplicationPackagePreflightRoute: typeof ApiInternalApplicationPackagePreflightRoute
   ApiInternalApplicationPackageWorkerRoute: typeof ApiInternalApplicationPackageWorkerRoute
   ApiInternalCvGenerationWorkerRoute: typeof ApiInternalCvGenerationWorkerRoute
   ApiInternalLinkedinImportWorkerRoute: typeof ApiInternalLinkedinImportWorkerRoute
@@ -1809,6 +1836,7 @@ export interface RootRouteChildren {
   ApiPublicAiIntegrationsClaimRoute: typeof ApiPublicAiIntegrationsClaimRoute
   ApiPublicCvAtomizationWorkerRoute: typeof ApiPublicCvAtomizationWorkerRoute
   ApiPublicInboundJobEmailRoute: typeof ApiPublicInboundJobEmailRoute
+  ApiPublicJobsApplicationPackageRoute: typeof ApiPublicJobsApplicationPackageRoute
   ApiPublicJobsCareerMaterialRoute: typeof ApiPublicJobsCareerMaterialRoute
   ApiPublicJobsNetworkSuggestionsRoute: typeof ApiPublicJobsNetworkSuggestionsRoute
   ApiPublicLinkedinWorkerRoute: typeof ApiPublicLinkedinWorkerRoute
@@ -2486,6 +2514,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCvProposeCvAtomsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/internal/application-package-preflight': {
+      id: '/api/internal/application-package-preflight'
+      path: '/api/internal/application-package-preflight'
+      fullPath: '/api/internal/application-package-preflight'
+      preLoaderRoute: typeof ApiInternalApplicationPackagePreflightRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/internal/application-package-worker': {
       id: '/api/internal/application-package-worker'
       path: '/api/internal/application-package-worker'
@@ -2687,6 +2722,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/inbound/job-email'
       fullPath: '/api/public/inbound/job-email'
       preLoaderRoute: typeof ApiPublicInboundJobEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/jobs/application-package': {
+      id: '/api/public/jobs/application-package'
+      path: '/api/public/jobs/application-package'
+      fullPath: '/api/public/jobs/application-package'
+      preLoaderRoute: typeof ApiPublicJobsApplicationPackageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/jobs/career-material': {
@@ -3112,6 +3154,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCvAtomizationJobsRoute: ApiCvAtomizationJobsRouteWithChildren,
   ApiCvGenerationsRoute: ApiCvGenerationsRouteWithChildren,
   ApiCvProposeCvAtomsRoute: ApiCvProposeCvAtomsRoute,
+  ApiInternalApplicationPackagePreflightRoute:
+    ApiInternalApplicationPackagePreflightRoute,
   ApiInternalApplicationPackageWorkerRoute:
     ApiInternalApplicationPackageWorkerRoute,
   ApiInternalCvGenerationWorkerRoute: ApiInternalCvGenerationWorkerRoute,
@@ -3129,6 +3173,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAiIntegrationsClaimRoute: ApiPublicAiIntegrationsClaimRoute,
   ApiPublicCvAtomizationWorkerRoute: ApiPublicCvAtomizationWorkerRoute,
   ApiPublicInboundJobEmailRoute: ApiPublicInboundJobEmailRoute,
+  ApiPublicJobsApplicationPackageRoute: ApiPublicJobsApplicationPackageRoute,
   ApiPublicJobsCareerMaterialRoute: ApiPublicJobsCareerMaterialRoute,
   ApiPublicJobsNetworkSuggestionsRoute: ApiPublicJobsNetworkSuggestionsRoute,
   ApiPublicLinkedinWorkerRoute: ApiPublicLinkedinWorkerRoute,

@@ -162,13 +162,13 @@
 - [ ] Codex kvitterer beviset for atomisk kjøring — venter på Codex
 - [x] 0018–0021 kjørt i produksjon 2. des 2026, én fil per kall, kontrollert etter hver; bryter av og arbeider ikke satt opp
 - [ ] 10 000-tegnsgrensen: deploy `generate-cover-letter` først, publiser siden rett etter, kontroller tre tilfeller
-- [ ] Renderer: driftssted og HTTPS-adresse — venter på Henrik/Codex
-- [ ] Arbeiderhemmelighet, base-URL og planlagt køkjøring — ved aktivering
+- [x] Renderer: HTTPS-adresse og hemmelighet lagt inn; syntetisk CV og brev bestått via appens klient (2. des)
+- [x] Arbeiderhemmelighet generert; arbeidet drives av siden (`packageAdvance`) med planlagt sikkerhetsnett; base-URL utgår
 - [ ] Betalte modelltester (generell CV, norsk pakke, engelsk pakke med revisjon), tak USD 10 godkjent 2. des — venter på databaseendringene og bekreftet modelltilgang
 - [ ] Før aktivering: modelltilgang, renderer (HTTPS + autentisering), arbeiderkjøring og Git-tilkobling bekreftet
 - [ ] Aktivering og røykprøve i produksjon
 - [ ] Git-synk: Henrik leser av Project settings → Git
 - [x] Codex kvitterte 2. des for 0018–0021 i produksjon (ingen avvik)
 - [ ] Git: Lovable og GitHub har delt historikk (GitHub mangler 19 Lovable-commits) — Codex avgjør og fletter; Lovables arbeid levert som endringsfil
-- [ ] Renderer: Codex velger driftssted og setter opp; venter på HTTPS-adresse og hemmelighet fra Codex; `/private/tmp` må gjøres konfigurerbar for Linux
+- [ ] Codex gjennomgår arbeiderstart, sikkerhetsnett og driftskontroll (leveransedokument del 11) før aktivering
 - [ ] Betalte modelltester (tak USD 10) isolert med lokal renderer — kjøres av Codex i isolert miljø

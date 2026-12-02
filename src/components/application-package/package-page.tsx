@@ -1,9 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
-import { packageAvailability, packageCommand } from "@/lib/application-package/package.functions";
+import {
+  packageAdvance,
+  packageAvailability,
+  packageCommand,
+} from "@/lib/application-package/package.functions";
 import type { ApplicationPackageView, PackageCommand } from "@/lib/application-package/contract";
 import { ApplicationPackageWorkspace } from "@/components/application-package/package-workspace";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -62,6 +66,24 @@ export function PackagePage({
     refetchIntervalInBackground: true,
     retry: false,
   });
+  // Siden driver arbeidet selv: ett steg per kall, og kallet holdes åpent til steget
+  // er ferdig. Planlagt jobb tar opp steg som blir liggende hvis siden lukkes.
+  const advancing = useRef(false);
+  const packageId = query.data?.id;
+  const waitingForWork = query.data?.status === "running" && !!query.data.activeRun;
+  const polledAt = query.dataUpdatedAt;
+  const token = session?.access_token;
+  const refetchPackage = query.refetch;
+  useEffect(() => {
+    if (!waitingForWork || !packageId || !token || advancing.current) return;
+    advancing.current = true;
+    void packageAdvance({ headers: { Authorization: `Bearer ${token}` }, data: { packageId } })
+      .then((r) => (r.worked ? refetchPackage() : undefined))
+      .catch(() => undefined)
+      .finally(() => {
+        advancing.current = false;
+      });
+  }, [waitingForWork, packageId, token, polledAt, refetchPackage]);
   async function onCommand(command: PackageCommand) {
     setBusy(true);
     setError(null);

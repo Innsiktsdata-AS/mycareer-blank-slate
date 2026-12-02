@@ -332,3 +332,37 @@ Codex har kontrollert produksjonsdatabasen og migrasjonsfilene uten avvik; migre
 - Renderer: Henrik har bestemt at Codex velger driftssted og setter den opp. Lovable legger inn `APPLICATION_PACKAGE_RENDERER_URL` og `APPLICATION_PACKAGE_RENDERER_SECRET` når Codex oppgir HTTPS-adresse og hemmelighet, og kjører så render-prøven fra appserveren. Kravene står i 9.2.
 - Git, advarsel: ved delt historikk skal Lovable normalt legge sitt arbeid på en gren `lovable-sync` (eller `lovable-sync-<tidspunkt>`) på GitHub. Ingen slik gren fantes på GitHub ved kontrollen i 9.1. Neste push til `main` på GitHub kan erstatte Lovables versjon med GitHubs, altså fjerne de nyere Lovable-endringene fra prosjektet. **Ingen bør pushe til GitHub `main` før delingen er løst.** Riktig løsning er å flette Lovables arbeid inn i `main` på GitHub; det forutsetter at arbeidet først finnes der (en `lovable-sync*`-gren eller en kopi hentet fra Lovable).
 - Git, avgjørelse: Henrik har bestemt at Codex avgjør metode og fletter. Lovable rører ikke historikken. Lovables arbeid etter `8cb5f680` leveres til Codex som samlet endringsfil (`lovable-main-etter-8cb5f680.patch`, uten commit-historikk), siden det ikke finnes noen `lovable-sync*`-gren på GitHub. Alternativt kan hele koden lastes ned fra Prosjektinnstillinger → Git → Last ned kodebase.
+
+## 11. Arbeiderstart, sikkerhetsnett og driftskontroll (2. des 2026)
+
+Gjort med `APPLICATION_PACKAGE_ENABLED` av og `APPLICATION_PACKAGE_PREVIEW_MODE` usatt. Ingen migrasjoner, ingen modellkall.
+
+### 11.1 Arbeiderstart og videreføring
+
+- Fjernet: videre-kallet til egen adresse (`worker-kick.server.ts`, `APPLICATION_PACKAGE_WORKER_BASE_URL`) og bruken av `EdgeRuntime.waitUntil`, som ikke finnes i appserverens Cloudflare-runtime.
+- Hovedvei: pakkesiden kaller `packageAdvance` (innlogget bruker). Ett steg per kall, og forespørselen holdes åpen til steget er ferdig. Kravet (`application_package_claim`) avgrenses til både pakke og bruker. Lease (5 min), fence og forsøksgrensen i databasen er uendret.
+- Ekstra vern: `keepAlive` registrerer steget med `waitUntil` fra `cloudflare:workers`, slik at det får fullføre i inntil ca. 30 sekunder om klienten kobler fra.
+- Sikkerhetsnett: `/api/public/jobs/application-package`, autentisert med den administrerte cron-hemmeligheten. Den tar bare køet arbeid eldre enn to minutter eller arbeid med utløpt lease, og gjør ingenting (ingen databasekontakt) når bryteren er av.
+- `/api/internal/application-package-worker` er beholdt som hemmelighetsbeskyttet driftsinngang (ett steg, åpen forespørsel).
+- Kjent begrensning: et steg som varer lenger enn ca. 30 sekunder etter at klienten har koblet fra (lukket side, eller planleggerens korte tidsgrense), kan bli avbrutt. Det bruker da ett av to forsøk og tas opp igjen etter lease-utløp. Ikke målt på publisert server med ekte modellkall.
+
+### 11.2 Funn: dokumentklienten virket ikke i Cloudflare-runtimen
+
+`renderPackageLayout` brukte `redirect: "error"`. Runtimen avviser den verdien, så hvert kall feilet før det nådde rendereren (virket bare på Node). Rettet til `redirect: "manual"`; et 3xx-svar stoppes fortsatt av `response.ok`.
+
+### 11.3 Driftskontroll (preflight)
+
+`POST /api/internal/application-package-preflight` med `x-worker-secret: APPLICATION_PACKAGE_WORKER_SECRET`. Faste, syntetiske CV- og brevdokumenter sendes gjennom `renderPackageLayout`. Ingen forespørselsdata leses, ingen modellkall, ingen databasekontakt. Svaret har bare sidetall, faste feilkoder og om bakgrunnsvernet finnes. Uten konfigurert hemmelighet: 503. Manglende eller feil hemmelighet: 401. GET: 405.
+
+`APPLICATION_PACKAGE_WORKER_SECRET` er generert i Lovable (64 tegn) og vises aldri.
+
+### 11.4 Bevis
+
+| Kontroll | Miljø | Resultat |
+| --- | --- | --- |
+| Preflight uten/feil hemmelighet | Produksjonsbygg i workerd (lokalt) | 401 / 401 |
+| Preflight med riktig hemmelighet | Produksjonsbygg i workerd (lokalt), ekte renderer | 200, CV 1 side, brev 1 side, `backgroundSupported: true` |
+| Samme før rettelsen i 11.2 | Produksjonsbygg i workerd (lokalt) | 502 `package_renderer_unavailable` |
+| Arbeider med bryter av | Produksjonsbygg i workerd (lokalt) | 503 `worker_not_configured` |
+| `bun run test` | Arbeidsmiljø | 753 tester bestått |
+| `generate-cover-letter` | Lovable Cloud | Deployet; uten innlogging 401. 10 000-grensen og `allow_truncated_input` er dekket av enhetstestene; ekte 422-svar er ikke prøvd fordi det krever innlogget bruker |

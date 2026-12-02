@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { timingSafeEqual } from "node:crypto";
 export const Route = createFileRoute("/api/internal/application-package-worker")({
   server: {
     handlers: {
@@ -9,9 +8,9 @@ export const Route = createFileRoute("/api/internal/application-package-worker")
         const expected = process.env.APPLICATION_PACKAGE_WORKER_SECRET;
         if (!expected || process.env.APPLICATION_PACKAGE_ENABLED !== "true")
           return Response.json({ error: "worker_not_configured" }, { status: 503 });
-        const given = Buffer.from(request.headers.get("x-worker-secret") ?? "");
-        const target = Buffer.from(expected);
-        if (given.length !== target.length || !timingSafeEqual(given, target))
+        const { workerSecretMatches } =
+          await import("@/lib/application-package/worker-secret.server");
+        if (!workerSecretMatches(request.headers.get("x-worker-secret"), expected))
           return Response.json({ error: "unauthorized" }, { status: 401 });
         let packageId: string | undefined;
         try {
@@ -30,12 +29,9 @@ export const Route = createFileRoute("/api/internal/application-package-worker")
             return Response.json({ error: "model_not_configured" }, { status: 503 });
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           const { runPackageStep } = await import("@/lib/application-package/worker.server");
-          const result = await runPackageStep(supabaseAdmin, { packageId });
-          if (result.worked && process.env.APPLICATION_PACKAGE_WORKER_BASE_URL) {
-            const { kickPackageWorker } =
-              await import("@/lib/application-package/worker-kick.server");
-            kickPackageWorker(process.env.APPLICATION_PACKAGE_WORKER_BASE_URL, expected, packageId);
-          }
+          // Forespørselen holdes åpen til steget er ferdig. Ingen videre-kall til egen adresse.
+          const { keepAlive } = await import("@/lib/application-package/background.server");
+          const result = await keepAlive(runPackageStep(supabaseAdmin, { packageId }));
           return Response.json(result, { headers: { "cache-control": "no-store" } });
         } catch {
           return Response.json({ error: "worker_failed" }, { status: 500 });

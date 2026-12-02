@@ -15,7 +15,9 @@ export async function renderPackageLayout(bytes: Uint8Array): Promise<number> {
   const hash = createHash("sha256").update(bytes).digest("hex");
   const response = await fetch(process.env.APPLICATION_PACKAGE_RENDERER_URL!, {
     method: "POST",
-    redirect: "error",
+    // Følger aldri omdirigering. Cloudflare-runtimen avviser redirect: "error"; "manual" gir
+    // et 3xx-svar som stoppes av response.ok under.
+    redirect: "manual",
     signal: AbortSignal.timeout(60000),
     headers: {
       "content-type": "application/json",

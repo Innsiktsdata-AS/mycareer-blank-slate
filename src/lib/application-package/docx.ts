@@ -35,7 +35,7 @@ const labels = {
 };
 /** Deterministic one-column OOXML. No model-built XML, external links, macros or hidden text. */
 export function buildPackageDocx(
-  intake: PackageIntake,
+  intake: Pick<PackageIntake, "contact" | "linkedin" | "language">,
   blocks: PackageBlock[],
   kind: "cv" | "letter",
 ): Uint8Array {
