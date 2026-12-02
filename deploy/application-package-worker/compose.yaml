@@ -1,0 +1,27 @@
+services:
+  worker:
+    build:
+      context: ../..
+      dockerfile: deploy/application-package-worker/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    pids_limit: 64
+    stop_grace_period: 190s
+    environment:
+      APPLICATION_PACKAGE_APP_URL: https://karrierenmin.no
+      APPLICATION_PACKAGE_CLIENT_ENABLED: "true"
+      APPLICATION_PACKAGE_WORKER_SECRET_FILE: /run/secrets/worker_secret
+    secrets:
+      - worker_secret
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
+secrets:
+  worker_secret:
+    file: ${WORKER_SECRET_FILE:?Set private worker secret file}
