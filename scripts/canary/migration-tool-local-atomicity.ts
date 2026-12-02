@@ -9,7 +9,8 @@ const P = "/dev-server/drizzle/pending-application-package/";
 const dir = "/tmp/migtest/m";
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir + "/meta", { recursive: true });
-const entries: any[] = [];
+const entries: { idx: number; version: string; when: number; tag: string; breakpoints: boolean }[] =
+  [];
 let when = 1796200000000;
 const writeJ = () =>
   fs.writeFileSync(
@@ -22,7 +23,7 @@ const add = (tag: string, sql: string) => {
   writeJ();
 };
 const drop = () => {
-  const e = entries.pop();
+  const e = entries.pop()!;
   fs.rmSync(`${dir}/${e.tag}.sql`);
   writeJ();
 };
@@ -34,11 +35,14 @@ const run = async () => {
   try {
     await migrate(drizzle(c), { migrationsFolder: dir });
     return { ok: true, ms: Date.now() - t };
-  } catch (e: any) {
+  } catch (e: unknown) {
     return {
       ok: false,
       ms: Date.now() - t,
-      msg: String(e?.cause?.message ?? e?.message).slice(0, 260),
+      msg: String(
+        (e as { cause?: { message?: string }; message?: string })?.cause?.message ??
+          (e as { message?: string })?.message,
+      ).slice(0, 260),
     };
   } finally {
     await c.end();
@@ -48,7 +52,8 @@ const state = async () =>
   one(
     `select (select count(*)::int from drizzle.__drizzle_migrations) journal_rows, (select count(*)::int from pg_tables where schemaname='public' and tablename like 'application_package%') pkg_tables, (select count(*)::int from pg_tables where schemaname='public' and tablename in ('a','b','x','_lovable_migration_probe_20261202')) stray, (select count(*)::int from information_schema.columns where table_schema='public' and table_name='cv_document_blocks') blocks_cols`,
   );
-const log = (n: string, r: any, s: any) => console.log(n, JSON.stringify(r), JSON.stringify(s));
+const log = (n: string, r: unknown, s: unknown) =>
+  console.log(n, JSON.stringify(r), JSON.stringify(s));
 
 add("0000_base", "CREATE TABLE public.keep (id integer);");
 log("L1 base", await run(), await state());
