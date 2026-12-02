@@ -169,6 +169,6 @@
 - [ ] Aktivering og røykprøve i produksjon
 - [ ] Git-synk: Henrik leser av Project settings → Git
 - [x] Codex kvitterte 2. des for 0018–0021 i produksjon (ingen avvik)
-- [ ] Git: Lovable og GitHub har delt historikk (GitHub mangler 19 Lovable-commits) — venter på avgjørelse om hvilken side som er fasit
+- [ ] Git: Lovable og GitHub har delt historikk (GitHub mangler 19 Lovable-commits) — Codex avgjør og fletter; Lovables arbeid levert som Git-bunt
 - [ ] Renderer: Codex velger driftssted og setter opp; venter på HTTPS-adresse og hemmelighet fra Codex; `/private/tmp` må gjøres konfigurerbar for Linux
 - [ ] Betalte modelltester (tak USD 10) isolert med lokal renderer — kjøres av Codex i isolert miljø
