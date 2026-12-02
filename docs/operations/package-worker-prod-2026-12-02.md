@@ -15,3 +15,12 @@ Verified locally after removing browser execution:755 ordinary tests, TypeScript
 Final offline integration run: 104 passed, 13 opt-in tests skipped. An additional isolated HTTPS lifecycle test passed: the exact persistent worker client processed the queue without a browser, restarted, and completed a CV with at most one active request. This uses the real local database/worker with synthetic model responses; it is not evidence of a production user job. Published appserver preflight from Prod returned 200 on 2 December. Full Mac reboot remains untested.
 
 Rollback: disable APPLICATION_PACKAGE_ENABLED and stop the worker container. Preserve all package data. Keep the old cron executor paused.
+
+
+## Security follow-up, 2 December
+
+User explicitly accepted the known DNS-rebinding risk in arbitrary job-ad URL import. Keep it recorded as an accepted exception, not a repaired vulnerability. The fail-closed DNS-error checks and authenticated import remain in place.
+
+Commit 5a734930: 785 ordinary tests and TypeScript passed independently. The exported production definitions and grants for migration 0023 passed 24 local role/ownership checks (users A and B, anon, service_role), including cross-user denials, own-user successes, unchanged lead rows, and rejected pre-granted signup tokens. Reproduce with `python3 scripts/test/test-security-rpc-ownership.py`. The harness uses an ephemeral database on isolated port 55322 and removes it after testing. The schema export omits foreign keys/checks/triggers; admin membership is false for these non-admin test identities. This verifies the RPC ownership gates and signup RLS, not every production invariant.
+
+Activation remains OFF pending a fresh code/deep scan after 5a734930 and the remaining published-runtime checks. Existing scan results dated before that commit do not validate these fixes.
