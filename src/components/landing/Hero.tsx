@@ -134,6 +134,22 @@ export function Hero() {
             </div>
           </div>
         </div>
+        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row lg:mt-4">
+          <Button
+            asChild
+            size="lg"
+            className="w-full bg-[var(--km-blue)] text-white hover:bg-[var(--km-blue-deep)] sm:w-auto"
+          >
+            <Link to="/employers">Sjekk mulige arbeidsgivere</Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            className="w-full bg-[var(--km-blue)] text-white hover:bg-[var(--km-blue-deep)] sm:w-auto"
+          >
+            <Link to="/markedsinnsikt">Sjekk behov for stillinger</Link>
+          </Button>
+        </div>
       </div>
     </section>
   );
