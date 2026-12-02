@@ -157,7 +157,9 @@
 - [x] Codex' kvittering 1. des: migrasjonsavstemming OK på fil- og testnivå
 - [x] Låsegrenser 5/60 s med egenkontroll i 0018–0021; nye hasher; prøvd på nytt lokalt (17 PASS, stopper uten transaksjon, lås feiler etter 5 s)
 - [x] Tilbakeføringsplan endret: slå av og stopp arbeideren først, data bevares
-- [ ] Codex kjører `test:package:sql` på nytt med låsevernet — venter på Codex
+- [x] Codex kjørte `test:package:sql` på nytt med låsevernet 2. des: 17 kontroller bestått
+- [x] Bevis for at migrasjonsverktøyet kjører hele filen atomisk med tidsgrensene aktive (kildekode, prøvefil i faktisk verktøy, lokal motorprøve) — 2. des
+- [ ] Codex kvitterer beviset for atomisk kjøring — venter på Codex
 - [ ] Kjøre 0018–0021 i produksjon, med kontroll av database, journal og filer etter hver
 - [ ] 10 000-tegnsgrensen: deploy `generate-cover-letter` først, publiser siden rett etter, kontroller tre tilfeller
 - [ ] Renderer: driftssted og HTTPS-adresse — venter på Henrik/Codex

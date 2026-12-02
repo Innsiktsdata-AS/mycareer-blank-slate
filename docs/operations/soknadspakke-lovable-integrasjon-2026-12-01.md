@@ -117,12 +117,45 @@ Kjøringen skjer med `lov_database--migration`, én fil per kall, med `name` lik
 
 **Observert i dette prosjektet:** `0013`–`0017` ble laget med verktøyet. Hver har journalpost med stigende `when`, snapshot med `prevId` lik forrige `id`, og rad i `drizzle.__drizzle_migrations`.
 
-**Ikke bekreftet:**
-- At fil-/journaltilbakerulling og databasetilbakerulling er én atomisk operasjon. De bør behandles som to. Lovable har ikke sett en feilet kjøring i dette prosjektet.
-- At hele filen går i én transaksjon på tvers av `--> statement-breakpoint`. I den lokale prøven ble hver fil kjørt i én `BEGIN … COMMIT`, så SQL-en tåler det.
-- Nøyaktig `lock_timeout` og `statement_timeout` i verktøyets økt før filen starter.
+**Bekreftet 2. des 2026 (etter Codex' krav om bevis utover egenkontrollen):**
 
-**Hvordan vilkåret «SET LOCAL i samme bekreftede transaksjon» er løst:** Lovable kan ikke se inn i verktøyets økt på forhånd. Derfor kontrollerer hver fil dette selv. `SET LOCAL` virker bare inne i en transaksjon; rett etterpå leser filen verdiene tilbake og avbryter med `application_package_migration_requires_transaction_timeouts` før noen endring hvis de ikke gjelder. Kjører verktøyet filen uten transaksjon, skjer altså ingenting i databasen. Kjører det i transaksjon, gjelder 5/60 sekunder for resten av filen. Prøvd lokalt i alle tre tilfeller (3.4).
+*a) Kildekoden til migrasjonsmotoren* (`drizzle-orm` 0.45.4, `pg-core/dialect.js` linje 60–71, og `migrator.js`): filen deles på `--> statement-breakpoint`; alle setningene og innsettingen i `drizzle.__drizzle_migrations` kjøres inne i ett og samme `session.transaction(...)`. Motoren har ingen `COMMIT` mellom setninger eller mellom fil og journalrad.
+
+*b) Det faktiske verktøyet mot produksjonsdatabasen, med en fil som feiler med vilje* (`scripts/canary/migration-tool-transaction-probe.sql`, fem setninger med fire skilletegn, kalt `migration_tool_transaction_probe`). Setning 1 setter `SET LOCAL` 5 s/60 s og lagrer transaksjons-ID-en. Setning 3 stopper hvis grensene eller ID-en er endret. Setning 4 oppretter en tom prøvetabell. Setning 5 feiler alltid og melder hva den ser. Svaret fra verktøyet:
+
+```
+probe_PASS_one_transaction_across_breakpoints lock=5s stmt=1min first_xid=8613387 now_xid=8613387 probe_table_visible=t
+Failed query: (setning 5) … The migration file and journal entry were rolled back, so nothing was applied and no files remain.
+```
+
+| Spørsmål | Observert |
+|---|---|
+| Samme transaksjon på tvers av skilletegnene | Ja: samme transaksjons-ID (8613387) i setning 1 og 5 |
+| Tidsgrensene aktive senere i filen | Ja: `lock_timeout` 5 s og `statement_timeout` 60 s lest i setning 5, fire skilletegn etter `SET LOCAL` |
+| Tidligere setninger rulles tilbake når en senere feiler | Ja: prøvetabellen var synlig i setning 5 og finnes ikke etterpå (`to_regclass` = tom) |
+| Journalrad i databasen ved feil | Ingen: fortsatt 18 rader, nyeste `1796127343153` (`0017`) |
+| Fil og journal i prosjektet ved feil | Ingen ny `.sql`, ingen ny snapshot, `_journal.json` har fortsatt 18 poster |
+| Pakkeobjekter i produksjon | Fortsatt 0; hashene i 3.1 uendret |
+
+Samme prøvefil kjørt setning for setning uten transaksjon (lokalt) stopper i setning 3 med `probe_FAIL_not_one_transaction lock=0 stmt=0 first_xid=<NULL>`, før prøvetabellen opprettes. Prøven skiller altså de to tilfellene.
+
+*c) Motoren lokalt med de virkelige filene* (`scripts/canary/migration-tool-local-atomicity.ts`, Postgres 17.12, Drizzles migrator 0.45.4, fixturen fra 3.4):
+
+| Lokal prøve | Resultat |
+|---|---|
+| Fil med tre setninger der den tredje feiler | Feil; tabellene fra setning 1 og 2 finnes ikke; ingen journalrad |
+| `0018` (25 setninger) pluss en siste setning som feiler | Feil; 0 pakketabeller, `cv_document_blocks` har uendret 12 kolonner, ingen journalrad |
+| `0018` mens en annen økt holder `ACCESS EXCLUSIVE` på `cv_document_blocks` | «canceling statement due to lock timeout» etter 5 026 ms; 0 pakketabeller, ingen journalrad |
+| `0018`–`0021`, én fil per kjøring | Alle anvendt; 6 tabeller, én journalrad per fil; `storage` 7, `queue` 5, `fact` 3, `document` 2 PASS (17) |
+
+**Avgrensning og gjenstående usikkerhet:**
+- Atomisitet for selve `0018`–`0021` er vist med motoren lokalt (c) og med verktøyet på en prøvefil i produksjon (b), ikke ved å la de virkelige filene feile i produksjon.
+- Fil-/journaltilbakerullingen i prosjektet og databasetilbakerullingen er to operasjoner. I prøven stemte begge. Kontrollen etter hver fil beholdes.
+- Verktøyet endret `drizzle.config.ts` (`process.env.X` → `process.env["X"]`, samme betydning) og satte ikke den endringen tilbake ved feil. Den er beholdt.
+- Motoren kjører alle ventende filer i én transaksjon. Derfor legges og kjøres én fil per kall.
+- Standardgrensene i verktøyets økt før `SET LOCAL` er ikke lest. Filene setter dem selv, og prøven viser at de gjelder.
+
+**Egenkontrollen øverst i hver fil** beholdes som ekstra vern, ikke som bevis: skulle verktøyet en gang kjøre uten transaksjon, stopper filen før første endring.
 
 **Kontroll etter hver fil (før neste):** filen finnes med forventet navn og uendret SHA-256; journalpost og snapshot finnes; raden finnes i `drizzle.__drizzle_migrations`; forventede objekter finnes i databasen. Avvik stopper kjøringen.
 
@@ -223,6 +256,7 @@ Integrer kode (gjort) → ren installasjon (gjort) → migrasjonsavstemming (det
 |---|---|---|
 | Migrasjonsavstemming | OK på fil- og testnivå. Ventemappen beholdes til kontrollert registrering og kjøring. Database, journal og filer kontrolleres etter hver migrasjon | Kontrollen står i 3.2 |
 | Låsegrenser 5/60 s | Ja, forutsatt samme bekreftede transaksjon | Innført med egenkontroll; nye hasher (3.1), ny prøve (3.4) |
+| Atomisk kjøring med tidsgrenser (Codex 2. des) | Må dokumenteres eller testes med faktisk verktøy; egenkontrollen er ikke bevis; kontroll etter hver fil beholdes | Vist 2. des med kildekode, prøvefil i faktisk verktøy og lokal motorprøve (3.2). Ingenting endret i produksjon |
 | Fremmednøkkel til `auth.users` | Beholdes | Uendret |
 | Tilbakeføring | Slå av og stopp arbeideren først, data bevart; sletting er ikke normal tilbakeføring | 3.5 revidert |
 | 10 000-tegnsgrensen | Klient og server testes og publiseres koordinert | Rekkefølge og kontroll i kap. 1 |
@@ -239,7 +273,7 @@ Alle fire må være bekreftet før `APPLICATION_PACKAGE_ENABLED` settes på:
 
 ### Gjenstår fra Codex/Henrik
 
-1. Ny kjøring av `test:package:sql` med revisjon 2-filene (bare låsevernet er nytt).
+1. Ny kjøring av `test:package:sql` med revisjon 2-filene — bestått hos Codex 2. des (17 kontroller, én transaksjon per fil). Codex' kvittering på beviset i 3.2 gjenstår før produksjonskjøring.
 2. Rendererens adresse og driftssted.
 3. Henriks ja til kostnadstaket på USD 10 — mottatt 2. des 2026.
 4. Hva Git-panelet viser.
