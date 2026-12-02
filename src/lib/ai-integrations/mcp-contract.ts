@@ -5,7 +5,7 @@
 // Gemini, Grok og Microsoft Copilot. Ingen leverandør har egne verktøy,
 // egne felter eller egne rettigheter.
 //
-// HVA FRA `@modelcontextprotocol/sdk@1.30.0` SOM FAKTISK BRUKES:
+// HVA FRA `@modelcontextprotocol/sdk@1.32.2` SOM FAKTISK BRUKES:
 // Zod-skjemaene under er i kjørebanen for hver eneste forespørsel:
 //   - `JSONRPCRequestSchema`      — validerer request-konvolutten
 //   - `JSONRPCNotificationSchema` — validerer notifikasjonskonvolutten
