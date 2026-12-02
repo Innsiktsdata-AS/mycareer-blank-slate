@@ -73,6 +73,12 @@ export async function runPackagePreflight() {
     previewMode: process.env.APPLICATION_PACKAGE_PREVIEW_MODE === "true",
   };
 }
+/**
+ * Eksplisitt måling av hvor lenge en åpen, ikke-strømmet forespørsel får leve på
+ * appserveren. Fast varighet, ingen dokumenttjeneste, ingen modellkall, ingen database.
+ */
+export const HOLD_MODE = "hold135";
+export const HOLD_MS = 135_000;
 const noStore = { "cache-control": "no-store" };
 /** Hemmeligheten kontrolleres før alt annet; uten konfigurert hemmelighet er kontrollen stengt. */
 export async function handlePackagePreflight(request: Request): Promise<Response> {
@@ -81,6 +87,17 @@ export async function handlePackagePreflight(request: Request): Promise<Response
     return Response.json({ error: "preflight_not_configured" }, { status: 503, headers: noStore });
   if (!workerSecretMatches(request.headers.get("x-worker-secret"), expected))
     return Response.json({ error: "unauthorized" }, { status: 401, headers: noStore });
+  const mode = new URL(request.url).searchParams.get("mode");
+  if (mode === HOLD_MODE) {
+    const started = Date.now();
+    await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
+    return Response.json(
+      { ok: true, mode: HOLD_MODE, heldMs: Date.now() - started },
+      { status: 200, headers: noStore },
+    );
+  }
+  if (mode !== null)
+    return Response.json({ error: "unknown_mode" }, { status: 400, headers: noStore });
   const result = await runPackagePreflight();
   return Response.json(result, { status: result.ok ? 200 : 502, headers: noStore });
 }

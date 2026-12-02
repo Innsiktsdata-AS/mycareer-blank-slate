@@ -3,9 +3,9 @@ import { workerSecretMatches } from "../application-package/worker-secret.server
 import { keepAlive, backgroundSupported } from "../application-package/background.server";
 import { handlePackagePreflight } from "../application-package/preflight.server";
 
-const call = (secret?: string) =>
+const call = (secret?: string, query = "") =>
   handlePackagePreflight(
-    new Request("https://app.invalid/api/internal/application-package-preflight", {
+    new Request("https://app.invalid/api/internal/application-package-preflight" + query, {
       method: "POST",
       headers: secret === undefined ? {} : { "x-worker-secret": secret },
     }),
@@ -83,4 +83,28 @@ test("keepAlive returns the work's own result where no platform hook exists", as
   expect(await backgroundSupported()).toBe(false);
   expect(await keepAlive(Promise.resolve(7))).toBe(7);
   await expect(keepAlive(Promise.reject(new Error("x")))).rejects.toThrow("x");
+});
+
+test("hold mode needs the secret, waits the fixed 135 s and touches nothing else", async () => {
+  expect((await call("wrong", "?mode=hold135")).status).toBe(401);
+  expect((await call(SECRET, "?mode=hold10")).status).toBe(400);
+  vi.useFakeTimers();
+  try {
+    let settled = false;
+    const pending = call(SECRET, "?mode=hold135&seconds=1").then((res) => {
+      settled = true;
+      return res;
+    });
+    await vi.advanceTimersByTimeAsync(134_000);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    const res = await pending;
+    const text = await res.text();
+    expect(res.status).toBe(200);
+    expect(JSON.parse(text)).toEqual({ ok: true, mode: "hold135", heldMs: 135_000 });
+    expect(text).not.toContain(SECRET);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(fetchMock).not.toHaveBeenCalled();
 });
