@@ -38,3 +38,5 @@
 - A database function that takes a user id from the caller and is executable by signed-in users must reject a signed-in caller whose `auth.uid()` differs (service calls pass) — a parameter is not proof of identity.
 - Shared employer rows (`companies` scores, notes, research log) are written only by the employer analysis, never from a per-user flow fed by user-supplied text; per-user flows write `user_company_ratings` only.
 - Access tokens come from `generateAccessToken` (`src/lib/access-token.ts`), with no non-cryptographic fallback.
+- User text placed in a PostgREST filter string (`.or()`, `.filter()`) goes through `quoteFilterValue`/`containsPattern` (`src/lib/postgrest-filter.ts`) — raw text can add its own conditions.
+- Shared posting rows (`opportunity_requirement_atoms`) are read-only for clients and written only by the service; on `user_opportunities` clients may only update `status`/`updated_at` and never insert — the link to a shared posting is set by the system, not the caller.

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeDomain } from "@/lib/normalize-domain";
+import { containsPattern } from "@/lib/postgrest-filter";
 
 export type DimensionEntry = {
   name: string;
@@ -61,10 +62,10 @@ export const listReports = createServerFn({ method: "GET" })
       .from("employer_reports")
       .select(SELECT_COLS, { count: "exact" });
 
-    if (data.search.trim()) {
-      const s = data.search.trim().replace(/[%_]/g, "");
+    const pattern = containsPattern(data.search);
+    if (pattern) {
       q = q.or(
-        `company_name.ilike.%${s}%,company_domain.ilike.%${s}%`
+        `company_name.ilike.${pattern},company_domain.ilike.${pattern}`
       );
     }
     if (data.country.trim()) q = q.eq("branch_country", data.country.trim());
