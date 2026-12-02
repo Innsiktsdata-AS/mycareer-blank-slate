@@ -366,3 +366,20 @@ Gjort med `APPLICATION_PACKAGE_ENABLED` av og `APPLICATION_PACKAGE_PREVIEW_MODE`
 | Arbeider med bryter av | Produksjonsbygg i workerd (lokalt) | 503 `worker_not_configured` |
 | `bun run test` | Arbeidsmiljø | 753 tester bestått |
 | `generate-cover-letter` | Lovable Cloud | Deployet; uten innlogging 401. 10 000-grensen og `allow_truncated_input` er dekket av enhetstestene; ekte 422-svar er ikke prøvd fordi det krever innlogget bruker |
+
+### 11.5 Publisert appserver (2. des 2026, ca. 18:55 UTC, commit `ddcf3862`)
+
+Publisert til karrierenmin.no med bryteren av.
+
+| Kontroll | Resultat |
+| --- | --- |
+| Preflight GET | 405 |
+| Preflight uten / med feil hemmelighet | 401 / 401 |
+| Preflight med riktig hemmelighet, 7 kjøringer | 6 bestått (CV 1 side, brev 1 side, 2–4 s). Første kjøring: CV bestått, brev `package_renderer_unavailable` |
+| `backgroundSupported` | `true` |
+| Arbeider med bryter av | 503 `worker_not_configured` |
+| Sikkerhetsnett uten cron-hemmelighet | 401 |
+
+Den ene brevfeilen i første kjøring er ikke forklart; rendererens logg rundt tidspunktet bør kontrolleres av Codex.
+
+Planlagt jobb `application-package-safety-net-5min` (`*/5 * * * *` → `/api/public/jobs/application-package`) er opprettet. Med bryteren av svarer den `disabled` uten databasekontakt.
