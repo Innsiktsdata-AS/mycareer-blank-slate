@@ -11,7 +11,10 @@ const preflight = mode === "--preflight" || mode === "--hold135";
 if (!preflight && process.env.APPLICATION_PACKAGE_CLIENT_ENABLED !== "true")
   throw new Error("worker_client_not_enabled");
 let stopping = false;
-for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { stopping = true; });
+for (const signal of ["SIGTERM", "SIGINT"])
+  process.on(signal, () => {
+    stopping = true;
+  });
 
 async function call(path) {
   const response = await fetch(new URL(path, base), {
@@ -24,14 +27,20 @@ async function call(path) {
   const text = await response.text();
   if (text.length > 65536) throw new Error("response_too_large");
   let body;
-  try { body = JSON.parse(text); } catch { body = {}; }
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = {};
+  }
   // Never log the response body: a worker response may contain identifiers.
   return { status: response.status, body };
 }
 
 if (preflight) {
   const started = Date.now();
-  const { status, body } = await call(`/api/internal/application-package-preflight${mode === "--hold135" ? "?mode=hold135" : ""}`);
+  const { status, body } = await call(
+    `/api/internal/application-package-preflight${mode === "--hold135" ? "?mode=hold135" : ""}`,
+  );
   const ok = status === 200 && body.ok === true;
   console.log(JSON.stringify({ status, ok, elapsedMs: Date.now() - started }));
   if (!ok) process.exitCode = 1;
@@ -44,7 +53,9 @@ if (preflight) {
       console.log(JSON.stringify({ time: new Date().toISOString(), status, worked }));
       delay = worked ? 500 : status === 200 ? 15000 : 60000;
     } catch {
-      console.error(JSON.stringify({ time: new Date().toISOString(), error: "worker_request_failed" }));
+      console.error(
+        JSON.stringify({ time: new Date().toISOString(), error: "worker_request_failed" }),
+      );
       delay = 60000;
     }
     if (!stopping) await sleep(delay);
