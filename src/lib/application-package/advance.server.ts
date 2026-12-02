@@ -1,6 +1,8 @@
 import { keepAlive } from "./background.server";
 /** Ett steg for én brukers pakke. Returnerer bare om noe ble gjort, aldri innhold. */
 export async function advanceOwnPackage(userId: string, packageId: string) {
+  const { isModelRuntimeConfigured } = await import("@/lib/ai-model/model.server");
+  if (!(await isModelRuntimeConfigured())) return { worked: false };
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { runPackageStep } = await import("./worker.server");
   try {
