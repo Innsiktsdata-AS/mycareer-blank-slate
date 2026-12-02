@@ -11,6 +11,7 @@ import {
   finishRun,
   insertRunItems,
   patchRunMeta,
+  postStepsDue,
   refreshLatestRegnskapMV,
   releaseClaim,
   releaseRegnskapSyncLock,
@@ -24,7 +25,7 @@ import {
   withClient,
   writeFinalStatus,
 } from "./db.ts";
-import { OBSERVE_VARIANTS, warmupSearch } from "./warmup.ts";
+import { warmupSearch } from "./warmup.ts";
 import { StageError, tagStage } from "./_stage.ts";
 
 export type RunSyncInput = {
@@ -66,6 +67,9 @@ export type RunSyncResult = {
   items: RunSyncItem[];
 };
 
+/** Minste avstand mellom tunge etterarbeid (MV-refresh, ANALYZE, warmup). */
+export const POST_STEPS_MIN_INTERVAL_HOURS = 24;
+
 export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
   const t0 = Date.now();
   const mode = input.mode;
@@ -103,8 +107,7 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
       withClient(async (c) => {
         let lockAcquired = false;
         if (!dryRun) {
-          lockAcquired = await tagStage("acquire_lock", () =>
-            tryAcquireRegnskapSyncLock(c));
+          lockAcquired = await tagStage("acquire_lock", () => tryAcquireRegnskapSyncLock(c));
           if (!lockAcquired) {
             result.stoppedReason = "already_running";
             result.durationMs = Date.now() - t0;
@@ -117,7 +120,8 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                 timeBudgetMs,
                 rps,
                 meta,
-              }));
+              }),
+            );
             runId = skippedRunId;
             await tagStage("finish_run", () =>
               finishRun(c, {
@@ -140,7 +144,8 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                   includePdfYears,
                   candidateCount: 0,
                 },
-              }));
+              }),
+            );
             result.runId = runId;
             return result;
           }
@@ -148,7 +153,8 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
 
         try {
           const candidates = await tagStage("select_candidates", () =>
-            selectCandidates(c, mode, limit, staleDays, input.orgnrs));
+            selectCandidates(c, mode, limit, staleDays, input.orgnrs),
+          );
           if (candidates.length === 0) {
             result.durationMs = Date.now() - t0;
             if (!dryRun) {
@@ -161,7 +167,8 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                   timeBudgetMs,
                   rps,
                   meta,
-                }));
+                }),
+              );
               await tagStage("finish_run", () =>
                 finishRun(c, {
                   runId: runId!,
@@ -183,15 +190,15 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                     includePdfYears,
                     candidateCount: 0,
                   },
-                }));
+                }),
+              );
               result.runId = runId;
             }
             return result;
           }
 
           if (!dryRun) {
-            await tagStage("ensure_status", () =>
-              ensureStatusRows(c, candidates));
+            await tagStage("ensure_status", () => ensureStatusRows(c, candidates));
           }
 
           let claimed: ClaimedOrg[];
@@ -201,8 +208,7 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
               prevStatus: null,
             }));
           } else {
-            claimed = await tagStage("claim", () =>
-              claimOrgs(c, candidates, limit, mode));
+            claimed = await tagStage("claim", () => claimOrgs(c, candidates, limit, mode));
           }
           result.selected = claimed.length;
 
@@ -216,7 +222,8 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                 timeBudgetMs,
                 rps,
                 meta,
-              }));
+              }),
+            );
             result.runId = runId;
           }
 
@@ -231,19 +238,14 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
               result.status = "partial";
               if (!dryRun) {
                 for (let j = i; j < claimed.length; j++) {
-                  await releaseClaim(
-                    c,
-                    claimed[j].organisasjonsnummer,
-                    claimed[j].prevStatus,
-                  );
+                  await releaseClaim(c, claimed[j].organisasjonsnummer, claimed[j].prevStatus);
                   result.skipped++;
                 }
               }
               break;
             }
 
-            const fetchRes = await tagStage("brreg_fetch", () =>
-              fetchRegnskap(orgnr, limiter));
+            const fetchRes = await tagStage("brreg_fetch", () => fetchRegnskap(orgnr, limiter));
             result.http429 += fetchRes.http429;
             result.http503 += fetchRes.http503;
             result.retries += Math.max(0, fetchRes.attempts - 1);
@@ -258,14 +260,10 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
             const httpStatus = (fetchRes as any).status ?? null;
 
             if (fetchRes.kind === "ok") {
-              normalized = fetchRes.data.map((rr) =>
-                regnskapRad(orgnr, rr)
-              );
-              const yrs = normalized.map((r) =>
-                r.regnskapsaar
-              ).filter((y): y is number =>
-                y !== null
-              );
+              normalized = fetchRes.data.map((rr) => regnskapRad(orgnr, rr));
+              const yrs = normalized
+                .map((r) => r.regnskapsaar)
+                .filter((y): y is number => y !== null);
               latestAar = yrs.length ? Math.max(...yrs) : null;
               recordsFunnet = normalized.length;
               finalStatus = "ok";
@@ -285,22 +283,15 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
             }
 
             if (finalStatus === "retry" && httpStatus === 500) {
-              const unsupportedReason =
-                await unsupportedRegnskapApiReasonForOrg(c, orgnr);
+              const unsupportedReason = await unsupportedRegnskapApiReasonForOrg(c, orgnr);
               if (unsupportedReason) {
                 finalStatus = "unsupported_regnskap_api";
-                lastError = [lastError ?? "http 500", unsupportedReason].join(
-                  "; ",
-                );
+                lastError = [lastError ?? "http 500", unsupportedReason].join("; ");
               }
             }
 
-            if (
-              includePdfYears &&
-              (finalStatus === "ok" || finalStatus === "no_regnskap")
-            ) {
-              const pdf = await tagStage("brreg_fetch", () =>
-                fetchPdfYears(orgnr, limiter));
+            if (includePdfYears && (finalStatus === "ok" || finalStatus === "no_regnskap")) {
+              const pdf = await tagStage("brreg_fetch", () => fetchPdfYears(orgnr, limiter));
               if (pdf.kind === "ok") {
                 pdfYears = pdf.years;
               } else if (pdf.kind === "none") {
@@ -337,9 +328,7 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
             if (finalStatus === "ok") {
               result.withRegnskap++;
               result.recordsLagret += recordsFunnet;
-            } else if (
-              finalStatus === "no_regnskap" || finalStatus === "not_found"
-            ) {
+            } else if (finalStatus === "no_regnskap" || finalStatus === "not_found") {
               result.noRegnskap++;
             } else result.failed++;
 
@@ -353,8 +342,10 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
             });
 
             if (!dryRun && runId !== null) {
-              const isOk = finalStatus === "ok" ||
-                finalStatus === "no_regnskap" || finalStatus === "not_found";
+              const isOk =
+                finalStatus === "ok" ||
+                finalStatus === "no_regnskap" ||
+                finalStatus === "not_found";
               if (!isOk || sampleOk(orgnr)) {
                 runItems.push({
                   runId,
@@ -371,16 +362,13 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
 
           if (!dryRun && runId !== null) {
             try {
-              await tagStage("insert_run_items", () =>
-                insertRunItems(c, runItems));
+              await tagStage("insert_run_items", () => insertRunItems(c, runItems));
             } catch (e) {
               lastErr = e instanceof Error ? e.message : String(e);
             }
             result.durationMs = Date.now() - t0;
             const runStatus =
-              (result.stoppedReason !== "done" || result.failed > 0)
-                ? "partial"
-                : "ok";
+              result.stoppedReason !== "done" || result.failed > 0 ? "partial" : "ok";
             await tagStage("finish_run", () =>
               finishRun(c, {
                 runId: runId!,
@@ -402,12 +390,16 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                   includePdfYears,
                   candidateCount: candidates.length,
                 },
-              }));
+              }),
+            );
             result.status = runStatus;
 
             // ===== M5.4 post-batch: refresh MV, ANALYZE, warmup. Aldri throw, aldri
             // endre run.status. Resultatene patches inn i meta etter finishRun. =====
-            if (result.checked > 0) {
+            // Kostnadskontroll: full MV-refresh + ANALYZE + warmup er tungt (ca. 50 s
+            // disk-I/O) og kjøres derfor høyst én gang per POST_STEPS_MIN_INTERVAL_HOURS,
+            // ikke etter hver 15-minutters batch. Bransje-observasjonene er fjernet.
+            if (result.checked > 0 && (await postStepsDue(c, POST_STEPS_MIN_INTERVAL_HOURS))) {
               const post: Record<string, unknown> = {};
               try {
                 const refreshMv = await refreshLatestRegnskapMV(c);
@@ -443,20 +435,6 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
                   error: e instanceof Error ? e.message : String(e),
                 };
               }
-              // Observasjon: bransje-varianter. Påvirker IKKE run-status.
-              try {
-                const observe = await warmupSearch(c, {
-                  variants: OBSERVE_VARIANTS,
-                  perQueryTimeoutMs: 8000,
-                  totalBudgetMs: 30000,
-                });
-                post.observe = observe;
-              } catch (e) {
-                post.observe = {
-                  ok: false,
-                  error: e instanceof Error ? e.message : String(e),
-                };
-              }
               try {
                 await patchRunMeta(c, runId!, { post });
               } catch (e) {
@@ -474,8 +452,7 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
         } finally {
           if (lockAcquired) {
             try {
-              await tagStage("release_lock", () =>
-                releaseRegnskapSyncLock(c));
+              await tagStage("release_lock", () => releaseRegnskapSyncLock(c));
             } catch (e) {
               console.error(
                 "[runner] releaseRegnskapSyncLock failed:",
@@ -484,7 +461,8 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
             }
           }
         }
-      }));
+      }),
+    );
   } catch (e) {
     result.stoppedReason = "error";
     result.status = "failed";
@@ -492,32 +470,30 @@ export async function runSync(input: RunSyncInput): Promise<RunSyncResult> {
     // Marker run som failed hvis vi rakk å starte den
     if (runId !== null) {
       try {
-        await tagStage(
-          "finish_run_failed",
-          () =>
-            withClient(async (c2) =>
-              finishRun(c2, {
-                runId: runId!,
-                status: "failed",
-                durationMs: result.durationMs,
-                selected: result.selected,
-                checked: result.checked,
-                withRegnskap: result.withRegnskap,
-                noRegnskap: result.noRegnskap,
-                failed: result.failed,
-                skipped: result.skipped,
-                recordsLagret: result.recordsLagret,
-                http429: result.http429,
-                http503: result.http503,
-                retries: result.retries,
-                lastError: e instanceof Error ? e.message : String(e),
-                extraMeta: {
-                  stoppedReason: "error",
-                  includePdfYears,
-                  candidateCount: 0,
-                },
-              })
-            ),
+        await tagStage("finish_run_failed", () =>
+          withClient(async (c2) =>
+            finishRun(c2, {
+              runId: runId!,
+              status: "failed",
+              durationMs: result.durationMs,
+              selected: result.selected,
+              checked: result.checked,
+              withRegnskap: result.withRegnskap,
+              noRegnskap: result.noRegnskap,
+              failed: result.failed,
+              skipped: result.skipped,
+              recordsLagret: result.recordsLagret,
+              http429: result.http429,
+              http503: result.http503,
+              retries: result.retries,
+              lastError: e instanceof Error ? e.message : String(e),
+              extraMeta: {
+                stoppedReason: "error",
+                includePdfYears,
+                candidateCount: 0,
+              },
+            }),
+          ),
         );
       } catch (finishErr) {
         console.error("[runner] finishRun failed after exception:", finishErr);

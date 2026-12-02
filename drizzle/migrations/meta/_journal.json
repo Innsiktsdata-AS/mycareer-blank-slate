@@ -96,29 +96,64 @@
     {
       "idx": 13,
       "version": "7",
-      "when": 1795442327809,
-      "tag": "0013_application_packages",
+      "when": 1795983867447,
+      "tag": "0013_regnskap_sync_candidate_indexes",
       "breakpoints": true
     },
     {
       "idx": 14,
       "version": "7",
-      "when": 1795516011551,
-      "tag": "0014_application_package_dialog",
+      "when": 1796125965563,
+      "tag": "0014_enheter_browse_order_index",
       "breakpoints": true
     },
     {
       "idx": 15,
       "version": "7",
-      "when": 1795523537387,
-      "tag": "0015_application_package_review_headroom",
+      "when": 1796126729513,
+      "tag": "0015_nav_sync_bulk_helpers",
       "breakpoints": true
     },
     {
       "idx": 16,
       "version": "7",
-      "when": 1796137200000,
-      "tag": "0016_application_package_fact_selection",
+      "when": 1796127287529,
+      "tag": "0016_admin_sync_stats_snapshot",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796127343153,
+      "tag": "0017_admin_sync_stats_median_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796210492362,
+      "tag": "0018_application_packages",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796210588853,
+      "tag": "0019_application_package_dialog",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796210627160,
+      "tag": "0020_application_package_review_headroom",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796210695805,
+      "tag": "0021_application_package_fact_selection",
       "breakpoints": true
     }
   ]

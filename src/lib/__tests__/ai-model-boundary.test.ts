@@ -13,7 +13,7 @@ const CLAUDE_CLIENT = "../../../supabase/functions/_shared/claude/client.ts";
 const CONSUMERS = [
   "src/lib/occupation-suggest.functions.ts",
   "src/lib/network-suggestions/runner.server.ts",
-  "src/routes/api/public/jobs/network-suggestions.ts",
+  "src/lib/network-suggestions/worker.server.ts",
 ];
 
 vi.mock("../../../supabase/functions/_shared/claude/client.ts", () => ({

@@ -3,6 +3,11 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, statfsSync } from "
 import { homedir } from "node:os";
 import { resolve, join } from "node:path";
 import { randomBytes } from "node:crypto";
+import {
+  APPLICATION_PACKAGE_MIGRATIONS,
+  applicationPackageMigrationPath,
+  readApplicationPackageMigration,
+} from "../application-package-migrations.mjs";
 
 const folder = resolve(
   process.env.KARRIERENMIN_PACKAGE_TEST_DIR ??
@@ -94,10 +99,7 @@ const sql = (query) =>
 if (sql("SELECT to_regclass('public.application_packages') IS NULL;").trim() === "t") {
   const files = [
     "tests/fixtures/application-package-legacy-schema.sql",
-    "drizzle/migrations/0013_application_packages.sql",
-    "drizzle/migrations/0014_application_package_dialog.sql",
-    "drizzle/migrations/0015_application_package_review_headroom.sql",
-    "drizzle/migrations/0016_application_package_fact_selection.sql",
+    ...APPLICATION_PACKAGE_MIGRATIONS.map(applicationPackageMigrationPath),
   ];
   sql(
     "BEGIN;\n" +
@@ -108,7 +110,7 @@ if (sql("SELECT to_regclass('public.application_packages') IS NULL;").trim() ===
 // This function-only migration is idempotent and upgrades an existing local fixture.
 sql(
   "BEGIN;" +
-    readFileSync("drizzle/migrations/0016_application_package_fact_selection.sql", "utf8") +
+    readApplicationPackageMigration("0021_application_package_fact_selection.sql") +
     "COMMIT; NOTIFY pgrst, 'reload schema';",
 );
 const settingsFile = join(folder, "package-runtime.json");

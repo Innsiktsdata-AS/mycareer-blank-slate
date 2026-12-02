@@ -4,10 +4,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
-import {
-  getNavSyncStatus,
-  type NavSyncRunRow,
-} from "@/lib/nav-sync.functions";
+import { getNavSyncStatus, type NavSyncRunRow } from "@/lib/nav-sync.functions";
 import {
   getCareerjetSyncStatus,
   triggerCareerjetSync,
@@ -34,10 +31,7 @@ export const Route = createFileRoute("/_authenticated/admin/sync")({
     return { tab };
   },
   head: () => ({
-    meta: [
-      { title: "Admin · Sync — Karrierenmin" },
-      { name: "robots", content: "noindex" },
-    ],
+    meta: [{ title: "Admin · Sync — Karrierenmin" }, { name: "robots", content: "noindex" }],
   }),
   component: AdminSync,
 });
@@ -47,7 +41,11 @@ const UNFINISHED_STALE_MS = 60 * 60 * 1000;
 
 function fmt(dt: string | null): string {
   if (!dt) return "—";
-  try { return new Date(dt).toLocaleString("no-NO"); } catch { return dt; }
+  try {
+    return new Date(dt).toLocaleString("no-NO");
+  } catch {
+    return dt;
+  }
 }
 function fmtMs(ms: number | null): string {
   if (ms == null) return "—";
@@ -66,7 +64,9 @@ function AdminSync() {
       <main className="flex-1 mx-auto max-w-7xl w-full px-4 sm:px-6 py-10">
         <h1 className="text-2xl font-bold text-foreground">Sync-admin</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Read-only oversikt over kildesyncer (NAV, Careerjet) og datainntak. Ingen muterende handlinger her.
+          Read-only oversikt over kildesyncer (NAV, Careerjet) og datainntak. Ingen muterende
+          handlinger her. Store antall merket «ca.» er anslag fra databasen. Tall merket «beregnet»
+          er eksakte, men oppdateres én gang i døgnet.
         </p>
 
         <div className="mt-6 flex gap-2 border-b border-border">
@@ -127,28 +127,46 @@ function NavTab() {
         </button>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        Read-only. Repair drives automatisk via pg_cron <code>nav-target-repair-3min</code> (2×100 ID-er per kjøring,
-        avplanlegges automatisk når aktiv repair-run er fullført). Cursor-sync drives av <code>nav-sync-30min</code>.
+        Read-only. Repair drives automatisk via pg_cron <code>nav-target-repair-3min</code> (2×100
+        ID-er per kjøring, avplanlegges automatisk når aktiv repair-run er fullført). Cursor-sync
+        drives av <code>nav-sync-30min</code>.
       </p>
       <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
         <Card label="Global target writer-lease">
           {lease ? (
             <ul className="text-xs space-y-1">
-              <li>navn: <b>{lease.lease_name}</b> · mode: <b>{lease.mode}</b></li>
+              <li>
+                navn: <b>{lease.lease_name}</b> · mode: <b>{lease.mode}</b>
+              </li>
               <li className="font-mono break-all">run: {lease.run_id}</li>
-              <li>acquired: {fmt(lease.acquired_at)} · heartbeat: {fmt(lease.heartbeat_at)}</li>
-              <li>utløp: {fmt(lease.expires_at)} {lease.is_stale ? <span className="text-destructive">(stale)</span> : null}</li>
+              <li>
+                acquired: {fmt(lease.acquired_at)} · heartbeat: {fmt(lease.heartbeat_at)}
+              </li>
+              <li>
+                utløp: {fmt(lease.expires_at)}{" "}
+                {lease.is_stale ? <span className="text-destructive">(stale)</span> : null}
+              </li>
             </ul>
-          ) : <Muted>ingen aktiv lease</Muted>}
+          ) : (
+            <Muted>ingen aktiv lease</Muted>
+          )}
         </Card>
         <Card label="Repair-cron (midlertidig)">
           {repairCron ? (
             <ul className="text-xs space-y-1">
-              <li>job: <b>{repairCron.jobname}</b></li>
-              <li>schedule: <code>{repairCron.schedule ?? "—"}</code></li>
-              <li>active: <b>{repairCron.active ? "ja" : "nei"}</b></li>
+              <li>
+                job: <b>{repairCron.jobname}</b>
+              </li>
+              <li>
+                schedule: <code>{repairCron.schedule ?? "—"}</code>
+              </li>
+              <li>
+                active: <b>{repairCron.active ? "ja" : "nei"}</b>
+              </li>
             </ul>
-          ) : <Muted>ikke planlagt (avplanlegges når repair er ferdig)</Muted>}
+          ) : (
+            <Muted>ikke planlagt (avplanlegges når repair er ferdig)</Muted>
+          )}
         </Card>
       </div>
       {isLoading && <p className="mt-6 text-muted-foreground">Laster…</p>}
@@ -169,17 +187,29 @@ function NavTab() {
                       </li>
                     ))}
                   </ul>
-                ) : <Muted>Ingen cron-jobber rapportert</Muted>
-              ) : <Muted>health unavailable</Muted>}
+                ) : (
+                  <Muted>Ingen cron-jobber rapportert</Muted>
+                )
+              ) : (
+                <Muted>health unavailable</Muted>
+              )}
             </Card>
             <Card label="Upstream inventory">
               {upInv ? (
                 <>
                   <Big>{upInv.total.toLocaleString("no-NO")}</Big>
-                  <Muted>{upInv.active.toLocaleString("no-NO")} ACTIVE · {upInv.inactive.toLocaleString("no-NO")} INACTIVE</Muted>
-                  <Muted>detail: {upInv.active_with_detail.toLocaleString("no-NO")} / mangler {upInv.active_missing_detail.toLocaleString("no-NO")}</Muted>
+                  <Muted>
+                    {upInv.active.toLocaleString("no-NO")} ACTIVE ·{" "}
+                    {upInv.inactive.toLocaleString("no-NO")} INACTIVE
+                  </Muted>
+                  <Muted>
+                    detail: {upInv.active_with_detail.toLocaleString("no-NO")} / mangler{" "}
+                    {upInv.active_missing_detail.toLocaleString("no-NO")}
+                  </Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Source event lag">
               {upInv?.source_event_lag_seconds != null ? (
@@ -189,7 +219,9 @@ function NavTab() {
                   </Big>
                   <Muted className="font-mono">latest: {fmt(upInv.latest_source_event_at)}</Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Detail-retry">
               {(() => {
@@ -198,9 +230,16 @@ function NavTab() {
                 const reconcileRunning = rc?.status === "running";
                 let tone: "green" | "yellow" | "red" = "green";
                 let label = "Ferdig";
-                if (abandoned > 0) { tone = "red"; label = `${abandoned} abandoned`; }
-                else if (pending > 0 && reconcileRunning) { tone = "yellow"; label = "Pågår"; }
-                else if (pending > 0) { tone = "yellow"; label = "Tømmer kø"; }
+                if (abandoned > 0) {
+                  tone = "red";
+                  label = `${abandoned} abandoned`;
+                } else if (pending > 0 && reconcileRunning) {
+                  tone = "yellow";
+                  label = "Pågår";
+                } else if (pending > 0) {
+                  tone = "yellow";
+                  label = "Tømmer kø";
+                }
                 return (
                   <>
                     <div className="flex items-baseline gap-3">
@@ -208,7 +247,9 @@ function NavTab() {
                       <span className="text-xs text-muted-foreground">pending</span>
                     </div>
                     <div className="mt-1 flex items-center gap-2">
-                      <ToneBadge tone={abandoned > 0 ? "red" : "green"}>{abandoned} abandoned</ToneBadge>
+                      <ToneBadge tone={abandoned > 0 ? "red" : "green"}>
+                        {abandoned} abandoned
+                      </ToneBadge>
                       <ToneBadge tone={tone}>{label}</ToneBadge>
                     </div>
                   </>
@@ -222,37 +263,61 @@ function NavTab() {
               {ss ? (
                 <>
                   <div className="text-xs font-mono break-all">{ss.feed_url ?? "—"}</div>
-                  <Muted>ETag: {ss.has_etag ? "✓" : "—"} · pages {ss.pages_fetched ?? "—"}</Muted>
+                  <Muted>
+                    ETag: {ss.has_etag ? "✓" : "—"} · pages {ss.pages_fetched ?? "—"}
+                  </Muted>
                   <Muted className="font-mono">heartbeat: {fmt(ss.heartbeat_at)}</Muted>
                   {ss.error && <div className="mt-1 text-destructive">{ss.error}</div>}
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Reconcile-run">
               {rc ? (
                 <>
                   <div className="text-xs font-mono break-all">{rc.run_id ?? "—"}</div>
-                  <Muted>status: {rc.status ?? "—"} · pages {rc.pages_fetched ?? "—"} · events {rc.events_processed?.toLocaleString("no-NO") ?? "—"}</Muted>
+                  <Muted>
+                    status: {rc.status ?? "—"} · pages {rc.pages_fetched ?? "—"} · events{" "}
+                    {rc.events_processed?.toLocaleString("no-NO") ?? "—"}
+                  </Muted>
                   <Muted className="font-mono">{rc.current_feed_url ?? "—"}</Muted>
-                  <Muted>tail reached: {rc.tail_reached == null ? "—" : (rc.tail_reached ? "ja" : "nei")} · started {fmt(rc.started_at)}</Muted>
+                  <Muted>
+                    tail reached: {rc.tail_reached == null ? "—" : rc.tail_reached ? "ja" : "nei"} ·
+                    started {fmt(rc.started_at)}
+                  </Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Upstream/target ACTIVE">
               {ad ? (
                 <>
-                  <div className="text-xs">upstream: <b>{ad.upstream_active?.toLocaleString("no-NO") ?? "—"}</b></div>
-                  <div className="text-xs">target: <b>{ad.target_active?.toLocaleString("no-NO") ?? "—"}</b></div>
+                  <div className="text-xs">
+                    upstream: <b>{ad.upstream_active?.toLocaleString("no-NO") ?? "—"}</b>
+                  </div>
+                  <div className="text-xs">
+                    target: <b>{ad.target_active?.toLocaleString("no-NO") ?? "—"}</b>
+                  </div>
                   <Big alert={ad.diff != null && Math.abs(ad.diff) > 100}>
                     {ad.diff != null ? (ad.diff > 0 ? `+${ad.diff}` : `${ad.diff}`) : "—"}
                   </Big>
                   <Muted>diff (target − upstream)</Muted>
+                  <Muted>target beregnet {fmt(inv?.computed_at ?? null)} (daglig)</Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Upstream duplikater (external_id)">
-              <Big alert={(upInv?.duplicate_external_ids ?? 0) > 0}>{upInv?.duplicate_external_ids ?? 0}</Big>
-              <Muted>active_expired: {upInv?.active_expired ?? "—"} · uten expiry: {upInv?.active_without_expiry ?? "—"}</Muted>
+              <Big alert={(upInv?.duplicate_external_ids ?? 0) > 0}>
+                {upInv?.duplicate_external_ids ?? 0}
+              </Big>
+              <Muted>
+                active_expired: {upInv?.active_expired ?? "—"} · uten expiry:{" "}
+                {upInv?.active_without_expiry ?? "—"}
+              </Muted>
             </Card>
           </Grid>
 
@@ -266,22 +331,35 @@ function NavTab() {
                     {data.cron.active ? "ACTIVE" : "INACTIVE"} · {data.cron.jobname}
                   </Badge>
                 </>
-              ) : <Muted>Ikke registrert</Muted>}
+              ) : (
+                <Muted>Ikke registrert</Muted>
+              )}
             </Card>
             <Card label="Vault secret">
               <VaultBadge status={data.vault.status} />
               {data.vault.status === "check_error" && data.vault.error && (
-                <div className="mt-1 text-[10px] text-muted-foreground break-all">{data.vault.error}</div>
+                <div className="mt-1 text-[10px] text-muted-foreground break-all">
+                  {data.vault.error}
+                </div>
               )}
             </Card>
             <Card label="Target inventory">
               {inv ? (
                 <>
                   <Big>{inv.total.toLocaleString("no-NO")}</Big>
-                  <Muted>{inv.active.toLocaleString("no-NO")} active · {inv.inactive.toLocaleString("no-NO")} expired</Muted>
-                  <Muted>extent: {inv.active_with_extent.toLocaleString("no-NO")} · engagement: {inv.active_with_engagement.toLocaleString("no-NO")}</Muted>
+                  <Muted>
+                    {inv.active.toLocaleString("no-NO")} active ·{" "}
+                    {inv.inactive.toLocaleString("no-NO")} expired
+                  </Muted>
+                  <Muted>
+                    extent: {inv.active_with_extent.toLocaleString("no-NO")} · engagement:{" "}
+                    {inv.active_with_engagement.toLocaleString("no-NO")}
+                  </Muted>
+                  <Muted>beregnet {fmt(inv.computed_at)} (daglig)</Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Target metadata-dekning">
               {inv ? (
@@ -290,9 +368,13 @@ function NavTab() {
                     {inv.rows_with_event_version.toLocaleString("no-NO")}
                   </Big>
                   <Muted>av {inv.total.toLocaleString("no-NO")} har source_event_version</Muted>
-                  <Muted>{((inv.rows_with_event_version / Math.max(inv.total, 1)) * 100).toFixed(1)}%</Muted>
+                  <Muted>
+                    {((inv.rows_with_event_version / Math.max(inv.total, 1)) * 100).toFixed(1)}%
+                  </Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
           </Grid>
 
@@ -301,22 +383,29 @@ function NavTab() {
               {inv ? (
                 <>
                   <Big alert={inv.active_missing_detail > 0}>{inv.active_missing_detail}</Big>
-                  <Muted>av {inv.active} ACTIVE mangler nav_detail</Muted>
+                  <Muted>av {inv.active.toLocaleString("no-NO")} ACTIVE mangler nav_detail</Muted>
+                  <Muted>beregnet {fmt(inv.computed_at)} (daglig)</Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Target duplikater (external_id)">
               <Big alert={data.duplicates.duplicate_external_ids.length > 0}>
                 {data.duplicates.duplicate_external_ids.length}
               </Big>
-              <Muted>unike id-er med &gt;1 rad</Muted>
+              <Muted>duplikater er sperret av en unik regel i databasen</Muted>
             </Card>
             <Card label="Cursor (target)">
               <div className="text-xs font-mono break-all">
                 {data.cursor_progress.latest_run_cursor_changed_at ?? "—"}
               </div>
-              <Muted className="font-mono">id: {data.cursor_progress.latest_run_cursor_external_id ?? "—"}</Muted>
-              <Muted>siste OK cursor-run: {fmt(data.cursor_progress.last_successful_cursor_finished_at)}</Muted>
+              <Muted className="font-mono">
+                id: {data.cursor_progress.latest_run_cursor_external_id ?? "—"}
+              </Muted>
+              <Muted>
+                siste OK cursor-run: {fmt(data.cursor_progress.last_successful_cursor_finished_at)}
+              </Muted>
             </Card>
             <Card label="user_opportunities (NAV)">
               <Big>{data.quality.user_opportunities_nav}</Big>
@@ -330,28 +419,53 @@ function NavTab() {
               {repair?.active ? (
                 <>
                   <div className="text-xs font-mono break-all">{repair.active.id}</div>
-                  <Muted>start: {fmt(repair.active.started_at)} · status {repair.active.status}</Muted>
-                  <Muted className="font-mono">cursor: {repair.active.cursor_after_external_id || "—"}</Muted>
+                  <Muted>
+                    start: {fmt(repair.active.started_at)} · status {repair.active.status}
+                  </Muted>
+                  <Muted className="font-mono">
+                    cursor: {repair.active.cursor_after_external_id || "—"}
+                  </Muted>
                 </>
-              ) : <Muted>Ingen aktiv</Muted>}
+              ) : (
+                <Muted>Ingen aktiv</Muted>
+              )}
             </Card>
             <Card label="Repair tellere">
               {repair?.active ? (
                 <ul className="text-xs space-y-0.5">
-                  <li>req: <b>{repair.active.ids_requested}</b> · found: <b>{repair.active.ids_found}</b> · missing: <b>{repair.active.ids_missing}</b></li>
-                  <li>merged: <b>{repair.active.rows_merged}</b> · noop: <b>{repair.active.rows_noop}</b></li>
-                  <li>stale: <b>{repair.active.rows_stale}</b> · failed: <b className={repair.active.rows_failed > 0 ? "text-destructive" : ""}>{repair.active.rows_failed}</b></li>
-                  <li>batches: <b>{repair.active.batches}</b></li>
+                  <li>
+                    req: <b>{repair.active.ids_requested}</b> · found:{" "}
+                    <b>{repair.active.ids_found}</b> · missing: <b>{repair.active.ids_missing}</b>
+                  </li>
+                  <li>
+                    merged: <b>{repair.active.rows_merged}</b> · noop:{" "}
+                    <b>{repair.active.rows_noop}</b>
+                  </li>
+                  <li>
+                    stale: <b>{repair.active.rows_stale}</b> · failed:{" "}
+                    <b className={repair.active.rows_failed > 0 ? "text-destructive" : ""}>
+                      {repair.active.rows_failed}
+                    </b>
+                  </li>
+                  <li>
+                    batches: <b>{repair.active.batches}</b>
+                  </li>
                 </ul>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Forrige repair">
               {repair?.last_completed ? (
                 <>
                   <div className="text-xs font-mono break-all">{repair.last_completed.id}</div>
-                  <Muted>{repair.last_completed.status} · {fmt(repair.last_completed.finished_at)}</Muted>
+                  <Muted>
+                    {repair.last_completed.status} · {fmt(repair.last_completed.finished_at)}
+                  </Muted>
                 </>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="Health-RPC">
               <Badge active={up?.fetched_ok ?? false}>
@@ -397,9 +511,7 @@ function CareerjetTab() {
   const errMessage = error ? (error as Error).message : null;
 
   const [lastTrigger, setLastTrigger] = useState<
-    | { kind: "ok"; result: TriggerCareerjetSyncResult }
-    | { kind: "err"; message: string }
-    | null
+    { kind: "ok"; result: TriggerCareerjetSyncResult } | { kind: "err"; message: string } | null
   >(null);
 
   const mutation = useMutation({
@@ -472,7 +584,9 @@ function CareerjetTab() {
                   <Badge active={false}>SJEKK FEILET</Badge>
                   <Muted>Status ukjent — RPC-feil: {data.cron_check_error}</Muted>
                 </>
-              ) : <Muted>Ikke registrert</Muted>}
+              ) : (
+                <Muted>Ikke registrert</Muted>
+              )}
             </Card>
             <Card label="Vault secret (kun for cron)">
               {data.vault_check_error ? (
@@ -483,21 +597,25 @@ function CareerjetTab() {
               ) : (
                 <>
                   <Badge active={data.vault.has_sync_careerjet_secret}>
-                    sync_careerjet_secret {data.vault.has_sync_careerjet_secret ? "FUNNET" : "MANGLER"}
+                    sync_careerjet_secret{" "}
+                    {data.vault.has_sync_careerjet_secret ? "FUNNET" : "MANGLER"}
                   </Badge>
                   <Muted>Manuell trigger bruker runtime-env og er upåvirket.</Muted>
                 </>
               )}
             </Card>
             <Card label="Careerjet source_postings">
-              <Big>{data.duplicates.source_postings_careerjet}</Big>
-              <Muted>{data.duplicates.distinct_external_ids} distinkte external_id</Muted>
+              <Big>ca. {data.duplicates.source_postings_careerjet.toLocaleString("no-NO")}</Big>
+              <Muted>
+                {data.duplicates.distinct_external_ids.toLocaleString("no-NO")} distinkte
+                external_id (beregnet {fmt(data.stats_computed_at)})
+              </Muted>
             </Card>
             <Card label="Duplikater (external_id)">
               <Big alert={data.duplicates.duplicate_external_ids.length > 0}>
                 {data.duplicates.duplicate_external_ids.length}
               </Big>
-              <Muted>unike id-er med &gt;1 rad</Muted>
+              <Muted>duplikater er sperret av en unik regel i databasen</Muted>
             </Card>
           </Grid>
 
@@ -506,18 +624,24 @@ function CareerjetTab() {
               <Big alert={data.quality.missing_raw_payload > 0}>
                 {data.quality.missing_raw_payload}
               </Big>
-              <Muted>av {data.quality.careerjet_source_postings} aktive</Muted>
+              <Muted>
+                av ca. {data.quality.careerjet_source_postings.toLocaleString("no-NO")} aktive
+              </Muted>
+              <Muted>beregnet {fmt(data.stats_computed_at)} (daglig)</Muted>
             </Card>
             <Card label="Canonical (Careerjet)">
-              <Big>{data.quality.careerjet_canonical_total}</Big>
-              <Muted>{data.quality.careerjet_canonical_with_grace} med live_until satt</Muted>
+              <Big>ca. {data.quality.careerjet_canonical_total.toLocaleString("no-NO")}</Big>
+              <Muted>
+                ca. {data.quality.careerjet_canonical_with_grace.toLocaleString("no-NO")} med
+                live_until satt
+              </Muted>
             </Card>
             <Card label="user_opportunities (Careerjet)">
               <Big>{data.quality.user_opportunities_careerjet}</Big>
               <Muted>card_source = 'careerjet'</Muted>
             </Card>
             <Card label="INACTIVE source_postings">
-              <Big>{data.quality.inactive_source_postings}</Big>
+              <Big>ca. {data.quality.inactive_source_postings.toLocaleString("no-NO")}</Big>
               <Muted>posting_status expired/removed</Muted>
             </Card>
           </Grid>
@@ -536,14 +660,22 @@ function CareerjetTab() {
             <Card label="Term-dekning">
               {data.term_coverage ? (
                 <ul className="text-xs space-y-0.5 mt-1">
-                  <li>aktive: <b>{data.term_coverage.total_active}</b></li>
-                  <li>kjørt siste 24h: <b>{data.term_coverage.run_last_24h}</b></li>
-                  <li>kjørt siste 7d: <b>{data.term_coverage.run_last_7d}</b></li>
+                  <li>
+                    aktive: <b>{data.term_coverage.total_active}</b>
+                  </li>
+                  <li>
+                    kjørt siste 24h: <b>{data.term_coverage.run_last_24h}</b>
+                  </li>
+                  <li>
+                    kjørt siste 7d: <b>{data.term_coverage.run_last_7d}</b>
+                  </li>
                   <li className="font-mono">
                     eldste last_run_at: {fmt(data.term_coverage.oldest_last_run_at)}
                   </li>
                 </ul>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
             <Card label="last_seen-spredning">
               {data.last_seen ? (
@@ -552,7 +684,9 @@ function CareerjetTab() {
                   <li>med: {fmt(data.last_seen.median)}</li>
                   <li>max: {fmt(data.last_seen.max)}</li>
                 </ul>
-              ) : <Muted>—</Muted>}
+              ) : (
+                <Muted>—</Muted>
+              )}
             </Card>
           </Grid>
 
@@ -594,22 +728,43 @@ function Muted({ children, className }: { children: React.ReactNode; className?:
   return <div className={`text-xs text-muted-foreground ${className ?? ""}`}>{children}</div>;
 }
 function Big({ children, alert }: { children: React.ReactNode; alert?: boolean }) {
-  return <div className={`text-2xl font-semibold ${alert ? "text-destructive" : ""}`}>{children}</div>;
+  return (
+    <div className={`text-2xl font-semibold ${alert ? "text-destructive" : ""}`}>{children}</div>
+  );
 }
 function Badge({ active, children }: { active: boolean; children: React.ReactNode }) {
   return (
-    <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
-      active ? "bg-emerald-500/15 text-emerald-700" : "bg-destructive/15 text-destructive"
-    }`}>{children}</span>
+    <span
+      className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
+        active ? "bg-emerald-500/15 text-emerald-700" : "bg-destructive/15 text-destructive"
+      }`}
+    >
+      {children}
+    </span>
   );
 }
-function ToneBadge({ tone, children }: { tone: "green" | "yellow" | "red" | "muted"; children: React.ReactNode }) {
+function ToneBadge({
+  tone,
+  children,
+}: {
+  tone: "green" | "yellow" | "red" | "muted";
+  children: React.ReactNode;
+}) {
   const cls =
-    tone === "green" ? "bg-emerald-500/15 text-emerald-700"
-    : tone === "yellow" ? "bg-amber-500/15 text-amber-700"
-    : tone === "red" ? "bg-destructive/15 text-destructive"
-    : "bg-muted text-muted-foreground";
-  return <span className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${cls}`}>{children}</span>;
+    tone === "green"
+      ? "bg-emerald-500/15 text-emerald-700"
+      : tone === "yellow"
+        ? "bg-amber-500/15 text-amber-700"
+        : tone === "red"
+          ? "bg-destructive/15 text-destructive"
+          : "bg-muted text-muted-foreground";
+  return (
+    <span
+      className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide ${cls}`}
+    >
+      {children}
+    </span>
+  );
 }
 function VaultBadge({ status }: { status: "present" | "missing" | "check_error" }) {
   if (status === "present") return <ToneBadge tone="green">sync_nav_secret TILSTEDE</ToneBadge>;
@@ -625,7 +780,11 @@ function ErrorBox({ msg }: { msg: string }) {
       </div>
     );
   }
-  return <div className="mt-8 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">{msg}</div>;
+  return (
+    <div className="mt-8 rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
+      {msg}
+    </div>
+  );
 }
 
 type Row = { key: string; cells: Array<{ value: React.ReactNode; className?: string }> };
@@ -634,13 +793,21 @@ function RunsTable({ rows, cols }: { rows: Row[]; cols: string[] }) {
     <section className="mt-8 overflow-x-auto rounded-lg border border-border bg-card">
       <table className="min-w-full text-xs">
         <thead className="bg-muted/40 uppercase tracking-wider text-muted-foreground">
-          <tr>{cols.map((c) => <th key={c} className="px-3 py-2 text-left font-medium whitespace-nowrap">{c}</th>)}</tr>
+          <tr>
+            {cols.map((c) => (
+              <th key={c} className="px-3 py-2 text-left font-medium whitespace-nowrap">
+                {c}
+              </th>
+            ))}
+          </tr>
         </thead>
         <tbody className="divide-y divide-border">
           {rows.map((r) => (
             <tr key={r.key} className="text-foreground">
               {r.cells.map((c, i) => (
-                <td key={i} className={`px-3 py-2 align-top ${c.className ?? ""}`}>{c.value}</td>
+                <td key={i} className={`px-3 py-2 align-top ${c.className ?? ""}`}>
+                  {c.value}
+                </td>
               ))}
             </tr>
           ))}
@@ -658,17 +825,36 @@ function RunsTable({ rows, cols }: { rows: Row[]; cols: string[] }) {
 }
 
 function StatusPill({ label, cls }: { label: string; cls: string }) {
-  return <span className={`inline-block rounded px-1.5 py-0.5 font-medium uppercase tracking-wide ${cls}`}>{label}</span>;
+  return (
+    <span
+      className={`inline-block rounded px-1.5 py-0.5 font-medium uppercase tracking-wide ${cls}`}
+    >
+      {label}
+    </span>
+  );
 }
 
-const navCols = ["Status","Started","Finished","Duration","Fetched","Upserted","Expired","Reactivated","Issues","Cursor changed_at","Error"];
+const navCols = [
+  "Status",
+  "Started",
+  "Finished",
+  "Duration",
+  "Fetched",
+  "Upserted",
+  "Expired",
+  "Reactivated",
+  "Issues",
+  "Cursor changed_at",
+  "Error",
+];
 function navRunToRow(r: NavSyncRunRow): Row {
   let st: { label: string; cls: string };
   if (!r.finished_at) {
     const ms = r.started_at ? Date.now() - new Date(r.started_at).getTime() : 0;
-    st = ms > UNFINISHED_STALE_MS
-      ? { label: "STUCK", cls: "bg-destructive/15 text-destructive" }
-      : { label: "IN PROGRESS", cls: "bg-amber-500/15 text-amber-700" };
+    st =
+      ms > UNFINISHED_STALE_MS
+        ? { label: "STUCK", cls: "bg-destructive/15 text-destructive" }
+        : { label: "IN PROGRESS", cls: "bg-amber-500/15 text-amber-700" };
   } else if (r.error_summary) {
     st = { label: "FAILED", cls: "bg-destructive/15 text-destructive" };
   } else if (r.duration_ms != null && r.duration_ms > SLOW_RUN_MS) {
@@ -682,26 +868,49 @@ function navRunToRow(r: NavSyncRunRow): Row {
       { value: <StatusPill {...st} /> },
       { value: fmt(r.started_at), className: "whitespace-nowrap" },
       { value: fmt(r.finished_at), className: "whitespace-nowrap" },
-      { value: fmtMs(r.duration_ms), className: r.duration_ms != null && r.duration_ms > SLOW_RUN_MS ? "text-amber-700 font-semibold" : "" },
+      {
+        value: fmtMs(r.duration_ms),
+        className:
+          r.duration_ms != null && r.duration_ms > SLOW_RUN_MS
+            ? "text-amber-700 font-semibold"
+            : "",
+      },
       { value: r.fetched ?? "—" },
       { value: r.upserted ?? "—" },
       { value: r.expired ?? "—" },
       { value: r.reactivated ?? "—" },
-      { value: `data ${r.data_issues_count} · sys ${r.system_errors_count} · ai ${r.ai_errors_count}` },
+      {
+        value: `data ${r.data_issues_count} · sys ${r.system_errors_count} · ai ${r.ai_errors_count}`,
+      },
       { value: r.cursor_changed_at ?? "—", className: "font-mono whitespace-nowrap" },
       { value: r.error_summary ?? "", className: "text-destructive max-w-xs truncate" },
     ],
   };
 }
 
-const cjCols = ["Status","Started","Finished","Duration","Terms","Fetched","Upserted","Expired","Reactivated","Failed","API errors","Cursor","Error"];
+const cjCols = [
+  "Status",
+  "Started",
+  "Finished",
+  "Duration",
+  "Terms",
+  "Fetched",
+  "Upserted",
+  "Expired",
+  "Reactivated",
+  "Failed",
+  "API errors",
+  "Cursor",
+  "Error",
+];
 function cjRunToRow(r: CareerjetRunRow): Row {
   let st: { label: string; cls: string };
   if (!r.finished_at) {
     const ms = r.started_at ? Date.now() - new Date(r.started_at).getTime() : 0;
-    st = ms > UNFINISHED_STALE_MS
-      ? { label: "STUCK", cls: "bg-destructive/15 text-destructive" }
-      : { label: "RUNNING", cls: "bg-amber-500/15 text-amber-700" };
+    st =
+      ms > UNFINISHED_STALE_MS
+        ? { label: "STUCK", cls: "bg-destructive/15 text-destructive" }
+        : { label: "RUNNING", cls: "bg-amber-500/15 text-amber-700" };
   } else if (r.status === "failed") {
     st = { label: "FAILED", cls: "bg-destructive/15 text-destructive" };
   } else if (r.status === "partial") {
@@ -717,15 +926,27 @@ function cjRunToRow(r: CareerjetRunRow): Row {
       { value: <StatusPill {...st} /> },
       { value: fmt(r.started_at), className: "whitespace-nowrap" },
       { value: fmt(r.finished_at), className: "whitespace-nowrap" },
-      { value: fmtMs(r.duration_ms), className: r.duration_ms != null && r.duration_ms > SLOW_RUN_MS ? "text-amber-700 font-semibold" : "" },
+      {
+        value: fmtMs(r.duration_ms),
+        className:
+          r.duration_ms != null && r.duration_ms > SLOW_RUN_MS
+            ? "text-amber-700 font-semibold"
+            : "",
+      },
       { value: r.terms_covered },
       { value: r.rows_fetched },
       { value: r.rows_upserted },
       { value: r.rows_expired },
       { value: r.rows_reactivated },
       { value: r.rows_failed, className: r.rows_failed > 0 ? "text-amber-700 font-semibold" : "" },
-      { value: r.api_errors_count, className: r.api_errors_count > 0 ? "text-destructive font-semibold" : "" },
-      { value: `${r.cursor_term ?? "—"} p${r.cursor_page ?? "—"}`, className: "font-mono whitespace-nowrap" },
+      {
+        value: r.api_errors_count,
+        className: r.api_errors_count > 0 ? "text-destructive font-semibold" : "",
+      },
+      {
+        value: `${r.cursor_term ?? "—"} p${r.cursor_page ?? "—"}`,
+        className: "font-mono whitespace-nowrap",
+      },
       { value: r.error_summary ?? "", className: "text-destructive max-w-xs truncate" },
     ],
   };

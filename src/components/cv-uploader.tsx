@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
+import { usePackageAvailability } from "@/components/application-package/use-package-availability";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -255,6 +256,7 @@ function CvSlot({
 // ---------------------------------------------------------------------------
 
 function GeneralGeneratedCard({ userId }: { userId: string }) {
+  const { enabled: packageEnabled } = usePackageAvailability();
   const q = useGeneratedGeneralCvs(userId);
   const [open, setOpen] = useState(false);
   const [sourceLang, setSourceLang] = useState<"no" | "en">("no");
@@ -283,8 +285,9 @@ function GeneralGeneratedCard({ userId }: { userId: string }) {
                 )}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                Bygges fra Karriereoversikten via CV-bygger. Velg språk og godkjenn en egen versjon
-                for hvert språk.
+                {packageEnabled
+                  ? "Bygges fra Karriereoversikten via CV-bygger. Velg språk og godkjenn en egen versjon for hvert språk."
+                  : "Bygges fra Karriereoversikten via CV-bygger. Skriv på ett språk og oversett automatisk til det andre."}
               </p>
             </div>
             <ChevronDown
@@ -500,6 +503,8 @@ function LangAndTranslatePanel({
   search: Record<string, any>;
   helper?: ReactNode;
 }) {
+  // Bryteren av: dagens valg om automatisk oversettelse beholdes uendret.
+  const { enabled: packageEnabled } = usePackageAvailability();
   return (
     <div className="rounded-md border p-4 space-y-4 bg-muted/30">
       <div className="space-y-2">
@@ -519,13 +524,30 @@ function LangAndTranslatePanel({
           </label>
         </RadioGroup>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Velg språk for denne CV-versjonen. En ny versjon på det andre språket kontrolleres og
-        godkjennes separat.
-      </p>
+      {packageEnabled ? (
+        <p className="text-xs text-muted-foreground">
+          Velg språk for denne CV-versjonen. En ny versjon på det andre språket kontrolleres og
+          godkjennes separat.
+        </p>
+      ) : (
+        <label className="flex items-start gap-2 text-sm cursor-pointer">
+          <Checkbox
+            checked={translate}
+            onCheckedChange={(v) => setTranslate(!!v)}
+            className="mt-0.5"
+          />
+          <span>
+            Oversett automatisk til <strong>{otherLang}</strong> med formelt forretningsspråk, så
+            begge versjoner holdes synkronisert.
+          </span>
+        </label>
+      )}
       {helper && <p className="text-xs text-muted-foreground">{helper}</p>}
       <Button asChild size="sm">
-        <Link to="/cv-builder" search={{ ...search, translate: false } as any}>
+        <Link
+          to="/cv-builder"
+          search={(packageEnabled ? { ...search, translate: false } : search) as any}
+        >
           <Sparkles className="h-3.5 w-3.5 mr-1" />
           {ctaLabel}
         </Link>

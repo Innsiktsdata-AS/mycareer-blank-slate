@@ -24,7 +24,11 @@ import {
 import { NetworkPanel, PanelEmpty } from "@/components/network/panel";
 import { NetworkErrorState } from "@/components/network/network-error";
 import { useNetworkAuth } from "@/components/network/use-network-user";
-import { startActivitySuggestionRun, decideActivitySuggestion } from "@/lib/network-suggestions.functions";
+import {
+  startActivitySuggestionRun,
+  decideActivitySuggestion,
+  processActivitySuggestionRun,
+} from "@/lib/network-suggestions.functions";
 import { upsertActivity } from "@/lib/network.functions";
 import { ACTIVITY_TYPE_LABEL } from "@/lib/queries/network";
 
@@ -130,6 +134,14 @@ export function SuggestionPanel({
       }
       toast.success("Forslagskjøringen er startet.");
       void qc.invalidateQueries({ queryKey: ["network-suggestion-run", userId, key] });
+      // Start behandlingen nå; den planlagte runden er bare et sikkerhetsnett.
+      if (!res.reused || res.status === "queued") {
+        void processActivitySuggestionRun()
+          .catch(() => undefined)
+          .finally(() => {
+            void qc.invalidateQueries({ queryKey: ["network-suggestion-run", userId, key] });
+          });
+      }
       void qc.invalidateQueries({ queryKey: ["network-suggestions", userId, key] });
     },
     onError: () => toast.error(ERROR_TEXT.enqueue_failed),

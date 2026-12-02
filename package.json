@@ -9,6 +9,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test": "vitest run --exclude 'tests/application-package/**' --exclude 'tests/browser/**'",
     "format": "prettier --write .",
     "build:skill": "node scripts/build-skill.mjs",
     "typecheck": "tsc --noEmit",
@@ -93,7 +94,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
-    "@lovable.dev/vite-tanstack-config": "2.27.1",
+    "@lovable.dev/vite-tanstack-config": "2.28.0",
     "@playwright/test": "1.65.1",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
@@ -122,6 +123,5 @@
   "engines": {
     "node": ">=24.14.1 <25",
     "npm": ">=11.11.0 <12"
-  },
-  "packageManager": "npm@11.11.0"
+  }
 }

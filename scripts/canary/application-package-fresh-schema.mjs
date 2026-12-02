@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import {
+  APPLICATION_PACKAGE_MIGRATIONS,
+  readApplicationPackageMigration,
+} from "../application-package-migrations.mjs";
 const folder = resolve(
   process.env.KARRIERENMIN_PACKAGE_TEST_DIR ??
     join(homedir(), ".codex/test-envs/karrierenmin-soknadspakke-2026-12-01"),
@@ -51,18 +55,8 @@ try {
       "utf8",
     ),
   );
-  for (const migration of [
-    "0013_application_packages.sql",
-    "0014_application_package_dialog.sql",
-    "0015_application_package_review_headroom.sql",
-    "0016_application_package_fact_selection.sql",
-  ]) {
-    run(
-      db,
-      "BEGIN;" +
-        readFileSync(new URL("../../drizzle/migrations/" + migration, import.meta.url), "utf8") +
-        "COMMIT;",
-    );
+  for (const migration of APPLICATION_PACKAGE_MIGRATIONS) {
+    run(db, "BEGIN;" + readApplicationPackageMigration(migration) + "COMMIT;");
   }
   for (const name of ["storage", "queue", "fact", "document"]) {
     const output = run(

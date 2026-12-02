@@ -2,6 +2,10 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import {
+  APPLICATION_PACKAGE_MIGRATIONS,
+  readApplicationPackageMigration,
+} from "../application-package-migrations.mjs";
 const folder = resolve(
   process.env.KARRIERENMIN_PACKAGE_TEST_DIR ??
     join(homedir(), ".codex/test-envs/karrierenmin-soknadspakke-2026-12-01"),
@@ -54,7 +58,7 @@ if (process.argv.includes("--reset-package-tables")) {
     DROP TABLE IF EXISTS public.application_package_fact_receipts,public.application_package_artifacts,
       public.application_package_runs,public.application_package_commands,public.application_package_revisions,public.application_packages CASCADE;
     DELETE FROM ai.model_profiles WHERE task_key LIKE 'application_package_%';
-    ${["0013_application_packages.sql", "0014_application_package_dialog.sql", "0015_application_package_review_headroom.sql", "0016_application_package_fact_selection.sql"].map((file) => readFileSync(new URL("../../drizzle/migrations/" + file, import.meta.url), "utf8")).join("\n")}
+    ${APPLICATION_PACKAGE_MIGRATIONS.map((file) => readApplicationPackageMigration(file)).join("\n")}
     COMMIT;`);
 }
 execute(readFileSync(new URL("./application-package-storage-tests.sql", import.meta.url), "utf8"));

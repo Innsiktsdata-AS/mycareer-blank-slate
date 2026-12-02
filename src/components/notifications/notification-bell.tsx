@@ -35,7 +35,8 @@ export function NotificationBell() {
       if (error) throw error;
       return (data ?? []) as Notification[];
     },
-    refetchInterval: 30000,
+    // Hvert 5. minutt; oppdateres også når brukeren kommer tilbake til fanen.
+    refetchInterval: 5 * 60_000,
   });
 
   const markRead = useMutation({

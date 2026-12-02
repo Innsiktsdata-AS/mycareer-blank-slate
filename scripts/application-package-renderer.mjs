@@ -1,13 +1,19 @@
 // Private renderer sidecar, never an unauthenticated public upload endpoint.
 import { createServer } from "node:http";
 import { timingSafeEqual, createHash } from "node:crypto";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 const exec = promisify(execFile);
-const secret = process.env.APPLICATION_PACKAGE_RENDERER_SECRET;
+const secret = process.env.APPLICATION_PACKAGE_RENDERER_SECRET_FILE
+  ? (await readFile(process.env.APPLICATION_PACKAGE_RENDERER_SECRET_FILE, "utf8")).trim()
+  : process.env.APPLICATION_PACKAGE_RENDERER_SECRET;
+const tempRoot =
+  process.env.APPLICATION_PACKAGE_RENDERER_TMPDIR ??
+  (process.platform === "darwin" ? "/private/tmp" : tmpdir());
 const soffice = process.env.APPLICATION_PACKAGE_SOFFICE;
 const pdfinfo = process.env.APPLICATION_PACKAGE_PDFINFO;
 if (!secret || !soffice || !pdfinfo) throw new Error("renderer_configuration_required");
@@ -36,12 +42,12 @@ createServer(async (req, res) => {
     const hash = createHash("sha256").update(bytes).digest("hex");
     if (input.sha256 !== hash || bytes.length > 1_500_000 || bytes.readUInt32LE(0) !== 0x04034b50)
       throw new Error("invalid_document");
-    dir = await mkdtemp(join(tmpdir(), "karrierenmin-render-"));
+    dir = await mkdtemp(join(tempRoot, "karrierenmin-render-"));
     await writeFile(join(dir, "document.docx"), bytes, { mode: 0o600 });
     await exec(
       soffice,
       [
-        "-env:UserInstallation=file://" + join(dir, "profile"),
+        "-env:UserInstallation=" + pathToFileURL(join(dir, "profile")).href,
         "--headless",
         "--convert-to",
         "pdf",
@@ -49,7 +55,7 @@ createServer(async (req, res) => {
         dir,
         join(dir, "document.docx"),
       ],
-      { timeout: 45000, maxBuffer: 1048576, env: { ...process.env, TMPDIR: "/private/tmp" } },
+      { timeout: 45000, maxBuffer: 1048576, env: { ...process.env, TMPDIR: tempRoot } },
     );
     const { stdout } = await exec(pdfinfo, [join(dir, "document.pdf")], {
       timeout: 10000,
@@ -64,6 +70,8 @@ createServer(async (req, res) => {
     active--;
     if (dir) await rm(dir, { recursive: true, force: true });
   }
-}).listen(Number(process.env.APPLICATION_PACKAGE_RENDERER_PORT ?? 55331), "127.0.0.1", () =>
-  console.log("Private package renderer listening on loopback."),
+}).listen(
+  Number(process.env.APPLICATION_PACKAGE_RENDERER_PORT ?? 55331),
+  process.env.APPLICATION_PACKAGE_RENDERER_HOST ?? "127.0.0.1",
+  () => console.log("Private package renderer started."),
 );

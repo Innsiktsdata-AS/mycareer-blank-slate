@@ -1,3 +1,14 @@
+-- Lock guard (Lovable, 2026-12-01): wait at most 5 s for a lock and 60 s per statement.
+-- SET LOCAL only has effect inside a transaction. The check below stops the migration
+-- before any change is made if the limits are not in effect in this transaction.
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '60s';
+DO $guard$ BEGIN
+  IF current_setting('lock_timeout') <> '5s' OR current_setting('statement_timeout') <> '1min' THEN
+    RAISE EXCEPTION 'application_package_migration_requires_transaction_timeouts';
+  END IF;
+END $guard$;
+-- End of lock guard. Everything below is byte-identical to Codex PR #32.
 -- Local real-profile tests exhausted output on both shortening and claim review.
 -- Preserve the old profiles for audit and activate bounded task-specific v2 profiles.
 UPDATE ai.model_profiles SET is_active=false

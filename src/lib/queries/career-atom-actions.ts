@@ -134,7 +134,7 @@ export async function updateCareerAtom(
   const patch: TablesUpdate<"career_atoms"> = {
     content_no: label,
     source_quote: beskrivelse,
-    structured_data: structured as Json,
+    structured_data: structured as NonNullable<Json>,
     user_confirmed: true,
     user_locked: true,
     refreshed_at: new Date().toISOString(),

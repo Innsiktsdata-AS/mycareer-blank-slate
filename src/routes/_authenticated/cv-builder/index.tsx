@@ -4,7 +4,11 @@ import { useState } from "react";
 import { z } from "zod";
 import { useAuth } from "@/lib/auth-context";
 import { supabase } from "@/lib/supabase";
+import { FileText } from "lucide-react";
 import { PackagePage } from "@/components/application-package/package-page";
+import { usePackageAvailability } from "@/components/application-package/use-package-availability";
+import { ComingSoonStub } from "@/components/coming-soon-stub";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +23,53 @@ export const Route = createFileRoute("/_authenticated/cv-builder/")({
   component: CvBuilderPage,
 });
 function CvBuilderPage() {
+  const availability = usePackageAvailability();
+  if (availability.pending)
+    return (
+      <main className="mx-auto max-w-3xl space-y-4 p-6" aria-busy="true">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-32 w-full" />
+      </main>
+    );
+  // Bryteren av: nøyaktig samme side som før søknadspakken ble lagt inn.
+  if (!availability.enabled) return <LegacyCvBuilderPage />;
+  return <PackageCvBuilderPage />;
+}
+function LegacyCvBuilderPage() {
+  const { type, lang, translate } = Route.useSearch();
+
+  let title = "CV-bygger";
+  let translateNote: string | null = null;
+  if (type === "general") {
+    const langLabel = lang === "en" ? "engelsk" : lang === "no" ? "norsk" : null;
+    title = langLabel ? `Generer generell ${langLabel} CV` : "Generer generell CV";
+    if (translate && lang) {
+      const other = lang === "no" ? "engelsk" : "norsk";
+      translateNote = `CV-en oversettes automatisk til ${other} med formelt forretningsspråk slik at de to versjonene holdes synkronisert.`;
+    } else if (lang) {
+      translateNote =
+        "Du har valgt å ikke oversette automatisk. Den andre språkversjonen må genereres separat.";
+    }
+  } else if (type === "tailored") {
+    title = "Generer tilpasset CV";
+  }
+
+  return (
+    <ComingSoonStub
+      icon={FileText}
+      title={title}
+      description={`Generer en tilpasset CV på norsk eller engelsk basert på din karriereoversikt og den spesifikke stillingen du søker på.${translateNote ? "\n\n" + translateNote : ""}`}
+      features={[
+        "CV bygget fra strukturert karriereoversikt",
+        "Generell versjon (norsk og engelsk) eller tilpasset en spesifikk stilling",
+        "Automatisk oversettelse til andre språk med formelt forretningsspråk",
+        "Eksport til PDF og Word",
+        "Tilpasset stillingsannonsens nøkkelord ved tilpasset versjon",
+      ]}
+    />
+  );
+}
+function PackageCvBuilderPage() {
   const search = Route.useSearch();
   const { user } = useAuth();
   const [selected, setSelected] = useState(search.applicationId ?? "");
