@@ -99,7 +99,7 @@ export async function fetchPublicUrl(
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     if (opts.resolve) {
       const addresses = await opts.resolve(current.hostname);
-      if (addresses.some(isPrivateAddress)) throw new UnsafeUrlError();
+      if (addresses.length === 0 || addresses.some(isPrivateAddress)) throw new UnsafeUrlError();
     }
     const res = await doFetch(current.toString(), {
       method: "GET",

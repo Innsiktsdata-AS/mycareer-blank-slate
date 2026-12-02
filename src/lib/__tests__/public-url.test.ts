@@ -55,6 +55,29 @@ describe("isPrivateAddress", () => {
 });
 
 describe("fetchPublicUrl", () => {
+  it("does not fetch when DNS verification returns no addresses", async () => {
+    const fetchImpl = vi.fn();
+    await expect(
+      fetchPublicUrl("https://example.org", {}, { resolve: async () => [], fetchImpl }),
+    ).rejects.toBeInstanceOf(UnsafeUrlError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+  it("does not fetch when DNS verification fails", async () => {
+    const fetchImpl = vi.fn();
+    await expect(
+      fetchPublicUrl(
+        "https://example.org",
+        {},
+        {
+          resolve: async () => {
+            throw new Error("DNS unavailable");
+          },
+          fetchImpl,
+        },
+      ),
+    ).rejects.toThrow();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
   it("avviser videresending til intern adresse uten å hente den", async () => {
     const fetchImpl = vi.fn(
       async () =>

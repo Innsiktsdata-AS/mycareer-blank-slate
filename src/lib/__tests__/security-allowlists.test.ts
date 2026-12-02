@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { trustedWorkerOrigin } from "../../../supabase/functions/_shared/cv-skills/worker-kick.server";
 import { answerUpdateSchema, questionUpdateSchema } from "@/lib/recruiter-survey.schemas";
 
@@ -13,7 +13,11 @@ describe("trustedWorkerOrigin", () => {
     expect(
       trustedWorkerOrigin("https://id-preview--4cf3d398-92d8-4618-910c-9be52ac97cf5.lovable.app/x"),
     ).toBe("https://id-preview--4cf3d398-92d8-4618-910c-9be52ac97cf5.lovable.app");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(trustedWorkerOrigin("http://localhost:8080/x")).toBe("https://karrierenmin.no");
+    vi.stubEnv("NODE_ENV", "development");
     expect(trustedWorkerOrigin("http://localhost:8080/x")).toBe("http://localhost:8080");
+    vi.unstubAllEnvs();
   });
 
   it("sender aldri hemmeligheten til en fremmed vert", () => {

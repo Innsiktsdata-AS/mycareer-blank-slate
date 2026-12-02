@@ -50,15 +50,14 @@ const tool = {
 };
 
 // Slår opp navnet for å avvise navn som peker til interne adresser. Uten
-// treff (eller uten oppslagstilgang) gjelder navnereglene alene, og hentingen
-// feiler på vanlig måte hvis navnet ikke finnes.
+// treff eller ved oppslagsfeil avvises hentingen; ingen uverifisert reservevei.
 async function resolveHost(hostname: string): Promise<string[]> {
   const out: string[] = [];
   for (const type of ["A", "AAAA"] as const) {
     try {
       out.push(...(await Deno.resolveDns(hostname, type)));
-    } catch {
-      // Ingen oppføring av denne typen.
+    } catch (error) {
+      if (!(error instanceof Deno.errors.NotFound)) throw new UnsafeUrlError();
     }
   }
   return out;

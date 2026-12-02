@@ -29,7 +29,11 @@ export function trustedWorkerOrigin(requestUrl: string | URL): string {
     return CANONICAL_ORIGIN;
   }
   const host = url.hostname.toLowerCase();
-  if (LOCAL_HOSTS.has(host) && (url.protocol === "http:" || url.protocol === "https:")) {
+  if (
+    process.env.NODE_ENV === "development" &&
+    LOCAL_HOSTS.has(host) &&
+    (url.protocol === "http:" || url.protocol === "https:")
+  ) {
     return url.origin; // egen maskin under utvikling
   }
   if (url.protocol !== "https:" || url.port) return CANONICAL_ORIGIN;

@@ -5,21 +5,13 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const LeadSchema = z.object({
   firstName: z.string().trim().min(1, "Fornavn er påkrevd").max(80),
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Oppgi en gyldig e-postadresse")
-    .max(255),
+  email: z.string().trim().toLowerCase().email("Oppgi en gyldig e-postadresse").max(255),
   linkedinUrl: z
     .string()
     .trim()
     .min(1, "LinkedIn-URL er påkrevd")
     .max(300)
-    .refine(
-      (v) => /^https?:\/\/(www\.)?linkedin\.com\//i.test(v),
-      "Må være en LinkedIn-URL"
-    ),
+    .refine((v) => /^https?:\/\/(www\.)?linkedin\.com\//i.test(v), "Må være en LinkedIn-URL"),
   role: z.string().trim().max(120).optional().or(z.literal("")),
   consentPrivacy: z.literal(true, {
     errorMap: () => ({ message: "Du må godta personvernerklæringen" }),
@@ -42,15 +34,7 @@ const LeadSchema = z.object({
 export type SubmitLeadInput = z.input<typeof LeadSchema>;
 
 function resolveOrigin(): string {
-  // Prefer the actual host the form was submitted from so that emails sent
-  // from preview point at preview, and emails from prod point at prod.
-  const forwardedHost =
-    getRequestHeader("x-forwarded-host") || getRequestHeader("host");
-  const forwardedProto =
-    getRequestHeader("x-forwarded-proto") ||
-    (forwardedHost?.includes("localhost") ? "http" : "https");
-  if (forwardedHost) return `${forwardedProto}://${forwardedHost}`;
-  // Last-resort fallback to canonical production domain.
+  // Access-token email links must never use caller-supplied Host headers.
   return "https://karrierenmin.no";
 }
 
@@ -67,9 +51,7 @@ async function sendLeadEmails(opts: {
   origin: string;
 }) {
   try {
-    const { sendTransactionalInternal } = await import(
-      "@/lib/email/send-internal.server"
-    );
+    const { sendTransactionalInternal } = await import("@/lib/email/send-internal.server");
 
     const takkUrl = buildTakkUrl(opts.origin, opts.accessToken);
 
@@ -98,7 +80,6 @@ async function sendLeadEmails(opts: {
     console.warn("[submitLead] email send skipped/failed", (e as Error).message);
   }
 }
-
 
 export const submitLead = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => LeadSchema.parse(data))
