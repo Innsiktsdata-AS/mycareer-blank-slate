@@ -367,7 +367,7 @@ Gjort med `APPLICATION_PACKAGE_ENABLED` av og `APPLICATION_PACKAGE_PREVIEW_MODE`
 | `bun run test` | Arbeidsmiljø | 753 tester bestått |
 | `generate-cover-letter` | Lovable Cloud | Deployet; uten innlogging 401. 10 000-grensen og `allow_truncated_input` er dekket av enhetstestene; ekte 422-svar er ikke prøvd fordi det krever innlogget bruker |
 
-### 11.5 Publisert appserver (2. des 2026, ca. 18:55 UTC, commit `ddcf3862`)
+### 11.5 Publisert appserver (2. des 2026, ca. 18:50 UTC, commit `ddcf3862`)
 
 Publisert til karrierenmin.no med bryteren av.
 
