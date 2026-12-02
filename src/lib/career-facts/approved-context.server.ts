@@ -71,7 +71,7 @@ export async function readAllUserRows<T>(
   const result: T[] = [];
   const seen = new Set<string>();
   let expected: number | null = null;
-  for (let offset = 0; ; ) {
+  for (let offset = 0; ;) {
     const { data, error, count } = await apply(
       (client as ReadClient).from(table).select(select, { count: "exact" }).eq("user_id", userId),
     )

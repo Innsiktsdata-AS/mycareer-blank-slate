@@ -1,0 +1,44 @@
+services:
+  renderer:
+    build:
+      context: ../..
+      dockerfile: deploy/application-package-renderer/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1.0
+    mem_limit: 1536m
+    pids_limit: 128
+    tmpfs:
+      - /tmp:size=268435456,mode=1777
+    environment:
+      APPLICATION_PACKAGE_RENDERER_SECRET_FILE: /run/secrets/renderer_secret
+    secrets:
+      - renderer_secret
+    # Only a local HTTPS proxy/tunnel may expose this service externally.
+    ports:
+      - "127.0.0.1:${RENDERER_HOST_PORT:-55331}:55331"
+    networks: [renderer_private]
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:55331/render').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
+networks:
+  renderer_private: {}
+secrets:
+  renderer_secret:
+    file: ${RENDERER_SECRET_FILE:?Set an absolute path to a private renderer secret file}
