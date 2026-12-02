@@ -134,18 +134,18 @@ export function Hero() {
             </div>
           </div>
         </div>
-        <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row lg:mt-4">
+        <div className="mt-10 flex flex-col items-center justify-center gap-6 sm:flex-row sm:gap-8 lg:mt-4">
           <Button
             asChild
             size="lg"
-            className="w-full bg-[var(--km-blue)] text-white hover:bg-[var(--km-blue-deep)] sm:w-auto"
+            className="h-auto min-h-14 w-full whitespace-normal bg-[var(--km-blue)] px-8 py-4 text-center text-lg text-primary-foreground hover:bg-[var(--km-blue-deep)] sm:w-auto"
           >
             <Link to="/employers">Sjekk mulige arbeidsgivere</Link>
           </Button>
           <Button
             asChild
             size="lg"
-            className="w-full bg-[var(--km-blue)] text-white hover:bg-[var(--km-blue-deep)] sm:w-auto"
+            className="h-auto min-h-14 w-full whitespace-normal bg-[var(--km-blue)] px-8 py-4 text-center text-lg text-primary-foreground hover:bg-[var(--km-blue-deep)] sm:w-auto"
           >
             <Link to="/markedsinnsikt">Sjekk behov for stillinger</Link>
           </Button>
