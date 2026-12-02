@@ -162,6 +162,13 @@
       "when": 1796244668279,
       "tag": "0022_security_parent_ownership_and_result_sections",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796246092697,
+      "tag": "0023_security_owner_checks_and_signup_insert",
+      "breakpoints": true
     }
   ]
 }

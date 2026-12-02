@@ -401,52 +401,11 @@ Deno.serve(async (req) => {
         company_id = existingRow.id;
 
         const now = new Date().toISOString();
-        const existingLog = Array.isArray(existingRow?.research_log)
-          ? existingRow.research_log
-          : [];
 
         if (company_rating) {
-          const THREE_MONTHS_AGO = new Date();
-          THREE_MONTHS_AGO.setMonth(THREE_MONTHS_AGO.getMonth() - 3);
-          const lastRated = existingRow?.ai_rated_at ? new Date(existingRow.ai_rated_at) : null;
-          const needsAiUpdate = !lastRated || lastRated < THREE_MONTHS_AGO;
-
-          const cappedLog = [
-            ...existingLog,
-            { at: now, by: user_id, sources: company_rating.sources ?? [], via: "cover-letter" },
-          ].slice(-20);
-
-          const updatePayload: Record<string, unknown> = {
-            research_log: cappedLog,
-            updated_at: now,
-          };
-          if (needsAiUpdate) {
-            updatePayload.ai_culture_score = company_rating.ai_culture_score;
-            updatePayload.ai_leadership_score = company_rating.ai_leadership_score;
-            updatePayload.ai_work_environment_score = company_rating.ai_work_environment_score;
-            updatePayload.ai_career_development_score = company_rating.ai_career_development_score;
-            updatePayload.ai_financial_stability_score =
-              company_rating.ai_financial_stability_score;
-            updatePayload.ai_mission_score = company_rating.ai_mission_score;
-            updatePayload.ai_overall_score = company_rating.ai_overall_score;
-            updatePayload.ai_rating_notes = company_rating.ai_rating_notes;
-            updatePayload.ai_rated_at = now;
-            company_scores_updated = true;
-          }
-
-          const { error: updErr } = await serviceClient
-            .from("companies")
-            .update(updatePayload)
-            .eq("id", company_id);
-          if (updErr) {
-            console.error("companies update (with rating) failed:", updErr);
-            const { error: touchErr } = await serviceClient
-              .from("companies")
-              .update({ updated_at: now })
-              .eq("id", company_id);
-            if (touchErr) console.error("companies touch update failed:", touchErr);
-          }
-
+          // Felles arbeidsgiverrader endres ikke herfra: vurderingen bygger på
+          // tekst brukeren selv har sendt inn. Felles score settes kun av
+          // arbeidsgiveranalysen. Her lagres bare brukerens egen match.
           if (typeof company_rating.ai_candidate_fit_score === "number") {
             const fitReason = extractHelhetsvurdering(match_assessment);
             const { error: upsertErr } = await serviceClient.from("user_company_ratings").upsert(
@@ -461,12 +420,6 @@ Deno.serve(async (req) => {
             );
             if (upsertErr) console.error("user_company_ratings upsert error:", upsertErr);
           }
-        } else {
-          const { error: touchErr } = await serviceClient
-            .from("companies")
-            .update({ updated_at: now })
-            .eq("id", company_id);
-          if (touchErr) console.error("companies touch update failed:", touchErr);
         }
 
         if (payload.application_id) {

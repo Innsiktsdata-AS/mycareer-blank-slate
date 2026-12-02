@@ -67,3 +67,28 @@ describe("adminendringer i undersøkelsen", () => {
     expect(() => answerUpdateSchema.parse({ id: ID, patch: { response_id: ID } })).toThrow();
   });
 });
+
+describe("tilgangslenker og felles arbeidsgiverdata", () => {
+  it("tilgangslenker er 64 heksadesimale tegn fra kryptografisk kilde og gjentas ikke", async () => {
+    const { generateAccessToken } = await import("@/lib/access-token");
+    const spy = vi.spyOn(globalThis.crypto, "getRandomValues");
+    const a = generateAccessToken();
+    const b = generateAccessToken();
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(a).not.toBe(b);
+    spy.mockRestore();
+  });
+
+  it("søknadsbrev endrer ikke felles arbeidsgiverrader, bare brukerens egen match", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(
+      new URL("../../../supabase/functions/generate-cover-letter/index.ts", import.meta.url),
+      "utf8",
+    );
+    expect(source).not.toMatch(/from\("companies"\)\s*\.update\(/);
+    expect(source).toContain('from("user_company_ratings").upsert(');
+    const survey = readFileSync(new URL("../recruiter-survey.functions.ts", import.meta.url), "utf8");
+    expect(survey).not.toContain("Math.random");
+  });
+});

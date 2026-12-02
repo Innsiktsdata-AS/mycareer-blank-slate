@@ -35,3 +35,6 @@
 - A worker secret is only sent to an origin from a fixed allowlist (`trustedWorkerOrigin`), never to the host of the incoming request — the caller controls that host.
 - Admin update functions validate the patch against a strict field allowlist in a `*.schemas.ts` file before writing with the service client — admin UI switches must not become a general write path.
 - A public form never returns or changes an existing record found by a caller-supplied e-mail; access stays in the e-mail sent to that address.
+- A database function that takes a user id from the caller and is executable by signed-in users must reject a signed-in caller whose `auth.uid()` differs (service calls pass) — a parameter is not proof of identity.
+- Shared employer rows (`companies` scores, notes, research log) are written only by the employer analysis, never from a per-user flow fed by user-supplied text; per-user flows write `user_company_ratings` only.
+- Access tokens come from `generateAccessToken` (`src/lib/access-token.ts`), with no non-cryptographic fallback.

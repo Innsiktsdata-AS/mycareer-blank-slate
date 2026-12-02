@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { createServerFn } from "@tanstack/react-start";
+import { generateAccessToken } from "@/lib/access-token";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { csvCell } from "@/lib/csv";
 import { answerUpdateSchema, questionUpdateSchema } from "@/lib/recruiter-survey.schemas";
@@ -571,10 +572,7 @@ export const adminIssueAccessToken = createServerFn({ method: "POST" })
     const { userId, supabase } = context as { userId: string; supabase: any };
     await assertAdmin(supabase, userId);
     const admin = await getAdmin();
-    const token =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? `${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "")}`
-        : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    const token = generateAccessToken();
     const { error } = await admin
       .from("result_access_signups")
       .update({ access_token: token, access_granted_at: new Date().toISOString() })
