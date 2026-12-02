@@ -304,3 +304,25 @@ Ikke kontrollert: funksjonene er ikke kalt (krever aktivering), og Codex' fire S
 2. Rendererens adresse og driftssted.
 3. Henriks ja til kostnadstaket på USD 10 — mottatt 2. des 2026.
 4. Hva Git-panelet viser.
+
+## 9. Status 2. des 2026 etter Codex' kvittering for 0018–0021
+
+Codex har kontrollert produksjonsdatabasen og migrasjonsfilene uten avvik; migrering 0018–0021 er kvittert som fullført. Funksjonen forblir avslått.
+
+### 9.1 Git-tilkobling (kontrollert med lesing av GitHubs åpne API, 2. des ca. 11:45 UTC)
+
+- `hvaage/mycareer-blank-slate` videresender (301) til `Innsiktsdata-AS/mycareer-blank-slate`. Det er samme lager, flyttet til organisasjonen; det gamle navnet i Git-panelet peker altså ikke på et annet lager.
+- GitHub `main` står på `32d1d700` (PR #32), sist mottatt 1. des 14:53 UTC. Grenen `codex/soknadspakke-dialog-v3-2026-11-24` (`dbef2f53`) finnes der.
+- Lovables `main` står på `74d9e1fb` og har 19 commits etter felles punkt `8cb5f680` som ikke finnes på GitHub. Ingen Lovable-commit har nådd GitHub etter delingen.
+- Følge: historikkene er delt. Lovable har innholdet fra PR #32 (integrert som egne commits), men ikke flettecommiten; GitHub mangler alt Lovable har gjort siden. Synk virker ikke i praksis, uansett hva panelet viser.
+- Ikke kontrollert: hva Git-panelet viser nå, og om plattformen forsøker og får avslag. Dette kan ikke leses herfra.
+- Ikke gjort: ingen push, reset eller fletting. Hvilken side som skal være fasit må avgjøres før noen retter delingen; Lovables `main` er den eneste som inneholder både PR #32 og de nyere endringene.
+
+### 9.2 Hva rendereren krever av driftsstedet (lest fra `scripts/application-package-renderer.mjs`)
+
+- Vanlig Node-prosess som lever hele tiden, med LibreOffice (`APPLICATION_PACKAGE_SOFFICE`) og `pdfinfo` fra Poppler (`APPLICATION_PACKAGE_PDFINFO`) installert, pluss skriftene dokumentmalene bruker.
+- Lytter bare på `127.0.0.1` uten kryptering. I drift må den stå bak en HTTPS-terminering (omvendt proxy) på samme maskin, eller lytteadressen må endres.
+- Krever `x-renderer-secret`; alt annet får 401. Bare `POST /render`, høyst 2 samtidige, inntil 1,5 MB dokument, 45 s tidsgrense.
+- Lagrer ikke dokumenter: arbeidsmappen slettes etter hvert kall. Innholdet er likevel CV og søknadsbrev (personopplysninger), så driftsstedet bør ligge i EU/EØS og dekkes av databehandleravtale.
+- `TMPDIR` er hardkodet til `/private/tmp`, som bare finnes på macOS. Må gjøres konfigurerbar og prøves før Linux-drift. Ikke endret her.
+- Kan ikke kjøre i Lovables hosting eller i en edge-funksjon (trenger LibreOffice som systemprogram).
