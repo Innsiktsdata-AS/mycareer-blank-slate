@@ -6,6 +6,7 @@ import { Header } from "@/components/landing/Header";
 import { Footer } from "@/components/landing/Footer";
 import { getAdminDashboard, type AdminDashboardRow } from "@/lib/admin.functions";
 import { getReportStats } from "@/lib/reports.functions";
+import { csvCell } from "@/lib/csv";
 
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({
@@ -93,10 +94,7 @@ function AdminDashboard() {
       "account_created_at",
       "last_sign_in_at",
     ];
-    const esc = (v: unknown) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    const esc = csvCell;
     const csv = [headers.join(",")]
       .concat(
         filtered.map((r) =>

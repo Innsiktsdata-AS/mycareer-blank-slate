@@ -11,7 +11,7 @@ eksisterende integrasjonstokener, og bruker samme delte domenelag som MCP.
 
 - Sesjonsløs Streamable HTTP: ingen sesjonsheader, ingen sesjonstabell, ingen
   SSE-strøm. Hver forespørsel autentiseres på nytt.
-- `@modelcontextprotocol/sdk@1.30.0` er installert, og SDK-ens Zod-skjemaer er
+- `@modelcontextprotocol/sdk@1.32.2` er installert, og SDK-ens Zod-skjemaer er
   faktisk i kjørebanen for hver forespørsel: `JSONRPCRequestSchema`,
   `JSONRPCNotificationSchema`, `RequestIdSchema`, `InitializeRequestSchema`,
   `PingRequestSchema`, `ListToolsRequestSchema`, `CallToolRequestSchema`, samt

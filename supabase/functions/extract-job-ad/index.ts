@@ -1,4 +1,7 @@
 // Extract structured job ad info from URL or pasted/PDF text using Lovable AI.
+// Krever innlogget bruker, og henter bare offentlige nettadresser.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { fetchPublicUrl, UnsafeUrlError } from "../_shared/public-url.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -46,17 +49,36 @@ const tool = {
   },
 };
 
+// Slår opp navnet for å avvise navn som peker til interne adresser. Uten
+// treff (eller uten oppslagstilgang) gjelder navnereglene alene, og hentingen
+// feiler på vanlig måte hvis navnet ikke finnes.
+async function resolveHost(hostname: string): Promise<string[]> {
+  const out: string[] = [];
+  for (const type of ["A", "AAAA"] as const) {
+    try {
+      out.push(...(await Deno.resolveDns(hostname, type)));
+    } catch {
+      // Ingen oppføring av denne typen.
+    }
+  }
+  return out;
+}
+
 async function fetchUrlText(url: string): Promise<string> {
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent":
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-      "Accept":
-        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "nb-NO,nb;q=0.9,en;q=0.8",
+  // Bare offentlige nettadresser; hvert videresendingssteg kontrolleres.
+  const res = await fetchPublicUrl(
+    url,
+    {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+        "Accept":
+          "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "nb-NO,nb;q=0.9,en;q=0.8",
+      },
     },
-    redirect: "follow",
-  });
+    { resolve: resolveHost },
+  );
   if (!res.ok) {
     throw new Error(`Klarte ikke å hente URL (${res.status}). Lim inn annonseteksten manuelt eller last opp PDF.`);
   }
@@ -75,6 +97,22 @@ async function fetchUrlText(url: string): Promise<string> {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const token = authHeader.replace(/^Bearer\s+/i, "");
+    const authClient = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY")!,
+    );
+    const { data: userData, error: userError } = token
+      ? await authClient.auth.getUser(token)
+      : { data: { user: null }, error: null };
+    if (userError || !userData?.user) {
+      return new Response(JSON.stringify({ error: "Du må være innlogget." }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { url, text } = await req.json();
     let source = (text ?? "").toString().trim();
     if (!source && url) {

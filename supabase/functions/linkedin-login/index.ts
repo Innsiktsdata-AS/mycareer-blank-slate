@@ -79,6 +79,19 @@ Deno.serve(async (req) => {
     if (!email) {
       return json({ error: "LinkedIn ga ingen e-postadresse" }, 400);
     }
+    // E-postadressen avgjør hvilken konto som åpnes. Den må derfor være
+    // bekreftet hos LinkedIn; ellers kunne en ubekreftet adresse gi tilgang
+    // til en annens konto.
+    if (userInfo.email_verified !== true) {
+      return json(
+        {
+          error:
+            "E-postadressen din er ikke bekreftet hos LinkedIn. Bekreft den der, eller logg inn med e-post og passord.",
+          code: "linkedin_email_not_verified",
+        },
+        403,
+      );
+    }
 
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,

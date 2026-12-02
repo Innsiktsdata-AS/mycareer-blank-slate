@@ -50,7 +50,7 @@ export async function countCvFileCharacters(file: File): Promise<number | null> 
       const text = pages.join("\n\n").trim();
       return text ? characterCount(text) : null;
     } finally {
-      await pdf.destroy();
+      await pdf.loadingTask.destroy();
     }
   } catch {
     // An unreadable/encrypted/scanned file must not be reported as zero characters.
