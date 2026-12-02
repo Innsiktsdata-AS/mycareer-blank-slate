@@ -155,7 +155,7 @@ Samme prøvefil kjørt setning for setning uten transaksjon (lokalt) stopper i s
 - Motoren kjører alle ventende filer i én transaksjon. Derfor legges og kjøres én fil per kall.
 - Standardgrensene i verktøyets økt før `SET LOCAL` er ikke lest. Filene setter dem selv, og prøven viser at de gjelder.
 
-**Egenkontrollen øverst i hver fil** beholdes som ekstra vern, ikke som bevis: skulle verktøyet en gang kjøre uten transaksjon, stopper filen før første endring.
+**Egenkontrollen øverst i hver fil** garanterer ikke atomisitet alene. Den viser bare at tidsgrensene gjelder i den setningen der den kjører, og stopper filen før første endring hvis den kjøres uten transaksjon. Garantien for at hele filen kjøres atomisk med tidsgrensene aktive bygger på den verifiserte migrasjonsmotoren (a, c) og verktøyprøven (b). Egenkontrollen beholdes som ekstra vern.
 
 **Kontroll etter hver fil (før neste):** filen finnes med forventet navn og uendret SHA-256; journalpost og snapshot finnes; raden finnes i `drizzle.__drizzle_migrations`; forventede objekter finnes i databasen. Avvik stopper kjøringen.
 
@@ -189,7 +189,7 @@ Kjørt i sandkassen på en nyopprettet Postgres 17.12 (ikke produksjon, slettet 
 | B2. `0018` sendt som én samlet spørring (implisitt transaksjon) | Anvendt; 6 tabeller |
 | C. Annen økt holder `ACCESS EXCLUSIVE` på `cv_document_blocks` | `0018` avbrytes med «canceling statement due to lock timeout» etter 5 s; 0 pakketabeller opprettet |
 
-Begrensning: fixturen er et skjemautsnitt fra 23. nov og inneholder ikke Lovables `0013`–`0017`. De berører regnskaps-, enhets-, NAV- og adminobjekter og ingen av tabellene over. Codex' samlede prøve ble gjort med revisjon 1-filene; forskjellen er bare låsevernet. `test:package:sql` leser filene fra ventemappen og tar dermed med låsevernet ved neste kjøring.
+Begrensning: fixturen er et skjemautsnitt fra 23. nov og inneholder ikke Lovables `0013`–`0017`. De berører regnskaps-, enhets-, NAV- og adminobjekter og ingen av tabellene over. Codex har testet både revisjon 1 og revisjon 2: revisjon 2-filene bestod Codex' 17 lokale SQL-kontroller 2. des med én transaksjon per fil. `test:package:sql` leser filene fra ventemappen og tar dermed med låsevernet ved neste kjøring.
 
 ### 3.5 Sikkerhetskopi og tilbakeføring
 
@@ -255,7 +255,7 @@ Integrer kode (gjort) → ren installasjon (gjort) → migrasjonsavstemming (det
 | Punkt | Avgjørelse | Status |
 |---|---|---|
 | Migrasjonsavstemming | OK på fil- og testnivå. Ventemappen beholdes til kontrollert registrering og kjøring. Database, journal og filer kontrolleres etter hver migrasjon | Kontrollen står i 3.2 |
-| Låsegrenser 5/60 s | Ja, forutsatt samme bekreftede transaksjon | Innført med egenkontroll; nye hasher (3.1), ny prøve (3.4) |
+| Låsegrenser 5/60 s | Ja, forutsatt samme bekreftede transaksjon | Innført; nye hasher (3.1), ny prøve (3.4). Egenkontrollen er ekstra vern, ikke garantien (3.2) |
 | Atomisk kjøring med tidsgrenser (Codex 2. des) | Må dokumenteres eller testes med faktisk verktøy; egenkontrollen er ikke bevis; kontroll etter hver fil beholdes | Vist 2. des med kildekode, prøvefil i faktisk verktøy og lokal motorprøve (3.2). Ingenting endret i produksjon |
 | Fremmednøkkel til `auth.users` | Beholdes | Uendret |
 | Tilbakeføring | Slå av og stopp arbeideren først, data bevart; sletting er ikke normal tilbakeføring | 3.5 revidert |
@@ -271,9 +271,19 @@ Alle fire må være bekreftet før `APPLICATION_PACKAGE_ENABLED` settes på:
 3. **Arbeider:** hemmelighet og base-URL satt, planlagt køkjøring opprettet, én jobb sett gå fra kø til ferdig, og kall uten hemmelighet avvist.
 4. **Git-tilkobling:** Project settings → Git viser `Innsiktsdata-AS/mycareer-blank-slate` og «In sync», og Lovables siste commit finnes på GitHub. Sist avlest viste panelet `hvaage/mycareer-blank-slate`.
 
+### Kontroll før produksjonskjøring av `0018`–`0021` (2. des 2026, 11:20 UTC)
+
+| Kontroll | Resultat |
+|---|---|
+| Andre ventende migrasjoner | Ingen: `_journal.json` har 18 poster (siste `0017`), databasen har 18 rader, nyeste `created_at` `1796127343153` |
+| Filhasher i ventemappen | Lik 3.1 for alle fire, både hele filen og Codex-delen under låsevernet |
+| Pakkeobjekter i databasen | 0 tabeller, 0 funksjoner |
+| Lovable Cloud | Oppe og svarer normalt |
+| Sikkerhetskopi | **Ikke kontrollert.** Lovable kan ikke lese listen over sikkerhetskopier; venter på tidspunktet fra Henrik (3.5). Kjøringen holdes til det foreligger |
+
 ### Gjenstår fra Codex/Henrik
 
-1. Ny kjøring av `test:package:sql` med revisjon 2-filene — bestått hos Codex 2. des (17 kontroller, én transaksjon per fil). Codex' kvittering på beviset i 3.2 gjenstår før produksjonskjøring.
+1. Ny kjøring av `test:package:sql` med revisjon 2-filene — bestått hos Codex 2. des (17 kontroller, én transaksjon per fil). Codex kvitterte for transaksjonskravet (beviset i 3.2) 2. des 2026.
 2. Rendererens adresse og driftssted.
 3. Henriks ja til kostnadstaket på USD 10 — mottatt 2. des 2026.
 4. Hva Git-panelet viser.
