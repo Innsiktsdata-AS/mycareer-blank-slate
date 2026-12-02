@@ -162,7 +162,7 @@
 - [ ] 10 000-tegnsgrensen: deploy `generate-cover-letter` først, publiser siden rett etter, kontroller tre tilfeller
 - [ ] Renderer: driftssted og HTTPS-adresse — venter på Henrik/Codex
 - [ ] Arbeiderhemmelighet, base-URL og planlagt køkjøring — ved aktivering
-- [ ] Betalte modelltester (generell CV, norsk pakke, engelsk pakke med revisjon), tak USD 10 — venter på Henriks ja
+- [ ] Betalte modelltester (generell CV, norsk pakke, engelsk pakke med revisjon), tak USD 10 godkjent 2. des — venter på databaseendringene og bekreftet modelltilgang
 - [ ] Før aktivering: modelltilgang, renderer (HTTPS + autentisering), arbeiderkjøring og Git-tilkobling bekreftet
 - [ ] Aktivering og røykprøve i produksjon
 - [ ] Git-synk: Henrik leser av Project settings → Git

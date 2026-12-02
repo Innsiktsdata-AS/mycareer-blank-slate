@@ -226,7 +226,7 @@ Integrer kode (gjort) → ren installasjon (gjort) → migrasjonsavstemming (det
 | Fremmednøkkel til `auth.users` | Beholdes | Uendret |
 | Tilbakeføring | Slå av og stopp arbeideren først, data bevart; sletting er ikke normal tilbakeføring | 3.5 revidert |
 | 10 000-tegnsgrensen | Klient og server testes og publiseres koordinert | Rekkefølge og kontroll i kap. 1 |
-| Betalte tester | Forslag: generell CV, norsk søknadspakke, engelsk pakke med revisjon; samlet tak USD 10 | Venter på Henriks ja til taket. Ingen betalte tester startet |
+| Betalte tester | Generell CV, norsk søknadspakke, engelsk pakke med revisjon; samlet tak USD 10 | Taket godkjent av Henrik 2. des 2026. Kjøres når databaseendringene er inne og modelltilgangen er bekreftet. Ingen betalte tester startet |
 
 ### Sjekkliste før aktivering
 
@@ -241,5 +241,5 @@ Alle fire må være bekreftet før `APPLICATION_PACKAGE_ENABLED` settes på:
 
 1. Ny kjøring av `test:package:sql` med revisjon 2-filene (bare låsevernet er nytt).
 2. Rendererens adresse og driftssted.
-3. Henriks ja til kostnadstaket på USD 10.
+3. Henriks ja til kostnadstaket på USD 10 — mottatt 2. des 2026.
 4. Hva Git-panelet viser.
