@@ -181,6 +181,12 @@ function CompanyDetailPage() {
             ? `Prøv igjen etter ${fmtDateTime(result.retry_after_at)}.`
             : "Prøv igjen om litt.",
         });
+      } else if (result?.company_reused) {
+        toast.message("Arbeidsgiveranalysen gjenbrukes", {
+          description: result.company_reuse_until
+            ? `Analysen er nylig laget og brukes til ${fmtDateTime(result.company_reuse_until)}. Din personlige match oppdateres.`
+            : "Analysen er nylig laget. Din personlige match oppdateres.",
+        });
       } else {
         toast.success("AI-analyse startet", {
           description: "Henter informasjon fra nettet — siden oppdaterer seg når analysen er ferdig.",

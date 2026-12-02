@@ -1,0 +1,126 @@
+{
+  "date": "2026-11-23",
+  "project_id": "4cf3d398-92d8-4618-910c-9be52ac97cf5",
+  "read_only": true,
+  "ledger": [
+    {
+      "created_at": 1795124889964,
+      "hash": "9d8b4a75786e5cb225cdd278b02197cac2bd4e0c04b4c941d40216cb46d8faf4"
+    },
+    {
+      "created_at": 1795161099659,
+      "hash": "5ecbea4a6e1fc82a8e424630f0ff2e672c0371f969290cf682eefa043ad65492"
+    },
+    {
+      "created_at": 1795162132897,
+      "hash": "c8962b68204385346326ab3569500730cb4416cb8a20a72f252270975841cd6a"
+    },
+    {
+      "created_at": 1795170836058,
+      "hash": "4487a2416111973b86bad1b33ea5f43f7bdb9a0a34c8064efa4d1e6fde4ad5cf"
+    },
+    {
+      "created_at": 1795175238206,
+      "hash": "ce3cdd38df710bc26b05854d3773eeed05ed407f979e6977c85c8be680161168"
+    },
+    {
+      "created_at": 1795177272103,
+      "hash": "c4b8505920bb0e10ae8df71cdd8e96b7e6b91e051ffd0e1b9e5d4fefdc7e8855"
+    },
+    {
+      "created_at": 1795177552783,
+      "hash": "7098f8e7989d1b4c16a58b6f32119818437d2862c3f88584a38e59a090839b9a"
+    },
+    {
+      "created_at": 1795177580648,
+      "hash": "cc9ec29f21979a3d89c4e568cd111d9e0a92ad4dda4e0c0b8ef85883684b63e3"
+    },
+    {
+      "created_at": 1795177963168,
+      "hash": "1afa132d6928b6cc07453f9a946517e80fb808f571bb89eb023421acc7350a34"
+    },
+    {
+      "created_at": 1795180026319,
+      "hash": "31264b598061c0957eb4309338bf4611e429ec6374d79df64a759a2938b16aa4"
+    },
+    {
+      "created_at": 1795180137936,
+      "hash": "b59c2805036b17ff91488eb8fa353f7e4b27c89e1c4fd84037ec730bd64f7ccc"
+    },
+    {
+      "created_at": 1795181304211,
+      "hash": "045c5be9cec1791fb87ec93f63c73f92a316811d76118dd6cbff43d21f1e370e"
+    },
+    {
+      "created_at": 1795181799015,
+      "hash": "db31129d9886a723bbea313e82b427eeebfa345d8a15b8bd99e484e723a47ee6"
+    }
+  ],
+  "comparison": [
+    {
+      "file": "0000_career_material_intake.sql",
+      "hash": "9d8b4a75786e5cb225cdd278b02197cac2bd4e0c04b4c941d40216cb46d8faf4",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0001_career_material_background_attachments.sql",
+      "hash": "5ecbea4a6e1fc82a8e424630f0ff2e672c0371f969290cf682eefa043ad65492",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0002_career_material_delete_cleanup_hardening.sql",
+      "hash": "c8962b68204385346326ab3569500730cb4416cb8a20a72f252270975841cd6a",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0003_lock_survey_inserts_and_employer_reports.sql",
+      "hash": "4487a2416111973b86bad1b33ea5f43f7bdb9a0a34c8064efa4d1e6fde4ad5cf",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0004_career_material_archive_and_recognized_kind.sql",
+      "hash": "ce3cdd38df710bc26b05854d3773eeed05ed407f979e6977c85c8be680161168",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0005_career_facts_dates_sources_atomic_approval.sql",
+      "hash": "c4b8505920bb0e10ae8df71cdd8e96b7e6b91e051ffd0e1b9e5d4fefdc7e8855",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0006_cv_imports_source_document.sql",
+      "hash": "7098f8e7989d1b4c16a58b6f32119818437d2862c3f88584a38e59a090839b9a",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0007_cv_imports_source_document_active_unique.sql",
+      "hash": "cc9ec29f21979a3d89c4e568cd111d9e0a92ad4dda4e0c0b8ef85883684b63e3",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0008_career_material_approve_fix_ambiguous.sql",
+      "hash": "1afa132d6928b6cc07453f9a946517e80fb808f571bb89eb023421acc7350a34",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0009_credential_upload_source_links.sql",
+      "hash": "31264b598061c0957eb4309338bf4611e429ec6374d79df64a759a2938b16aa4",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0010_documents_default_own_group.sql",
+      "hash": "b59c2805036b17ff91488eb8fa353f7e4b27c89e1c4fd84037ec730bd64f7ccc",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0011_career_material_link_updates_event_date.sql",
+      "hash": "045c5be9cec1791fb87ec93f63c73f92a316811d76118dd6cbff43d21f1e370e",
+      "ledgerMatch": true
+    },
+    {
+      "file": "0012_career_material_link_date_explicit.sql",
+      "hash": "db31129d9886a723bbea313e82b427eeebfa345d8a15b8bd99e484e723a47ee6",
+      "ledgerMatch": true
+    }
+  ]
+}

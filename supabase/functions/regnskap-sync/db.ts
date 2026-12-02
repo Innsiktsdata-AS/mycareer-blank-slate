@@ -1,10 +1,7 @@
 // Postgres-tilgang for regnskap-sync Edge Function.
 // Bruker deno-postgres mot SUPABASE_DB_URL. reg.* ikke eksponert i Data API.
 
-import {
-  Pool,
-  type PoolClient,
-} from "https://deno.land/x/postgres@v0.19.3/mod.ts";
+import { Pool, type PoolClient } from "https://deno.land/x/postgres@v0.19.3/mod.ts";
 import type { RegnskapRow } from "./normalize.ts";
 
 export type SyncMode = "due" | "orgnrs" | "all-missing" | "catchup";
@@ -35,14 +32,14 @@ export async function closePool(): Promise<void> {
   if (_pool) {
     try {
       await _pool.end();
-    } catch { /* */ }
+    } catch {
+      /* */
+    }
     _pool = null;
   }
 }
 
-export async function withClient<T>(
-  fn: (c: PoolClient) => Promise<T>,
-): Promise<T> {
+export async function withClient<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   const client = await getPool().connect();
   try {
     return await fn(client);
@@ -52,6 +49,15 @@ export async function withClient<T>(
 }
 
 const CANDIDATE_STATEMENT_TIMEOUT_MS = 8_000;
+// Anti-join over hele Enhetsregisteret (~450k rader) er dyr og finner nesten
+// aldri noe. Den kjøres derfor bare i to faste vinduer per døgn, med nok tid
+// til å fullføre, i stedet for å gå tom for tid hvert 15. minutt.
+const MISSING_SCAN_STATEMENT_TIMEOUT_MS = 30_000;
+const MISSING_SCAN_UTC_HOURS = [1, 13];
+
+export function missingStatusScanDue(now: Date = new Date()): boolean {
+  return MISSING_SCAN_UTC_HOURS.includes(now.getUTCHours()) && now.getUTCMinutes() < 15;
+}
 
 async function withStatementTimeout<T>(
   c: PoolClient,
@@ -64,19 +70,17 @@ async function withStatementTimeout<T>(
   } finally {
     try {
       await c.queryObject("RESET statement_timeout");
-    } catch { /* keep original error */ }
+    } catch {
+      /* keep original error */
+    }
   }
 }
 
-const REGNSKAP_SYNC_LOCK_KEY_SQL =
-  "hashtextextended('regnskap-sync:global', 0)";
+const REGNSKAP_SYNC_LOCK_KEY_SQL = "hashtextextended('regnskap-sync:global', 0)";
 
-export async function tryAcquireRegnskapSyncLock(
-  c: PoolClient,
-): Promise<boolean> {
+export async function tryAcquireRegnskapSyncLock(c: PoolClient): Promise<boolean> {
   const r = await c.queryObject<{ acquired: boolean }>({
-    text:
-      `SELECT pg_try_advisory_lock(${REGNSKAP_SYNC_LOCK_KEY_SQL}) AS acquired`,
+    text: `SELECT pg_try_advisory_lock(${REGNSKAP_SYNC_LOCK_KEY_SQL}) AS acquired`,
   });
   return r.rows[0]?.acquired === true;
 }
@@ -97,17 +101,13 @@ const CLAIMABLE_LOCKED_SQL = `(
   OR (s.status = 'in_progress' AND s.last_checked_at < now() - interval '10 minutes')
 )`;
 
-const NOT_ACTIVE_LEASE_SQL =
-  `NOT (s.status = 'in_progress' AND s.last_checked_at > now() - interval '10 minutes')`;
+const NOT_ACTIVE_LEASE_SQL = `NOT (s.status = 'in_progress' AND s.last_checked_at > now() - interval '10 minutes')`;
 
 export function retryBackoffMinutes(
   httpStatus: number | null,
   previousConsecutiveFailures: number | null | undefined,
 ): number {
-  const failures = Math.max(
-    0,
-    Math.trunc(Number(previousConsecutiveFailures ?? 0)),
-  );
+  const failures = Math.max(0, Math.trunc(Number(previousConsecutiveFailures ?? 0)));
   if (httpStatus === 500) {
     if (failures >= 2) return 7 * 24 * 60;
     if (failures >= 1) return 24 * 60;
@@ -139,9 +139,7 @@ const UNSUPPORTED_REGNSKAP_NACE_PREFIXES: Array<{
   { prefix: "65.3", reason: "pension fund" },
 ];
 
-export function unsupportedRegnskapApiReason(
-  input: RegnskapApiSupportInput,
-): string | null {
+export function unsupportedRegnskapApiReason(input: RegnskapApiSupportInput): string | null {
   const orgForm = (input.organisasjonsformKode ?? "").trim().toUpperCase();
   const orgFormReason = UNSUPPORTED_REGNSKAP_ORG_FORMS[orgForm];
   if (orgFormReason) {
@@ -150,12 +148,14 @@ export function unsupportedRegnskapApiReason(
       orgFormReason,
       `organisasjonsform=${orgForm}`,
       input.organisasjonsformBeskrivelse ?? null,
-    ].filter(Boolean).join("; ");
+    ]
+      .filter(Boolean)
+      .join("; ");
   }
 
   const nace = (input.naeringskode1Kode ?? "").trim();
   const naceMatch = UNSUPPORTED_REGNSKAP_NACE_PREFIXES.find((entry) =>
-    nace.startsWith(entry.prefix)
+    nace.startsWith(entry.prefix),
   );
   if (naceMatch) {
     return [
@@ -163,7 +163,9 @@ export function unsupportedRegnskapApiReason(
       naceMatch.reason,
       `naeringskode1=${nace}`,
       input.naeringskode1Beskrivelse ?? null,
-    ].filter(Boolean).join("; ");
+    ]
+      .filter(Boolean)
+      .join("; ");
   }
 
   return null;
@@ -199,13 +201,9 @@ export async function unsupportedRegnskapApiReasonForOrg(
   });
 }
 
-async function getConsecutiveFailures(
-  c: PoolClient,
-  orgnr: string,
-): Promise<number> {
+async function getConsecutiveFailures(c: PoolClient, orgnr: string): Promise<number> {
   const r = await c.queryObject<{ consecutive_failures: number | null }>({
-    text:
-      `SELECT consecutive_failures FROM reg.regnskap_sync_status WHERE organisasjonsnummer = $1`,
+    text: `SELECT consecutive_failures FROM reg.regnskap_sync_status WHERE organisasjonsnummer = $1`,
     args: [orgnr],
   });
   return Number(r.rows[0]?.consecutive_failures ?? 0);
@@ -259,26 +257,22 @@ export async function selectCandidates(
     label: string,
     text: string,
     required = false,
+    timeoutMs = CANDIDATE_STATEMENT_TIMEOUT_MS,
   ) => {
     if (remaining() === 0) return;
     try {
-      const r = await withStatementTimeout(
-        c,
-        CANDIDATE_STATEMENT_TIMEOUT_MS,
-        () =>
-          c.queryObject<{ organisasjonsnummer: string }>({
-            text,
-            args: [remaining()],
-          }),
+      const r = await withStatementTimeout(c, timeoutMs, () =>
+        c.queryObject<{ organisasjonsnummer: string }>({
+          text,
+          args: [remaining()],
+        }),
       );
       appendRows(r.rows);
     } catch (e) {
       const anyE = e as any;
       const code = anyE?.code || anyE?.fields?.code || anyE?.sqlState;
       if (required || code !== "57014") throw e;
-      console.warn(
-        `[regnskap-sync] optional candidate branch timed out: ${label}`,
-      );
+      console.warn(`[regnskap-sync] optional candidate branch timed out: ${label}`);
     }
   };
 
@@ -297,16 +291,19 @@ export async function selectCandidates(
   );
   // Enheter som aldri har fått en statusrad (nye rader fra Enhetsregisteret).
   // Uten denne grenen blir de kun plukket opp i mode='all-missing'.
-  await runBranch(
-    "missing_status_row",
-    `SELECT e.organisasjonsnummer
+  if (missingStatusScanDue())
+    await runBranch(
+      "missing_status_row",
+      `SELECT e.organisasjonsnummer
      FROM reg.enheter e
      LEFT JOIN reg.regnskap_sync_status s ON s.organisasjonsnummer = e.organisasjonsnummer
      WHERE coalesce(e.slettet,false)=false
        AND s.organisasjonsnummer IS NULL
      ORDER BY e.antall_ansatte DESC NULLS LAST
      LIMIT $1`,
-  );
+      false,
+      MISSING_SCAN_STATEMENT_TIMEOUT_MS,
+    );
   // Historiske statusverdier fra tidligere synkmotor.
   await runBranch(
     "legacy_status",
@@ -378,10 +375,7 @@ export async function selectCandidates(
   return candidates;
 }
 
-export async function ensureStatusRows(
-  c: PoolClient,
-  orgnrs: string[],
-): Promise<void> {
+export async function ensureStatusRows(c: PoolClient, orgnrs: string[]): Promise<void> {
   if (orgnrs.length === 0) return;
   await c.queryObject({
     text: `INSERT INTO reg.regnskap_sync_status (organisasjonsnummer, status)
@@ -398,14 +392,10 @@ export async function claimOrgs(
   mode: SyncMode,
 ): Promise<ClaimedOrg[]> {
   if (orgnrs.length === 0) return [];
-  const claimableExpr = mode === "orgnrs"
-    ? NOT_ACTIVE_LEASE_SQL
-    : CLAIMABLE_LOCKED_SQL;
+  const claimableExpr = mode === "orgnrs" ? NOT_ACTIVE_LEASE_SQL : CLAIMABLE_LOCKED_SQL;
   await c.queryObject("BEGIN");
   try {
-    const r = await c.queryObject<
-      { organisasjonsnummer: string; prev_status: string | null }
-    >({
+    const r = await c.queryObject<{ organisasjonsnummer: string; prev_status: string | null }>({
       text: `WITH lockable AS (
                SELECT s.organisasjonsnummer, s.status AS prev_status
                FROM reg.regnskap_sync_status s
@@ -430,7 +420,9 @@ export async function claimOrgs(
   } catch (e) {
     try {
       await c.queryObject("ROLLBACK");
-    } catch { /* */ }
+    } catch {
+      /* */
+    }
     throw e;
   }
 }
@@ -486,13 +478,10 @@ const UPSERT_COLS = [
   "regnskapsperiode_til",
 ] as const;
 
-export async function upsertRegnskap(
-  c: PoolClient,
-  row: RegnskapRow,
-): Promise<boolean> {
+export async function upsertRegnskap(c: PoolClient, row: RegnskapRow): Promise<boolean> {
   if (row.regnskapsaar === null) return false;
-  const distinctClauses = UPSERT_COLS.map((col) =>
-    `reg.regnskap.${col} IS DISTINCT FROM EXCLUDED.${col}`
+  const distinctClauses = UPSERT_COLS.map(
+    (col) => `reg.regnskap.${col} IS DISTINCT FROM EXCLUDED.${col}`,
   ).join(" OR ");
   const setClauses = [
     ...UPSERT_COLS.map((col) => `${col} = EXCLUDED.${col}`),
@@ -562,10 +551,7 @@ export type StatusPatch = {
   lastError: string | null;
 };
 
-export async function writeFinalStatus(
-  c: PoolClient,
-  p: StatusPatch,
-): Promise<void> {
+export async function writeFinalStatus(c: PoolClient, p: StatusPatch): Promise<void> {
   if (p.status === "ok") {
     await c.queryObject({
       text: `UPDATE reg.regnskap_sync_status SET
@@ -575,13 +561,7 @@ export async function writeFinalStatus(
               attempts=attempts+1, next_attempt_at=now()+interval '180 days',
               backoff_until=NULL, last_error=NULL, updated_at=now()
              WHERE organisasjonsnummer=$1`,
-      args: [
-        p.orgnr,
-        p.latestRegnskapsaar,
-        p.recordsFunnet,
-        p.availablePdfYears,
-        p.httpStatus,
-      ],
+      args: [p.orgnr, p.latestRegnskapsaar, p.recordsFunnet, p.availablePdfYears, p.httpStatus],
     });
   } else if (p.status === "no_regnskap") {
     await c.queryObject({
@@ -660,10 +640,7 @@ export type RunStartInput = {
   meta: Record<string, unknown>;
 };
 
-export async function startRun(
-  c: PoolClient,
-  i: RunStartInput,
-): Promise<number> {
+export async function startRun(c: PoolClient, i: RunStartInput): Promise<number> {
   const r = await c.queryObject<{ id: bigint | number }>({
     text: `INSERT INTO reg.regnskap_sync_runs (
              scope, mode, dry_run, max_orgs, stale_days,
@@ -702,10 +679,7 @@ export type RunFinishInput = {
   extraMeta: Record<string, unknown>;
 };
 
-export async function finishRun(
-  c: PoolClient,
-  i: RunFinishInput,
-): Promise<void> {
+export async function finishRun(c: PoolClient, i: RunFinishInput): Promise<void> {
   await c.queryObject({
     text: `UPDATE reg.regnskap_sync_runs SET
             status=$2, finished_at=now(), duration_ms=$3,
@@ -745,10 +719,7 @@ export type RunItem = {
   error: string | null;
 };
 
-export async function insertRunItems(
-  c: PoolClient,
-  items: RunItem[],
-): Promise<void> {
+export async function insertRunItems(c: PoolClient, items: RunItem[]): Promise<void> {
   if (items.length === 0) return;
   const chunkSize = 200;
   for (let i = 0; i < items.length; i += chunkSize) {
@@ -757,11 +728,7 @@ export async function insertRunItems(
     const placeholders: string[] = [];
     chunk.forEach((it, idx) => {
       const o = idx * 7;
-      placeholders.push(
-        `($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${
-          o + 7
-        })`,
-      );
+      placeholders.push(`($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7})`);
       values.push(
         it.runId,
         it.orgnr,
@@ -806,13 +773,9 @@ export type RecentRun = {
   meta: Record<string, unknown> | null;
 };
 
-export async function getRecentRuns(
-  c: PoolClient,
-  limit = 5,
-): Promise<RecentRun[]> {
+export async function getRecentRuns(c: PoolClient, limit = 5): Promise<RecentRun[]> {
   const r = await c.queryObject<RecentRun & { id: bigint | number }>({
-    text:
-      `SELECT id, started_at, finished_at, status, mode, scope, dry_run, duration_ms,
+    text: `SELECT id, started_at, finished_at, status, mode, scope, dry_run, duration_ms,
                   selected_count, checked_count, with_regnskap_count, no_regnskap_count,
                   failed_count, skipped_count, records_lagret,
                   http_429_count, http_503_count, retry_count, last_error, meta
@@ -833,15 +796,9 @@ export type StatusSummary = {
   inProgressStuck: number; // status='in_progress' og lease utløpt (>10 min)
 };
 
-export async function getStatusSummary(
-  c: PoolClient,
-  staleDays = 180,
-): Promise<StatusSummary> {
-  const byStatusRes = await c.queryObject<
-    { status: string; n: bigint | number }
-  >({
-    text:
-      `SELECT status, COUNT(*)::bigint AS n FROM reg.regnskap_sync_status GROUP BY status`,
+export async function getStatusSummary(c: PoolClient, staleDays = 180): Promise<StatusSummary> {
+  const byStatusRes = await c.queryObject<{ status: string; n: bigint | number }>({
+    text: `SELECT status, COUNT(*)::bigint AS n FROM reg.regnskap_sync_status GROUP BY status`,
   });
   const byStatus: Record<string, number> = {};
   let total = 0;
@@ -857,8 +814,7 @@ export async function getStatusSummary(
             WHERE coalesce(e.slettet,false)=false AND s.organisasjonsnummer IS NULL`,
   });
   const neverRes = await c.queryObject<{ n: bigint | number }>({
-    text:
-      `SELECT COUNT(*)::bigint AS n FROM reg.regnskap_sync_status WHERE last_success_at IS NULL`,
+    text: `SELECT COUNT(*)::bigint AS n FROM reg.regnskap_sync_status WHERE last_success_at IS NULL`,
   });
   const staleRes = await c.queryObject<{ n: bigint | number }>({
     text: `SELECT COUNT(*)::bigint AS n FROM reg.regnskap_sync_status
@@ -897,17 +853,33 @@ export async function patchRunMeta(
   patch: Record<string, unknown>,
 ): Promise<void> {
   await c.queryObject({
-    text:
-      `UPDATE reg.regnskap_sync_runs SET meta = meta || $2::jsonb WHERE id = $1`,
+    text: `UPDATE reg.regnskap_sync_runs SET meta = meta || $2::jsonb WHERE id = $1`,
     args: [runId, JSON.stringify(patch)],
   });
 }
 
+/**
+ * True når ingen kjøring har gjort etterarbeid (meta.post) de siste `hours`
+ * timene. Ved feil: false, så vi aldri faller tilbake til refresh hver batch.
+ */
+export async function postStepsDue(c: PoolClient, hours: number): Promise<boolean> {
+  try {
+    const r = await c.queryObject<{ due: boolean }>({
+      text: `SELECT NOT EXISTS (
+               SELECT 1 FROM reg.regnskap_sync_runs
+               WHERE started_at > now() - make_interval(hours => $1::int)
+                 AND meta ? 'post'
+             ) AS due`,
+      args: [hours],
+    });
+    return r.rows[0]?.due === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Sjekker om reg.regnskap_siste_per_org finnes og hvilken relkind den har. */
-async function getRelkind(
-  c: PoolClient,
-  qualified: string,
-): Promise<string | null> {
+async function getRelkind(c: PoolClient, qualified: string): Promise<string | null> {
   try {
     const r = await c.queryObject<{ relkind: string }>({
       text: `SELECT relkind::text FROM pg_class WHERE oid = $1::regclass`,
@@ -923,9 +895,7 @@ async function getRelkind(
  * REFRESH av reg.regnskap_siste_per_org hvis den er materialized view.
  * Prøver CONCURRENTLY først, faller tilbake til plain. Aldri throw.
  */
-export async function refreshLatestRegnskapMV(
-  c: PoolClient,
-): Promise<PostStepResult> {
+export async function refreshLatestRegnskapMV(c: PoolClient): Promise<PostStepResult> {
   const t0 = Date.now();
   const kind = await getRelkind(c, "reg.regnskap_siste_per_org");
   if (kind !== "m") {
@@ -937,31 +907,23 @@ export async function refreshLatestRegnskapMV(
     };
   }
   try {
-    await c.queryObject(
-      `REFRESH MATERIALIZED VIEW CONCURRENTLY reg.regnskap_siste_per_org`,
-    );
+    await c.queryObject(`REFRESH MATERIALIZED VIEW CONCURRENTLY reg.regnskap_siste_per_org`);
     return { ok: true, durationMs: Date.now() - t0, mode: "concurrent" };
   } catch (e1) {
     try {
-      await c.queryObject(
-        `REFRESH MATERIALIZED VIEW reg.regnskap_siste_per_org`,
-      );
+      await c.queryObject(`REFRESH MATERIALIZED VIEW reg.regnskap_siste_per_org`);
       return {
         ok: true,
         durationMs: Date.now() - t0,
         mode: "plain",
-        reason: e1 instanceof Error
-          ? e1.message.slice(0, 200)
-          : String(e1).slice(0, 200),
+        reason: e1 instanceof Error ? e1.message.slice(0, 200) : String(e1).slice(0, 200),
       };
     } catch (e2) {
       return {
         ok: false,
         durationMs: Date.now() - t0,
         mode: "failed",
-        error: e2 instanceof Error
-          ? e2.message.slice(0, 300)
-          : String(e2).slice(0, 300),
+        error: e2 instanceof Error ? e2.message.slice(0, 300) : String(e2).slice(0, 300),
       };
     }
   }
@@ -985,9 +947,7 @@ export async function analyzeRegnskapTables(
     try {
       await c.queryObject(`ANALYZE ${t}`);
     } catch (e) {
-      errors.push(
-        `${t}: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200),
-      );
+      errors.push(`${t}: ${e instanceof Error ? e.message : String(e)}`.slice(0, 200));
     }
   }
   return {

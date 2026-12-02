@@ -70,6 +70,8 @@ export type CareerjetSyncStatus = {
     max: string | null;
     median: string | null;
   } | null;
+  /** Når det daglige øyeblikksbildet bak de tunge tellingene ble beregnet. */
+  stats_computed_at: string | null;
 };
 
 export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
@@ -81,7 +83,7 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
     const { data: runs, error: runsErr } = await supabaseAdmin
       .from("careerjet_sync_runs")
       .select(
-        "id, started_at, finished_at, status, error_summary, rows_fetched, rows_upserted, rows_expired, rows_reactivated, rows_failed, terms_covered, api_errors, cursor_term, cursor_page, meta"
+        "id, started_at, finished_at, status, error_summary, rows_fetched, rows_upserted, rows_expired, rows_reactivated, rows_failed, terms_covered, api_errors, cursor_term, cursor_page, meta",
       )
       .order("started_at", { ascending: false })
       .limit(50);
@@ -154,53 +156,55 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
       console.warn("[careerjet-status] vault RPC threw:", vault_check_error);
     }
 
-
-    const { data: dupRows } = await supabaseAdmin.rpc("careerjet_sync_duplicate_external_ids");
-    const duplicate_external_ids = Array.isArray(dupRows)
-      ? (dupRows as any[]).map((r) => ({ external_id: r.external_id, count: Number(r.count ?? 0) }))
-      : [];
+    // Tunge tellinger leses fra det daglige øyeblikksbildet (admin_sync_stats).
+    const { data: snapRow } = await (supabaseAdmin as any)
+      .from("admin_sync_stats")
+      .select("stats, computed_at")
+      .eq("source", "careerjet")
+      .maybeSingle();
+    const snap = (snapRow?.stats ?? null) as Record<string, unknown> | null;
+    const snapStr = (k: string) => (typeof snap?.[k] === "string" ? (snap[k] as string) : null);
+    // Unik indeks på (source, source_external_id) gjør duplikater umulige.
+    const duplicate_external_ids: { external_id: string; count: number }[] = [];
 
     const { count: spCount } = await supabaseAdmin
       .from("source_postings")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("source", "careerjet");
 
-    const { data: distinctRow } = await supabaseAdmin.rpc("careerjet_sync_distinct_external_count");
-    const distinct = Number((distinctRow as any) ?? 0);
-
-    const { data: missingRow } = await supabaseAdmin.rpc("careerjet_sync_count_missing_raw_payload");
-    const missing = Number((missingRow as any) ?? 0);
+    const distinct = Number(snap?.["distinct_external_ids"] ?? 0);
+    const missing = Number(snap?.["missing_raw_payload"] ?? 0);
 
     const { count: canonTotal } = await supabaseAdmin
       .from("canonical_opportunities")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("primary_source", "careerjet");
 
     const { count: canonWithGrace } = await supabaseAdmin
       .from("canonical_opportunities")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("primary_source", "careerjet")
       .not("live_until", "is", null);
 
     const { count: userOpps } = await supabaseAdmin
       .from("user_opportunities")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("card_source", "careerjet");
 
     const { count: inactive } = await supabaseAdmin
       .from("source_postings")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("source", "careerjet")
       .in("posting_status", ["expired", "removed"]);
 
-    const { data: prefRows } = await supabaseAdmin.rpc("careerjet_sync_external_id_prefix_counts");
+    const prefRows = snap?.["prefix_counts"];
     const prefix_counts = Array.isArray(prefRows)
-      ? (prefRows as any[]).map((r) => ({ prefix: r.prefix, count: Number(r.count ?? 0) }))
+      ? (prefRows as any[]).map((r) => ({ prefix: String(r.prefix), count: Number(r.count ?? 0) }))
       : [];
 
     let term_coverage: CareerjetSyncStatus["term_coverage"] = null;
     try {
-      const { data: tc } = await supabaseAdmin.rpc("careerjet_sync_term_coverage");
+      const { data: tc } = await userSupabase.rpc("careerjet_sync_term_coverage");
       if (Array.isArray(tc) && tc.length) {
         const t = tc[0] as any;
         term_coverage = {
@@ -210,20 +214,18 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
           oldest_last_run_at: t.oldest_last_run_at ?? null,
         };
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
 
-    let last_seen: CareerjetSyncStatus["last_seen"] = null;
-    try {
-      const { data: ls } = await supabaseAdmin.rpc("careerjet_sync_last_seen_stats");
-      if (Array.isArray(ls) && ls.length) {
-        const l = ls[0] as any;
-        last_seen = {
-          min: l.min_last_seen ?? null,
-          max: l.max_last_seen ?? null,
-          median: l.median_last_seen ?? null,
-        };
-      }
-    } catch { /* ignore */ }
+    const last_seen: CareerjetSyncStatus["last_seen"] = snap
+      ? {
+          min: snapStr("min_last_seen"),
+          max: snapStr("max_last_seen"),
+          median: snapStr("median_last_seen"),
+        }
+      : null;
+    const stats_computed_at = (snapRow?.computed_at as string | undefined) ?? null;
 
     return {
       now: new Date().toISOString(),
@@ -249,6 +251,7 @@ export const getCareerjetSyncStatus = createServerFn({ method: "GET" })
       prefix_counts,
       term_coverage,
       last_seen,
+      stats_computed_at,
     };
   });
 

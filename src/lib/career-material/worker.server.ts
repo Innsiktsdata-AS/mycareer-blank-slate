@@ -1,7 +1,7 @@
 /**
  * Bakgrunnsarbeider for karrieremateriale (server-only).
  *
- * Kjøres av planlagt jobb hvert minutt. Brukeren trenger ikke åpne siden.
+ * Kjøres av planlagt jobb hvert 5. minutt. Brukeren trenger ikke åpne siden.
  *
  * Kontrakt:
  *  - single-flight: én lås i databasen; en samtidig kjøring avslutter straks,

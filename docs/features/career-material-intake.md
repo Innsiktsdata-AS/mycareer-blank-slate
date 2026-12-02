@@ -53,7 +53,7 @@ karriereadressen selv på /kilder. Adressen vises bare når mottaket er konfigur
 E-post og vedlegg behandles av en serverstyrt arbeider — brukeren trenger ikke åpne /kilder.
 
 - Rute: `POST /api/public/jobs/career-material`, kalt av planlagt jobb `career-material-worker-1min`
-  (hvert minutt). Autentiseres med den administrerte cron-hemmeligheten (`authenticateCronRequest`);
+  (hvert 5. minutt). Autentiseres med den administrerte cron-hemmeligheten (`authenticateCronRequest`);
   GET gir 405, manglende/feil nøkkel gir 401.
 - Single-flight: én lås i `career_material_worker_state` (lease 150 s). Samtidige kjøringer avslutter straks.
 - Per kjøring: opprydding av filer for slettede kilder, høyst 3 vedlegg og 3 analyser, tidsbudsjett 40 s.
@@ -62,7 +62,7 @@ E-post og vedlegg behandles av en serverstyrt arbeider — brukeren trenger ikke
   høyst 6 automatiske forsøk. Ferdige elementer behandles aldri på nytt.
 - Kretsbryter: konfigurasjonsfeil eller 401/402/403 fra analysetjenesten setter varig pause
   (`paused_reason`). Under pause prøves høyst ett inntak per kjøring; første suksess opphever pausen.
-  429 stopper kjøringen; resten venter til neste minutt. Pausen vises for administratorer på /kilder.
+  429 stopper kjøringen; resten venter til neste kjøring. Pausen vises for administratorer på /kilder.
 - Innlimt tekst analyseres fortsatt straks brukeren lagrer (brukerhandling).
 
 ### Vedlegg

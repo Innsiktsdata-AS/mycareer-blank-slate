@@ -1,130 +1,113 @@
-# Søknadspakke – frontendplan v3 (Lovable)
+# Søknadspakken: integrasjon av PR #32, migrasjonsavstemming og frontend (revisjon 2)
 
-Dette er bare en plan: ingen appkode, backend, database eller publisering. v1 og v2 ligger i git-historikken (v2 vurdert i 42d4aa3d) og er ikke kopiert inn her. Alle kontraktnavn er **foreslått Codex-kontrakt**, ikke eksisterende endepunkter.
+Erstatter frontendplan v3 (i git-historikken). Ingenting er endret ennå. Revisjon 2 tar inn Codex' fire rettelser og presiseringene; hver av dem er kontrollert mot koden i PR-en.
 
-## Arbeidsdeling og ferdig-nivåer
-- **Codex:** backend, DTO-er, kontrollregler og kontraktstester.
-- **Lovable:** UI og klienttester. Lovable endrer ingenting i backend eller Supabase uten et eget navngitt mandat.
-- **UI-eksempel ferdig:** skjermene virker med typede eksempeldata etter foreslått DTO. Dette nivået er nok for en avgrenset skisseleveranse.
-- **Integrasjon ferdig:** samme skjermer mot ekte Codex-kontrakt med en syntetisk bruker, og klienttester består. Bare dette nivået gjelder som ferdig produkt.
+## Kontrollert status
 
-## Struktur
-- **Fremdriftskort på `/applications/$id`:** de fem fasene vises kompakt med én fremhevet neste handling. Kortet lenker til `/applications/$id/pakke`.
-- **Inngang fra muligheter, leads og `applications/new`:** serveren oppretter eller gjenbruker søknadsutkastet idempotent i `createOrResumePackage`. Søknaden får aldri status «sendt» automatisk, og det lages aldri to søknadsobjekter.
-- **Generell CV og frittstående brev:** beholder sine formål.
-- **Nettverk:** v1 bare lenker til eksisterende relevante nettverks- og søknadsobjekter. Pakken deler ikke, sender ikke og oppretter ikke kontakter.
-- **Felles i hele pakken:** automatisk lagring, gjenopptak etter avbrudd, tastatur og fokus, og første versjon lages for mobil.
+| Forhold | Funn |
+|---|---|
+| Lovable-koden | `c17070bf`. Ingen søknadspakke-filer, ingen `/applications/$id/pakke`. |
+| GitHub `Innsiktsdata-AS/mycareer-blank-slate` | PR #32 flettet (`32d1d700`, siste rettelse `dbef2f53`), 123 filer, 105 nye. |
+| Historikk | Delt fra `8cb5f680` (23. nov). GitHub mangler 8 Lovable-endringer; Lovable mangler PR #32. |
+| Overlapp | 7 filer: `AGENTS.md`, `package.json`, journalen og snapshot 0013–0016. Ingen i appkode. |
+| Databasen | Ingen `application_package*`-objekter, ingen nye kolonner, gammel kompetanseregel. Ingenting fra PR-en er kjørt. |
+| Serverinnstillinger | `ANTHROPIC_API_KEY` finnes. `…_RENDERER_URL`, `…_RENDERER_SECRET`, `…_WORKER_BASE_URL`, `…_WORKER_SECRET`, `…_ENABLED`, `…_PREVIEW_MODE` finnes ikke. |
+| Kodelageret | GitHub melder at det er offentlig. Bør avklares uavhengig av resten. |
 
-## Skjermer og godkjenninger
-1. **Grunnlag (F0) – `saveIntake`**
-   - Innhold: annonse (lenke, med tekst som reserve), kontakt fra profilen, LinkedIn med tre valg (adresse / har ikke / vil ikke), språk og bilde valgt for denne pakken. Bildefri variant har samme tekst.
-   - Blokkerende konflikter i grunnlaget vises med årsak og må løses før generering. De telles ikke med i de fem spørsmålene.
-   - Endres annonsen senere, lages en ny revisjon (se Versjoner).
-2. **Treff og spørsmål (F1–F4)**
-   - Stillings- og selskapskort med kildeutdrag. Selskapskortet merkes «Begrenset – uten websøk».
-   - Tre atskilte lister:
-     - *Dokumenterte treff*
-     - *Uavklart erfaring* (standard når appen ikke vet noe)
-     - *Reelle gap*: bare når brukeren bekrefter at kvalifikasjonen mangler, eller når kjent utløps- eller klasseinformasjon viser at den registrerte kvalifikasjonen ikke dekker kravet (`confirmed_unmet`).
-   - Et formelt krav uten belegg vises som «Gyldig løyve er påkrevd – ikke bekreftet ennå» (`eligibility_unconfirmed`). Appen spør brukeren, og en udokumentert påstand om aktuell autorisasjon sperres. At noe mangler i profilen beviser ikke at løyvet mangler. Overførbar erfaring kan aldri dekke et formelt krav.
-   - Kortet «Dette vil vi fremheve – og hvorfor»: brukeren kan prioritere, rette, utelate og legge til. Hvert element viser egen kildetype og dokumentasjonsstyrke. Kontrollen av belegg og gyldighet kan ikke overstyres.
-   - Spørsmål – `submitAnswers`: maks fem hovedspørsmål, uten skjulte underskjema. Hvert spørsmål forklarer hvorfor det stilles og hvilke deler av dokumentene svaret påvirker.
-   - Endring av fakta – `confirmFactChanges`: nye kandidatfakta (resultater, erfaring, bidrag) vises konkretisert, uten forhåndsavkryssing. Brukeren har to valg:
-     - «Bekreft og lagre i karriereprofilen»
-     - «Utelat»
-   - Ingen fakta lagres bare i pakken i første leveranse. Motivasjon, vinkling og preferanser lagres bare i pakken.
-   - Kilde vises etter faktisk opphav: egenopplysning, kilde/dokument og dokumentasjonsstyrke holdes adskilt. Ingenting omdøpes.
-3. **CV (F5–F7)**
-   - Generering: `generateCv`.
-   - Blokkredigering: `updateBlock`, med lås som felt i kommandoen. Dette er et kontraktbehov.
-   - Kontroll av påstander: `reviewClaims`, med `CvClaimEvidencePanel` som utgangspunkt for visningen. Kontrollen kjøres også på låste blokker, og feil vises alltid.
-   - F7 kan bygge fil og forhåndsvisning før vurderingen. Endelig eksport av en ny versjon med `requestExport` kommer først etter F8 og sluttgodkjenning, og gir DOCX med og uten bilde. PDF vises bare når serveren melder at den kan lage PDF. Appen lover ingen sideantall fra nettleseren.
-   - Sluttgodkjenning skjer etter F8: `approveDocumentVersion(versionId, revision, contentHash)`. Hvis teksten senere endres, oppheves godkjenningen og kontrollen kjøres på nytt.
-4. **Vurdering (F8)**
-   - Henting: `getAssessment`. Vurderingen må være gjennomført før sluttgodkjenning og endelig eksport av en ny versjon.
-   - Brukeren trenger ikke svare på intervjuspørsmålene eller gjøre alle anbefalte forbedringer.
-   - Ingen vurderingsløkke: når teksten endres, oppdateres vurderingen automatisk for den nye teksten.
-   - Svar sendes med `applyAssessmentAnswers` og gir en ny versjon med forskjeller vist. Godkjenningen for de berørte delene oppheves.
-   - Avslutning uten brev: `finishCvOnly`.
-5. **Søknadsbrev (F9, valgfritt)**
-   - Generering og redigering: `generateLetter` og `updateLetter`.
-   - Ordteller: målet er 300–420 ord, 450 er lov, og over 450 sperres.
-   - Belegg vises per påstand.
-   - **Godkjenning:** `approveDocumentVersion`.
+Bekreftet fra Codex' gjennomgang:
+- `/cv-builder` åpner `PackagePage`, som viser «ikke aktivert» når bryteren er av. I dag viser siden en «kommer snart»-side.
+- Uten renderer gir `checkPackageLayout` den blokkerende feilen `layout_unverified`, så dokumentgodkjenning stopper, ikke bare nedlasting.
+- Køtesten velger pakke med `LIMIT 1` uten eier, og testene bruker faste bruker-ID-er.
+- Tre skript peker på migrasjonsfilene med gamle navn.
 
-**Versjoner – `listVersions`**
-- Viser revisjon, annonserevisjon, godkjenning og hash.
-- Dokumenter fra en eldre annonse merkes «Knyttet til tidligere annonse». Den historiske godkjenningen gjelder den eksakte gamle versjonen og arves aldri av ny revisjon.
-- Godkjente historiske filer kan fortsatt lastes ned, med tydelig versjonskontekst.
+Uavklart: Git-panelets faktiske tilkobling og status, og hva synken gjør når den våkner.
 
-## Eksempel på fem hovedspørsmål (svarvalg etter type, ingen foreslåtte tall)
-1. **Motivasjon (alltid med; har brukeren svart før, vises svaret med «Behold» eller «Endre»):** «Hvorfor vil du ha akkurat denne jobben hos [selskap]?»
-   - *Svarvalg:* fritekst eller «Jeg er usikker – hjelp meg å utforske».
-   - *Påvirker:* brevet, og bare vinklingen av CV-profilen. Personlige motiver skrives ikke inn som erfaringsfakta.
-2. **Retning:** «Hva er viktigst for deg i neste rolle?»
-   - *Svarvalg:* fritekst eller «Usikker».
-   - *Påvirker:* vektlegging.
-3. **Uregistrert erfaring:** «Annonsen ber om [krav X]. Har du erfaring med dette som ikke står i profilen? Beskriv et konkret eksempel.»
-   - *Svarvalg:* fritekst eller «Har ikke erfaring».
-   - *Påvirker:* treff og én CV-blokk.
-   - Et konkret svar går videre til `confirmFactChanges`.
-4. **Eget bidrag:** «I [rolle/prosjekt]: hva gjorde du selv, og hva ble resultatet?»
-   - *Svarvalg:* fritekst, «Kan ikke tallfeste» eller «Anslag (skriv selv)».
-   - *Påvirker:* resultatpunktene.
-   - Svaret går videre til `confirmFactChanges`.
-5. **Gyldighet (bare når opplysninger mangler eller sertifikatet er utløpt):** «[Sertifikat/løyve]: hvilken klasse, hvem har utstedt det, og er det gyldig nå?»
-   - *Svarvalg:* klasse, utsteder og utløpsdato, eller «Ukjent» / «Utløpt».
-   - *Påvirker:* kvalifikasjonsseksjonen og eventuelt et gap.
+## Steg 1 – Samordne kodehistorikken
 
-Et ubesvart nødvendig spørsmål gir statusen `requires_input`. Svaret «usikker» teller som besvart.
+1. PR #32 legges inn oppå gjeldende Lovable-kode, fil for fil fra den flettede commiten. Ingen hard reset, ingen erstatning av prosjektet. NAV, regnskap, adminstatistikk, varsler og nettverksforslag røres ikke.
+2. `AGENTS.md`: Codex' tre regler legges til, Lovable-reglene beholdes. `package.json` og låsefiler: se steg 1b.
+3. Prosjektminnet oppdateres: brukerbekreftelse er nok for kompetanse; resultatbelegg kreves bare for automatisk utledet kompetanse.
+4. Til Codex leveres konkret integrasjonsdiff: filliste med status (ny / ren PR-endring / håndflettet), og full diff for de håndflettede.
 
-## Tilstander fra Codex (foreslåtte DTO-felt)
-- `package`: id, applicationId, adRevision, phase, currentStep F0–F9, nextAction, savedAt, version
-- `blockers[]`: code, reason, fixTarget
-- `requirements[]`: weight, mandatory, sourceQuote, matchStatus (documented / unresolved / eligibility_unconfirmed / confirmed_unmet)
-- `highlights[]`: kind, ref, rationale, sourceType, evidenceStrength, validity (class, issuer, expiry, status)
-- `questions[]`: type, why, affects[], existingAnswer, answerOptions, required
-- `factChanges[]`: proposedText, sourceType, status
-- `versions[]`: kind, revision, adRevision, contentHash, blocks (locked, claimChecks[]), approval, diffFrom, files, staleReason
-- `capabilities.pdf`, `assessment` (completed, findings, interviewQuestions), `errors[]` (code, userAction, retryable)
+**Git-synk – behandles som uavklart.** Jeg forutsetter ikke at noe overskrives, og heller ikke at en `lovable-sync*`-gren oppstår. Før noe flettes på GitHub:
+- Henrik åpner Project settings → Git og melder hvilket kodelager og hvilken status som vises. Det er den eneste manuelle handlingen jeg trenger nå.
+- Begge historikker sikres: Lovable-siden har fire sikkerhetskopigrener av hovedgrenen; Codex merker `32d1d700` på GitHub.
+- Dukker en synkgren opp, sammenlignes innholdet mot begge sider før fletting. Den nyeste velges ikke automatisk.
+- Codex pusher ikke til `main` før dette er avklart.
 
-Alle kommandoene må være idempotente, sjekke eierskap og bruke versjon for å oppdage samtidige endringer.
+### Steg 1b – Reproduserbar installasjon
 
-**Kontraktbehov som ikke er avklart:**
-- blokklås i `updateBlock`
-- «utforsk motivasjon» som modus i `submitAnswers`
-- prioritering av fremhevinger, for eksempel i `saveIntake` eller `submitAnswers`
-- `approveDocumentVersion`
+- `engines`, `.nvmrc` (Node 24.14.1), testskriptene og `@playwright/test` beholdes fra PR-en.
+- Begge låsefiler holdes konsistente med flettet `package.json`: `bun.lock` (det Lovable bygger med) og `package-lock.json` (npm 11.11.0, uten `legacy-peer-deps`/`force`).
+- Bevis: ren installasjon fra tom `node_modules` med låste avhengigheter for begge (`bun install --frozen-lockfile` og `npm ci`), etterfulgt av typesjekk og bygg. Resultatet leveres til Codex.
+- `packageManager: npm` beholdes hvis Lovables bygg tåler feltet. Hvis ikke, fjernes bare det feltet, og valget dokumenteres i `docs/operations/` med begrunnelse.
 
-## Kontrollregler UI skal speile (eies av Codex)
-- **Sertifikat:** CV-en blokkeres ikke av et utløpt historisk sertifikat. En påstand om *aktuell* autorisasjon uten belegg sperres, mens presis historisk omtale er lov. Krever stillingen gyldig løyve, vises `eligibility_unconfirmed` til kravet er avklart. Det blir `confirmed_unmet` bare når brukeren bekrefter at kvalifikasjonen mangler, eller når kjent utløps- eller klasseinformasjon viser at den ikke dekker kravet. Utløpt eller ukjent klasse eller gyldighet utløser spørsmål 5.
-- **Motivasjon:** Svaret «usikker» gir hjelp og et ærlig, nøkternt brev. Oppdiktet interesse for selskap eller kultur sperres.
+## Steg 2 – Migrasjonsavstemming (stopper for Codex før kjøring)
 
-## Rekkefølge for Lovable
-1. Pakkeskall og fremdriftskort.
-2. Grunnlag.
-3. Treff, fremheving og spørsmål med `confirmFactChanges`.
-4. CV-redigering, kontroll og godkjenning.
-5. Vurdering og `finishCvOnly`.
-6. Brev.
-7. Versjoner.
-8. Lenker fra muligheter og leads.
+Lovables 0013–0017 og journalen beholdes urørt. Foreslått nummerering, kontrollert på nytt som ledig rett før kjøring:
 
-Hvert steg leveres først som UI-eksempel og deretter som integrasjon med klienttester.
+| Codex (PR #32) | Nytt | Innhold |
+|---|---|---|
+| `0013_application_packages` | `0018` | 6 tabeller, kø/lease/kvittering, 2 kolonner på `cv_document_blocks` |
+| `0014_application_package_dialog` | `0019` | Lemper `career_atoms_kompetanse_verified_ck`; dialogfunksjoner |
+| `0015_application_package_review_headroom` | `0020` | Modellprofiler v2 i `ai.model_profiles`; romsligere kallgrense, samme dollartak |
+| `0016_application_package_fact_selection` | `0021` | Fravalg av fakta bevares |
 
-## Motkontroll av fire risikoer
-- **Oppdiktet erfaring**
-  - Tiltak: nye fakta må bekreftes aktivt og lagres i profilen, eller utelates. Appen foreslår aldri tall, og `reviewClaims` kontrollerer også låste blokker.
-  - Klienttest: en påstand uten belegg sperrer godkjenning.
-- **Uregistrert erfaring blir oversett**
-  - Tiltak: «uavklart» er standard, spørsmål 3 og «Legg til» fanger opp det som mangler, og gap vises bare ved `confirmed_unmet`.
-  - Klienttest: et krav uten treff vises som uavklart, og et formelt krav uten belegg vises som «ikke bekreftet ennå», ikke som gap.
-- **Feil eller utløpt sertifikat**
-  - Tiltak: kontrollen gjelder aktuell autorisasjon. Historisk omtale er lov. Et formelt krav vises som `eligibility_unconfirmed` til brukeren eller kjent utløps- eller klasseinformasjon avklarer det.
-  - Klienttest: et utløpt sertifikat gir ingen påstand om aktuell autorisasjon og viser `confirmed_unmet` når det ikke dekker kravet. Et ukjent sertifikat utløser spørsmål 5. CV-en kan fortsatt eksporteres etter F8.
-- **Generisk motivasjon**
-  - Tiltak: motivasjon er alltid med, og brukerens egne ord brukes som grunnlag. «Usikker» gir et ærlig, nøkternt brev. Oppdiktet selskapsinteresse sperres.
-  - Klienttest: et ubesvart spørsmål gir `requires_input`, mens «usikker» gir et nøkternt brev uten oppdiktede påstander.
+Avstemmingsdokumentet til Codex inneholder:
+- **Verktøyets håndtering, konkret:** hver fil sendes ordrett som én migrasjon. Verktøyet oppretter en tom Drizzle-migrasjon med neste ledige nummer, skriver SQL-en uendret, lager journalpost med nytt tidsstempel og snapshot med `prevId` lik forrige snapshot, kjører Drizzles sjekk og bruker migrasjonen i én transaksjon. Feiler den, rulles fil og journalpost tilbake. Tre av Codex' tidsstempler er eldre enn `0017` og ville ellers blitt hoppet over stille.
+- **Likhet:** SHA-256 per SQL-fil før og etter, og `--> statement-breakpoint`-inndelingen.
+- **Skjemaavhengigheter:** alle tabeller, kolonner, typer, funksjoner og skjemaer SQL-en leser eller endrer, kontrollert mot databasen (ikke bare `ai.model_profiles`); navnekollisjoner; at ingen eksisterende `career_atoms`-rad bryter ny regel.
+- **Historikk:** `lov_database--migration_history` (inspeksjon) for å bekrefte at journal og brukt historikk stemmer før kjøring.
+- **Rettigheter:** forventet `REVOKE`/`GRANT` per funksjon og RLS per tabell, og kontroll etterpå.
+- **Låser:** hvilke setninger som tar eksklusiv lås på tabeller med ekte data (`career_atoms`, `cv_document_blocks`), radantall og forventet varighet, og forslag til kjøretidspunkt.
+- Testskriptene som peker på gamle filnavn (`setup-application-package-local.mjs`, `run-application-package-local.mjs`, `application-package-fresh-schema.mjs`) oppdateres til nye navn.
 
-## Gjenstående
-Ingen nye UI-spørsmål til Henrik i denne planrunden. Renderingsløp/sidetallsaksept, pris/kvote, KI-merking og isolert test-/migrasjonsmiljø gjenstår før relevante senere faser; dette blokkerer ikke ferdigstilling av forslaget. Kontraktbehovene over avklares mellom Codex og Lovable.
+**Stopp:** ingen kjøring før Codex har kvittert. Databasen er felles for forhåndsvisning og karrierenmin.no. 0019 kan i tillegg be om din godkjenning i en dialog.
+
+## Steg 3 – Frontend, og fungerende innganger med bryteren av
+
+- **Bryteren av = dagens oppførsel.** `/cv-builder`, `/cover-letters`, `applications/new`, `applications/$id` og sidemenyen viser nøyaktig det de viser i dag når `APPLICATION_PACKAGE_ENABLED` ikke er på; den nye flyten vises bare når serveren melder at den er aktivert. Hver inngang kontrolleres i nettleser i begge tilstander før publisering. Kan en inngang ikke bevares slik, publiseres ikke den ruteendringen.
+- Eksisterende komponenter, `contract.ts`, `package.functions.ts` og `dialog-readiness.ts` gjenbrukes. Ingen nye API-er eller typer.
+- Kontroll og rettelser mot kravene: fem faser i fast rekkefølge; ett spørsmål om gangen; serverkvittert lagring og gjenåpning; én konkret neste handling; tre separate beslutninger (bekrefte fakta, velge formulering, godkjenne dokumentversjon) med respekt for senere fravalg; dokumentasjon som frivillig støtte; norsk grensesnitt og valgt dokumentspråk; nøytral bakgrunn for uavklarte forhold; PDF og bilde bare når serveren tilbyr dem.
+
+## Steg 4 – Produksjonsavhengigheter
+
+- **Renderer er nødvendig for hele forløpet**, også dokumentgodkjenning. Krav: driftet utenfor Lovable-hostingen (LibreOffice og pdfinfo kan ikke kjøre der), HTTPS-adresse som appserveren når, delt hemmelighet, og samme fontmiljø som malen forutsetter. Aksept: en faktisk render-test fra appserveren med et syntetisk dokument som gir riktig hash og sidetall. Uten bestått test aktiveres ikke funksjonen.
+- **Arbeider:** hemmelighet genereres her; base-URL er karrierenmin.no, aldri lokal adresse. Planlagt køkjøring som sikkerhetsnett (forslag hvert 5. minutt), direkte start fra brukerens handling som hovedvei. Opprettes ved aktivering.
+- `APPLICATION_PACKAGE_PREVIEW_MODE` settes ikke i produksjon.
+
+## Steg 5 – Test og aktivering
+
+Fire adskilte nivåer, rapportert hver for seg:
+1. **Vanlig testkjøring:** hele samlingen (687 i dag) pluss pakkens enhetstester, typesjekk og bygg. Ingen database, ingen modellkall.
+2. **Lokale integrasjonstester:** Codex' SQL-tester og nettlesertester kjøres bare i isolert testdatabase. De kjøres ikke mot produksjon, heller ikke med `ROLLBACK`.
+3. **Betalte modelltester:** egne, eksplisitte kjøringer av hele modellkontrakten per trinn. Jeg oppgir forventet kostnad og ber om klarsignal før hver kjøring. Ett lite kall regnes ikke som bevis.
+4. **Produksjon:** egne avgrensede kontroller skrevet for formålet, med nyopprettede syntetiske brukere, entydige ID-er, eieravgrensning i hver spørring og opprydding. Deretter kontrollert aktivering og røykprøve: innlogging, lagring og gjenåpning, faktabekreftelse og fravalg, språkvalg, låste avsnitt, CV-godkjenning, valgfritt brev, faktisk Word-nedlasting, mobil. Aldri Henriks fakta eller dokumenter.
+
+Full funksjonstest krever aktivert funksjon i et avgrenset testmiljø før produksjon. Prosjektet har én database for forhåndsvisning og produksjon, så det miljøet må enten være Codex' isolerte oppsett eller et eget testprosjekt; se åpent punkt 2.
+
+**Mandat:** produksjonsaktivering er allerede autorisert når de tekniske kontrollene er bestått; jeg ber ikke om nytt generelt samtykke. Jeg avklarer bare konkrete nye kostnader og manuelle handlinger.
+
+## Rekkefølge
+
+```text
+1 kode inn + 1b installasjonsbevis  ->  integrasjonsdiff til Codex
+2 avstemming  ==STOPP: Codex kvitterer==>  kjør 0018-0021  ->  avgrensede produksjonskontroller
+3 frontend med bryter av = dagens oppførsel  ->  nivå 1 og 2
+==STOPP: renderer bestått, hemmeligheter, nivå 3, gjennomløp i testmiljø==>  aktivering + røykprøve
+```
+
+## Åpne punkter
+
+1. Hvem drifter rendereren, og på hvilken HTTPS-adresse?
+2. Hvilket avgrenset testmiljø brukes til full funksjonstest?
+3. Hva viser Git-panelet?
+4. Skal kodelageret være offentlig?
+
+## Tekniske detaljer
+
+- Import fra `codeload.github.com/…/tar.gz/32d1d700` til `/tmp`, kopiert etter PR-ens filliste; `.git` berøres ikke; `routeTree.gen.ts` lages av bygget.
+- Rene PR-endringer: `app-sidebar.tsx`, `cv-upload-flow.tsx`, `cv-uploader.tsx`, `ai-model/types.ts`, `career-facts/approved-facts.ts`, `career-facts.functions.ts`, fire rutefiler, `_shared/claude/client.ts`, `generate-cover-letter/index.ts` (edge-funksjonen deployes på nytt, og eksisterende brevflyt regresjonstestes).
+- Bryterlogikken leses fra eksisterende `package.functions.ts` (`enabled`); ingen ny bryter.
+- `/api/internal/application-package-worker` krever `x-worker-secret` og svarer 503 med bryteren av.
+- Tunge kommandoer kjøres én om gangen med maks to arbeidere.

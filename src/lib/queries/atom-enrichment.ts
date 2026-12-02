@@ -516,7 +516,7 @@ async function applyApprovedUserAtomProposal(
       const patch: TablesUpdate<"career_atoms"> = {
         content_no: fields.content_no,
         content_en: fields.content_en,
-        structured_data: fields.structured_data,
+        structured_data: fields.structured_data as NonNullable<Json>,
         source_quote: fields.source_quote,
         source_ref: fields.source_ref,
         evidence_atom_ids: fields.evidence_atom_ids,

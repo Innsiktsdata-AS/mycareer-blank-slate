@@ -94,7 +94,7 @@ export async function insertCareerAtomFields(
     atom_type: fields.atom_type,
     parent_atom_id: fields.parent_atom_id,
     content_no: fields.content_no,
-    structured_data: fields.structured_data as Json,
+    structured_data: fields.structured_data as NonNullable<Json>,
     source_type: fields.source_type,
     source_ref: fields.source_ref,
     source_quote: fields.source_quote,
@@ -105,11 +105,7 @@ export async function insertCareerAtomFields(
     user_confirmed: fields.source_type === "manual",
     is_active: true,
   };
-  const { data, error } = await supabase
-    .from("career_atoms")
-    .insert(insert)
-    .select("id")
-    .single();
+  const { data, error } = await supabase.from("career_atoms").insert(insert).select("id").single();
   if (error) throw error;
   return data.id;
 }
@@ -128,4 +124,3 @@ export async function insertExplicitEvidenceFromPlan(
 ): Promise<string> {
   return insertCareerAtomFields(userId, evidencePlanToCareerAtom(ev, opts));
 }
-

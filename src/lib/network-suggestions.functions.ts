@@ -73,30 +73,6 @@ export const startActivitySuggestionRun = createServerFn({ method: "POST" })
       };
     }
 
-    // Start arbeideren uten å blokkere svaret. Feiler kicket, plukkes
-    // kjøringen opp av det planlagte worker-kallet.
-    if (!payload.reused || payload.status === "queued") {
-      const secret = process.env["NETWORK_SUGGESTIONS_WORKER_SECRET"];
-      const { getRequest } = await import("@tanstack/react-start/server");
-      const origin = (() => {
-        try {
-          return new URL(getRequest().url).origin;
-        } catch {
-          return null;
-        }
-      })();
-      if (secret && origin) {
-        void fetch(new URL("/api/public/jobs/network-suggestions", origin), {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-worker-secret": secret },
-          body: "{}",
-        })
-          .then((res) => res.text().catch(() => ""))
-          .catch(() => undefined);
-      }
-    }
-
-
     return {
       ok: true as const,
       errorCode: null,
@@ -104,6 +80,20 @@ export const startActivitySuggestionRun = createServerFn({ method: "POST" })
       reused: payload.reused === true,
       status: payload.status ?? "queued",
     };
+  });
+
+/**
+ * Starter behandlingen av en bestilt kjøring med en gang, i stedet for å vente
+ * på den planlagte runden (hvert 15. minutt). Kalles av klienten rett etter
+ * startActivitySuggestionRun. Returnerer aldri forslagsinnhold; avbrytes kallet,
+ * plukkes kjøringen opp igjen av den planlagte runden.
+ */
+export const processActivitySuggestionRun = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { runOneSuggestionRun } = await import("@/lib/network-suggestions/worker.server");
+    const result = await runOneSuggestionRun();
+    return { ok: result.ok, claimed: result.ok ? result.claimed : false };
   });
 
 const decideSchema = z.object({

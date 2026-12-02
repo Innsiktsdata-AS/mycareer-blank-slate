@@ -9,8 +9,18 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test": "vitest run --exclude 'tests/application-package/**' --exclude 'tests/browser/**'",
     "format": "prettier --write .",
-    "build:skill": "node scripts/build-skill.mjs"
+    "build:skill": "node scripts/build-skill.mjs",
+    "typecheck": "tsc --noEmit",
+    "test:package": "vitest run --config vitest.application-package.config.ts",
+    "test:package:unit": "vitest run --config vitest.application-package.config.ts src/lib/__tests__",
+    "lint:package": "node scripts/lint-application-package.mjs",
+    "test:package:setup": "node scripts/test/setup-application-package-local.mjs",
+    "test:package:sql": "node scripts/canary/application-package-fresh-schema.mjs",
+    "test:package:renderer": "node scripts/test/start-application-package-renderer.mjs",
+    "test:package:preview": "node scripts/test/start-application-package-preview.mjs",
+    "test:package:browser": "node scripts/test/run-application-package-browser.mjs"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.25.5",
@@ -84,7 +94,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
-    "@lovable.dev/vite-tanstack-config": "2.27.1",
+    "@lovable.dev/vite-tanstack-config": "2.28.0",
+    "@playwright/test": "1.65.1",
     "@types/node": "^22.16.5",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -108,5 +119,9 @@
     "overrides": {
       "entities": "4.5.0"
     }
+  },
+  "engines": {
+    "node": ">=24.14.1 <25",
+    "npm": ">=11.11.0 <12"
   }
 }
