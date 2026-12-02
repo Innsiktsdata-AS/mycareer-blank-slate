@@ -28,6 +28,7 @@ export function LeadForm() {
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [testMode, setTestMode] = useState(false);
   const utmRef = useRef<Record<string, string>>({});
 
@@ -48,6 +49,7 @@ export function LeadForm() {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setServerError(null);
+    setNotice(null);
     setErrors({});
     setSubmitting(true);
     const fd = new FormData(e.currentTarget);
@@ -64,6 +66,12 @@ export function LeadForm() {
 
     try {
       const res = await submit({ data: payload });
+      if (res.ok && res.alreadyRegistered) {
+        setNotice(
+          "Denne e-postadressen er allerede registrert. Bruk lenken i e-posten du fikk da du registrerte deg, for å åpne nedlastingen.",
+        );
+        return;
+      }
       if (res.ok) {
         const token = res.accessToken ?? "";
         const search: { token: string; test?: string } = { token };
@@ -218,6 +226,12 @@ export function LeadForm() {
           </span>
         </label>
       </div>
+
+      {notice && (
+        <div role="status" className="rounded-md border border-border bg-muted p-3 text-sm text-foreground">
+          {notice}
+        </div>
+      )}
 
       {serverError && (
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">

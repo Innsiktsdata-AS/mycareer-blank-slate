@@ -30,3 +30,8 @@
 - `bun run test` er vanlig testkjøring uten database og modellkall; `tests/application-package/` og `tests/browser/` krever isolert lokalt miljø (`test:package*`) og kjøres aldri mot produksjon.
 - Application package work is driven by the persistent Docker client on Prod through the secret-protected worker endpoint, holding each request open. The page only polls status. Keep the short-timeout cron executor paused; browser disconnects and scheduler timeouts must not consume model attempts.
 - Server-side `fetch` never uses `redirect: "error"` (the Workers runtime throws on it); use `redirect: "manual"` and reject non-2xx — otherwise the call works in dev and fails after publishing.
+- CSV exports format every cell with `csvCell` (`src/lib/csv.ts`) — it neutralises values a spreadsheet would run as a formula.
+- Server code that fetches a user-supplied URL goes through `fetchPublicUrl` (`supabase/functions/_shared/public-url.ts`) and requires a signed-in caller — so the server never reaches internal addresses on someone's behalf.
+- A worker secret is only sent to an origin from a fixed allowlist (`trustedWorkerOrigin`), never to the host of the incoming request — the caller controls that host.
+- Admin update functions validate the patch against a strict field allowlist in a `*.schemas.ts` file before writing with the service client — admin UI switches must not become a general write path.
+- A public form never returns or changes an existing record found by a caller-supplied e-mail; access stays in the e-mail sent to that address.

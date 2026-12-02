@@ -1,3 +1,4 @@
+import { csvCell } from "@/lib/csv";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -67,10 +68,7 @@ function AdminLeadsPage() {
       "follow_clicked_at",
       "consent_marketing",
     ];
-    const escape = (v: unknown) => {
-      const s = v == null ? "" : String(v);
-      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
+    const escape = csvCell;
     const csv = [headers.join(",")]
       .concat(
         leads.map((l) =>

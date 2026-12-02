@@ -104,7 +104,8 @@ export const importManualJobLead = createServerFn({ method: "POST" })
         headers: {
           "Content-Type": "application/json",
           apikey: publishableKey,
-          Authorization: `Bearer ${publishableKey}`,
+          // Funksjonen krever innlogget bruker: send brukerens egen økt videre.
+          Authorization: getRequestHeader("authorization") ?? "",
         },
         // extract-job-ad sin etablerte kontrakt er { url, text }.
         body: JSON.stringify(jobUrl ? { url: jobUrl } : { text: rawText }),

@@ -1,6 +1,12 @@
 // @ts-nocheck
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { csvCell } from "@/lib/csv";
+import { answerUpdateSchema, questionUpdateSchema } from "@/lib/recruiter-survey.schemas";
+
+function definedOnly(patch: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+}
 
 async function getAdmin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -512,12 +518,15 @@ export const adminGetQuestions = createServerFn({ method: "POST" })
 
 export const adminUpdateQuestion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; patch: Record<string, any> }) => d)
+  .inputValidator((d: unknown) => questionUpdateSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { userId, supabase } = context as { userId: string; supabase: any };
     await assertAdmin(supabase, userId);
     const admin = await getAdmin();
-    const { error } = await admin.from("survey_questions").update(data.patch).eq("id", data.id);
+    const { error } = await admin
+      .from("survey_questions")
+      .update(definedOnly(data.patch) as never)
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -542,12 +551,15 @@ export const adminGetTextAnswers = createServerFn({ method: "POST" })
 
 export const adminUpdateAnswer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { id: string; patch: Record<string, any> }) => d)
+  .inputValidator((d: unknown) => answerUpdateSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { userId, supabase } = context as { userId: string; supabase: any };
     await assertAdmin(supabase, userId);
     const admin = await getAdmin();
-    const { error } = await admin.from("survey_answers").update(data.patch).eq("id", data.id);
+    const { error } = await admin
+      .from("survey_answers")
+      .update(definedOnly(data.patch) as never)
+      .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -627,18 +639,15 @@ export const adminExportCsv = createServerFn({ method: "POST" })
       ...profCols,
       ...(questions ?? []).map((q: any) => `Q${q.sort_order}`),
     ];
-    const esc = (s: any) => {
-      const t = s == null ? "" : Array.isArray(s) ? s.join(" | ") : String(s);
-      return /[",\n;]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-    };
+    const esc = csvCell;
     const rows = [header.map(esc).join(",")];
     for (const r of responses ?? []) {
       const p = (profByR.get(r.id) as any) ?? {};
       const aMap = ansByR.get(r.id) ?? {};
       rows.push(
         [
-          r.id,
-          r.submitted_at,
+          esc(r.id),
+          esc(r.submitted_at),
           ...profCols.map((c) => esc(p[c])),
           ...(questions ?? []).map((q: any) => esc(aMap[q.id])),
         ].join(","),

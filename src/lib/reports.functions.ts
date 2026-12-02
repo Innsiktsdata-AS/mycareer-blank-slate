@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizeDomain } from "@/lib/normalize-domain";
 
@@ -160,8 +161,19 @@ export const getReport = createServerFn({ method: "GET" })
     return { report: r, history: (hist ?? []) as ReportRow[] };
   });
 
-export const getReportStats = createServerFn({ method: "GET" }).handler(
-  async () => {
+export const getReportStats = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    // Kun administratorer: rollen leses med brukerens egen økt.
+    const { data: role, error: roleError } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleError) throw new Error("Tilgangskontroll feilet");
+    if (!role) throw new Error("Forbidden: admin role required");
+
     const { count: total } = await supabaseAdmin
       .from("employer_reports")
       .select("id", { count: "exact", head: true });
@@ -184,8 +196,7 @@ export const getReportStats = createServerFn({ method: "GET" }).handler(
       last7: last7 ?? 0,
       latest: (latest ?? []) as ReportRow[],
     };
-  }
-);
+  });
 
 export const getLatestReports = createServerFn({ method: "GET" })
   .inputValidator((input: unknown) =>

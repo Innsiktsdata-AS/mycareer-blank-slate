@@ -104,7 +104,7 @@ export const submitLead = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => LeadSchema.parse(data))
   .handler(async ({ data }) => {
     if (data.company_website) {
-      return { ok: true, accessToken: null as string | null };
+      return { ok: true, accessToken: null as string | null, alreadyRegistered: false };
     }
 
     const userAgent = getRequestHeader("user-agent") || null;
@@ -132,31 +132,12 @@ export const submitLead = createServerFn({ method: "POST" })
       .single();
 
     if (error) {
-      // Duplicate email: return the existing access_token so the user can still unlock the download
+      // Adressen er allerede registrert. Den som sender inn har ikke bevist
+      // at adressen er deres, så vi gir verken tilgangsnøkkel eller endrer
+      // den eksisterende raden. Tilgangen ligger i e-posten som ble sendt
+      // ved første registrering.
       if ((error as { code?: string }).code === "23505") {
-        const { data: existing } = await supabaseAdmin
-          .from("leads")
-          .select("id, access_token, email, first_name, linkedin_url, role, email_sent_at")
-          .eq("email", data.email)
-          .maybeSingle();
-        if (existing) {
-          if (!existing.email_sent_at) {
-            await sendLeadEmails({
-              firstName: existing.first_name,
-              email: existing.email,
-              linkedinUrl: existing.linkedin_url,
-              role: existing.role,
-              accessToken: existing.access_token as string,
-              origin,
-            });
-
-            await supabaseAdmin
-              .from("leads")
-              .update({ email_sent_at: new Date().toISOString(), status: "emailed" })
-              .eq("id", existing.id);
-          }
-          return { ok: true, accessToken: existing.access_token as string };
-        }
+        return { ok: true, accessToken: null as string | null, alreadyRegistered: true };
       }
       console.error("[submitLead] insert error", error);
       throw new Error("Kunne ikke lagre detaljene dine. Prøv igjen.");
@@ -176,7 +157,11 @@ export const submitLead = createServerFn({ method: "POST" })
       .update({ email_sent_at: new Date().toISOString(), status: "emailed" })
       .eq("id", inserted.id);
 
-    return { ok: true, accessToken: inserted.access_token as string };
+    return {
+      ok: true,
+      accessToken: inserted.access_token as string | null,
+      alreadyRegistered: false,
+    };
   });
 
 const TrackSchema = z.object({
