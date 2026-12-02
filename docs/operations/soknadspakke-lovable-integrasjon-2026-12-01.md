@@ -279,7 +279,24 @@ Alle fire må være bekreftet før `APPLICATION_PACKAGE_ENABLED` settes på:
 | Filhasher i ventemappen | Lik 3.1 for alle fire, både hele filen og Codex-delen under låsevernet |
 | Pakkeobjekter i databasen | 0 tabeller, 0 funksjoner |
 | Lovable Cloud | Oppe og svarer normalt |
-| Sikkerhetskopi | **Ikke kontrollert.** Lovable kan ikke lese listen over sikkerhetskopier; venter på tidspunktet fra Henrik (3.5). Kjøringen holdes til det foreligger |
+| Sikkerhetskopi | Nyeste: 1. des 2026 23:55:40 UTC, lest av Henrik i Backups-listen 2. des 11:18 UTC (Lovable kan ikke lese listen selv) |
+
+### Produksjonskjøring av `0018`–`0021` (2. des 2026, ca. 11:21–11:25 UTC)
+
+Kjørt med `lov_database--migration`, én fil per kall, SQL ordrett fra ventemappen. Etter hver fil, før neste: filen i `drizzle/migrations/` sammenlignet byte for byte med ventefilen (`cmp`) og mot SHA-256 i 3.1, journalpost, snapshotkjede (`prevId` = forrige `id`), rad i `drizzle.__drizzle_migrations` og forventede objekter. Ingen avvik; ingen fil ble stoppet eller kjørt om igjen.
+
+| Fil | SHA-256 lik 3.1 | Journal `when` = databasens `created_at` | Rader i databasens journal | Kontrollert i databasen |
+|---|---|---|---|---|
+| `0018_application_packages` | Ja | `1796210492362` | 19 | 6 tabeller, alle med RLS; 4 lesepolicyer; `authenticated` kan lese 4 tabeller og skrive ingen; `anon` ingen; 14 funksjoner; 2 triggere; 9 pakkeprofiler; 2 nye kolonner i `cv_document_blocks` |
+| `0019_application_package_dialog` | Ja | `1796210588853` | 20 | Regelen `career_atoms_kompetanse_verified_ck` har brukerbekreftet-leddet og er validert; 120 rader uendret; 15 funksjoner; 10 pakkeprofiler; `confirm_facts` godtar `skill` |
+| `0020_application_package_review_headroom` | Ja | `1796210627160` | 21 | `rewrite_v1` og `claim_review_v1` inaktive, `_v2` aktive (8000/12000); 12 pakkeprofiler; 8 andre aktive profiler urørt; `reserve` har grensen 32 |
+| `0021_application_package_fact_selection` | Ja | `1796210695805` | 22 | `confirm_facts` har `selectedFactIds`; 15 funksjoner; 12 pakkeprofiler, 10 aktive |
+
+Sluttilstand: `_journal.json` har 22 poster med stigende `when`; snapshot `0018`–`0021` finnes. Alle 15 `application_package_*`-funksjoner kan kjøres av `service_role` og ingen av `anon` eller `authenticated`. 0 pakker og 0 jobber. Ventemappen er tom, og filene ligger i `drizzle/migrations/` med samme navn.
+
+Uendret etter kjøringen: `APPLICATION_PACKAGE_ENABLED` er ikke satt (av), arbeiderens hemmelighet er ikke satt, og det finnes ingen planlagt jobb for pakkearbeideren. Ingenting er publisert, ingen edge-funksjon er deployet og ingen betalte tester er startet.
+
+Ikke kontrollert: funksjonene er ikke kalt (krever aktivering), og Codex' fire SQL-tester er ikke kjørt mot produksjon (de skriver testdata).
 
 ### Gjenstår fra Codex/Henrik
 

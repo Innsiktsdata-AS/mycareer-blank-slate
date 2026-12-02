@@ -160,7 +160,7 @@
 - [x] Codex kjørte `test:package:sql` på nytt med låsevernet 2. des: 17 kontroller bestått
 - [x] Bevis for at migrasjonsverktøyet kjører hele filen atomisk med tidsgrensene aktive (kildekode, prøvefil i faktisk verktøy, lokal motorprøve) — 2. des
 - [ ] Codex kvitterer beviset for atomisk kjøring — venter på Codex
-- [ ] Kjøre 0018–0021 i produksjon, med kontroll av database, journal og filer etter hver
+- [x] 0018–0021 kjørt i produksjon 2. des 2026, én fil per kall, kontrollert etter hver; bryter av og arbeider ikke satt opp
 - [ ] 10 000-tegnsgrensen: deploy `generate-cover-letter` først, publiser siden rett etter, kontroller tre tilfeller
 - [ ] Renderer: driftssted og HTTPS-adresse — venter på Henrik/Codex
 - [ ] Arbeiderhemmelighet, base-URL og planlagt køkjøring — ved aktivering

@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 import fs from "node:fs";
 const url = "postgres://postgres@127.0.0.1:55432/mig";
-const P = "/dev-server/drizzle/pending-application-package/";
+const P = "/dev-server/drizzle/migrations/";
 const dir = "/tmp/migtest/m";
 fs.rmSync(dir, { recursive: true, force: true });
 fs.mkdirSync(dir + "/meta", { recursive: true });

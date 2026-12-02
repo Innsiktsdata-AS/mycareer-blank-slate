@@ -129,6 +129,333 @@ export type Database = {
           },
         ]
       }
+      application_package_artifacts: {
+        Row: {
+          approved_at: string | null
+          approved_hash: string | null
+          content_hash: string
+          created_at: string
+          document_id: string | null
+          id: string
+          kind: string
+          metadata: NonNullable<Json>
+          package_id: string
+          revision: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          approved_hash?: string | null
+          content_hash: string
+          created_at?: string
+          document_id?: string | null
+          id?: string
+          kind: string
+          metadata?: NonNullable<Json>
+          package_id: string
+          revision: number
+          user_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_hash?: string | null
+          content_hash?: string
+          created_at?: string
+          document_id?: string | null
+          id?: string
+          kind?: string
+          metadata?: NonNullable<Json>
+          package_id?: string
+          revision?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_package_artifacts_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_package_artifacts_package_id_user_id_revision_fkey"
+            columns: ["package_id", "user_id", "revision"]
+            isOneToOne: false
+            referencedRelation: "application_package_revisions"
+            referencedColumns: ["package_id", "user_id", "revision"]
+          },
+        ]
+      }
+      application_package_commands: {
+        Row: {
+          created_at: string
+          operation_key: string
+          package_id: string
+          payload_hash: string
+          result: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          operation_key: string
+          package_id: string
+          payload_hash: string
+          result: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          operation_key?: string
+          package_id?: string
+          payload_hash?: string
+          result?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_package_commands_package_id_user_id_fkey"
+            columns: ["package_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "application_packages"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      application_package_fact_receipts: {
+        Row: {
+          atom_id: string | null
+          created_at: string
+          fact_hash: string
+          fact_key: string
+          package_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          atom_id?: string | null
+          created_at?: string
+          fact_hash: string
+          fact_key: string
+          package_id: string
+          user_id: string
+        }
+        Update: {
+          atom_id?: string | null
+          created_at?: string
+          fact_hash?: string
+          fact_key?: string
+          package_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_package_fact_receipts_atom_id_fkey"
+            columns: ["atom_id"]
+            isOneToOne: false
+            referencedRelation: "career_atoms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_package_fact_receipts_package_id_user_id_fkey"
+            columns: ["package_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "application_packages"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      application_package_revisions: {
+        Row: {
+          created_at: string
+          package_id: string
+          revision: number
+          snapshot: NonNullable<Json>
+          snapshot_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          package_id: string
+          revision: number
+          snapshot: NonNullable<Json>
+          snapshot_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          package_id?: string
+          revision?: number
+          snapshot?: NonNullable<Json>
+          snapshot_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_package_revisions_package_id_user_id_fkey"
+            columns: ["package_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "application_packages"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      application_package_runs: {
+        Row: {
+          attempt: number
+          created_at: string
+          error_code: string | null
+          fence: number
+          id: string
+          input_payload: NonNullable<Json>
+          lease_until: string | null
+          model_run_id: string | null
+          operation_key: string
+          package_id: string
+          profile_snapshot: Json | null
+          reserved_usd: number
+          result: Json | null
+          revision: number
+          spent_usd: number
+          status: string
+          step: string
+          updated_at: string
+          user_id: string
+          worker_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt?: number
+          created_at?: string
+          error_code?: string | null
+          fence?: number
+          id?: string
+          input_payload: NonNullable<Json>
+          lease_until?: string | null
+          model_run_id?: string | null
+          operation_key: string
+          package_id: string
+          profile_snapshot?: Json | null
+          reserved_usd?: number
+          result?: Json | null
+          revision: number
+          spent_usd?: number
+          status?: string
+          step: string
+          updated_at?: string
+          user_id: string
+          worker_id?: string | null
+        }
+        Update: {
+          attempt?: number
+          created_at?: string
+          error_code?: string | null
+          fence?: number
+          id?: string
+          input_payload?: NonNullable<Json>
+          lease_until?: string | null
+          model_run_id?: string | null
+          operation_key?: string
+          package_id?: string
+          profile_snapshot?: Json | null
+          reserved_usd?: number
+          result?: Json | null
+          revision?: number
+          spent_usd?: number
+          status?: string
+          step?: string
+          updated_at?: string
+          user_id?: string
+          worker_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_package_runs_package_id_user_id_revision_fkey"
+            columns: ["package_id", "user_id", "revision"]
+            isOneToOne: false
+            referencedRelation: "application_package_revisions"
+            referencedColumns: ["package_id", "user_id", "revision"]
+          },
+        ]
+      }
+      application_packages: {
+        Row: {
+          application_id: string | null
+          budget_usd: number
+          created_at: string
+          current_revision: number
+          id: string
+          intake: Json | null
+          model_calls: number
+          next_action: string
+          phase: number
+          purpose: string
+          reserved_usd: number
+          spent_usd: number
+          status: string
+          updated_at: string
+          user_id: string
+          version: number
+          workflow: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          application_id?: string | null
+          budget_usd?: number
+          created_at?: string
+          current_revision?: number
+          id?: string
+          intake?: Json | null
+          model_calls?: number
+          next_action?: string
+          phase?: number
+          purpose?: string
+          reserved_usd?: number
+          spent_usd?: number
+          status?: string
+          updated_at?: string
+          user_id: string
+          version?: number
+          workflow?: NonNullable<Json>
+        }
+        Update: {
+          application_id?: string | null
+          budget_usd?: number
+          created_at?: string
+          current_revision?: number
+          id?: string
+          intake?: Json | null
+          model_calls?: number
+          next_action?: string
+          phase?: number
+          purpose?: string
+          reserved_usd?: number
+          spent_usd?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+          version?: number
+          workflow?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "application_packages_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "application_packages_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "applications_with_urgency"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       application_process_ratings: {
         Row: {
           application_id: string
@@ -2941,12 +3268,14 @@ export type Database = {
           document_id: string
           id: string
           ordinal: number
+          package_requirement_ids: string[]
           requirement_atom_ids: string[]
           section: string
           source_snapshot_hash: string
           supporting_atom_ids: string[]
           text: string
           user_id: string
+          user_locked: boolean
         }
         ComputedFields: never
         Insert: {
@@ -2956,12 +3285,14 @@ export type Database = {
           document_id: string
           id?: string
           ordinal?: number
+          package_requirement_ids?: string[]
           requirement_atom_ids?: string[]
           section: string
           source_snapshot_hash: string
           supporting_atom_ids?: string[]
           text: string
           user_id: string
+          user_locked?: boolean
         }
         Update: {
           block_id?: string
@@ -2970,12 +3301,14 @@ export type Database = {
           document_id?: string
           id?: string
           ordinal?: number
+          package_requirement_ids?: string[]
           requirement_atom_ids?: string[]
           section?: string
           source_snapshot_hash?: string
           supporting_atom_ids?: string[]
           text?: string
           user_id?: string
+          user_locked?: boolean
         }
         Relationships: [
           {
@@ -10863,6 +11196,138 @@ export type Database = {
       admin_refresh_sync_stats: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      application_package_apply_command: {
+        Args: {
+          p_enqueue?: Json
+          p_expected_version: number
+          p_operation_key: string
+          p_package_id: string
+          p_patch: Json
+          p_payload_hash: string
+          p_snapshot: Json
+          p_snapshot_hash: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      application_package_approve_document: {
+        Args: {
+          p_document_id: string
+          p_hash: string
+          p_package_id: string
+          p_revision: number
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      application_package_claim: {
+        Args: { p_package_id?: string; p_user_id?: string; p_worker_id: string }
+        Returns: Json
+      }
+      application_package_confirm_facts: {
+        Args: {
+          p_changes: Json
+          p_expected_version: number
+          p_operation_key: string
+          p_package_id: string
+          p_payload_hash: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      application_package_create: {
+        Args: { p_application_id: string; p_user_id: string }
+        Returns: Json
+      }
+      application_package_create_general: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
+      application_package_enqueue: {
+        Args: {
+          p_input: Json
+          p_operation_key: string
+          p_package_id: string
+          p_revision: number
+          p_step: string
+          p_user_id: string
+        }
+        Returns: string
+      }
+      application_package_finish_dialog: {
+        Args: {
+          p_cost_usd: number
+          p_error_code: string
+          p_fence: number
+          p_next: Json
+          p_next_action: string
+          p_phase: number
+          p_result: Json
+          p_run_id: string
+          p_status: string
+          p_worker_id: string
+          p_workflow_patch: Json
+        }
+        Returns: Json
+      }
+      application_package_finish_run: {
+        Args: {
+          p_cost_usd: number
+          p_error_code: string
+          p_fence: number
+          p_next: Json
+          p_next_action: string
+          p_phase: number
+          p_result: Json
+          p_run_id: string
+          p_status: string
+          p_worker_id: string
+          p_workflow_patch: Json
+        }
+        Returns: Json
+      }
+      application_package_reserve: {
+        Args: {
+          p_amount: number
+          p_fence: number
+          p_profile_snapshot: Json
+          p_run_id: string
+          p_worker_id: string
+        }
+        Returns: Json
+      }
+      application_package_retry: {
+        Args: { p_package_id: string; p_run_id: string; p_user_id: string }
+        Returns: Json
+      }
+      application_package_store_document: {
+        Args: {
+          p_blocks: Json
+          p_cost_usd?: number
+          p_expected_version: number
+          p_fence?: number
+          p_hash: string
+          p_kind: string
+          p_metadata: Json
+          p_package_id: string
+          p_run_id?: string
+          p_user_id: string
+          p_worker_id?: string
+        }
+        Returns: Json
+      }
+      application_package_store_review: {
+        Args: {
+          p_cost_usd: number
+          p_document_id: string
+          p_fence: number
+          p_hash: string
+          p_review: Json
+          p_run_id: string
+          p_worker_id: string
+        }
+        Returns: Json
       }
       brreg_full_apply_missing: { Args: { p_run_id: number }; Returns: Json }
       brreg_full_apply_refined_filter: {
