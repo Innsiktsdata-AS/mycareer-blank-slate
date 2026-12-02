@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { decideCompanyOrganisationLink } from "./company-link-policy.ts";
 import { decideCompanyReuse, isReuseEnforced } from "./reuse-policy.ts";
 import {
   buildRegisterContextText,
@@ -1903,12 +1904,35 @@ Deno.serve(async (req) => {
       company = data;
       if (organisationNumber) {
         const existingOrganisationNumber = normalizeOrganisationNumber(company.organisasjonsnummer);
-        if (existingOrganisationNumber && existingOrganisationNumber !== organisationNumber) {
+        const initialLinkDecision = decideCompanyOrganisationLink({
+          existingOrganisationNumber,
+          requestedOrganisationNumber: organisationNumber,
+          isAdmin: false,
+        });
+        if (initialLinkDecision === "conflict") {
           return jsonErr(
             409,
             "company_organisasjonsnummer_conflict",
             "Selskapet er allerede koblet til et annet organisasjonsnummer.",
           );
+        }
+        if (initialLinkDecision === "admin_required") {
+          const { data: isAdmin, error: adminError } = await supabase.rpc("has_role", {
+            _user_id: resolvedUserId,
+            _role: "admin",
+          });
+          const authorisedLinkDecision = decideCompanyOrganisationLink({
+            existingOrganisationNumber,
+            requestedOrganisationNumber: organisationNumber,
+            isAdmin: !adminError && isAdmin === true,
+          });
+          if (authorisedLinkDecision !== "allowed") {
+            return jsonErr(
+              403,
+              "company_link_admin_required",
+              "Kun administrator kan koble en eksisterende selskapsprofil til et organisasjonsnummer.",
+            );
+          }
         }
         if (!existingOrganisationNumber) {
           const { data: conflicting } = await supabase
