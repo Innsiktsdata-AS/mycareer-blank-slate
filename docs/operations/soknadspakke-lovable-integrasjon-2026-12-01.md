@@ -326,3 +326,8 @@ Codex har kontrollert produksjonsdatabasen og migrasjonsfilene uten avvik; migre
 - Lagrer ikke dokumenter: arbeidsmappen slettes etter hvert kall. Innholdet er likevel CV og søknadsbrev (personopplysninger), så driftsstedet bør ligge i EU/EØS og dekkes av databehandleravtale.
 - `TMPDIR` er hardkodet til `/private/tmp`, som bare finnes på macOS. Må gjøres konfigurerbar og prøves før Linux-drift. Ikke endret her.
 - Kan ikke kjøre i Lovables hosting eller i en edge-funksjon (trenger LibreOffice som systemprogram).
+
+### 9.3 Avgjørelser og advarsel 2. des 2026
+
+- Renderer: Henrik har bestemt at Codex velger driftssted og setter den opp. Lovable legger inn `APPLICATION_PACKAGE_RENDERER_URL` og `APPLICATION_PACKAGE_RENDERER_SECRET` når Codex oppgir HTTPS-adresse og hemmelighet, og kjører så render-prøven fra appserveren. Kravene står i 9.2.
+- Git, advarsel: ved delt historikk skal Lovable normalt legge sitt arbeid på en gren `lovable-sync` (eller `lovable-sync-<tidspunkt>`) på GitHub. Ingen slik gren fantes på GitHub ved kontrollen i 9.1. Neste push til `main` på GitHub kan erstatte Lovables versjon med GitHubs, altså fjerne de nyere Lovable-endringene fra prosjektet. **Ingen bør pushe til GitHub `main` før delingen er løst.** Riktig løsning er å flette Lovables arbeid inn i `main` på GitHub; det forutsetter at arbeidet først finnes der (en `lovable-sync*`-gren eller en kopi hentet fra Lovable).
