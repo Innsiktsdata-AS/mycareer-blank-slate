@@ -97,6 +97,11 @@ export async function fetchPublicUrl(
   const doFetch = opts.fetchImpl ?? fetch;
   let current = assertPublicHttpUrl(raw);
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
+    // Job-ad intake. Apply the source policy before DNS on every hop.
+    const host = current.hostname.toLowerCase().replace(/\.+$/, "");
+    if (/(^|\.)(finn\.no|linkedin\.com|lnkd\.in)$/.test(host)) {
+      throw new UnsafeUrlError("Bruk annonsetekst eller PDF for FINN og LinkedIn.");
+    }
     if (opts.resolve) {
       const addresses = await opts.resolve(current.hostname);
       if (addresses.length === 0 || addresses.some(isPrivateAddress)) throw new UnsafeUrlError();

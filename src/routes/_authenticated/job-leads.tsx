@@ -1175,7 +1175,7 @@ function JobLeadsPage() {
             <Sparkles className="h-6 w-6 text-primary" /> Jobb-leads
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Videresend jobbvarsler eller legg inn en annonse som tekst, PDF eller lenke.
+            Videresend jobbvarsler eller legg inn tekst, PDF eller en lenke du har lov til å bruke. Bruk tekst eller PDF fra FINN og LinkedIn.
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
@@ -1199,7 +1199,7 @@ function JobLeadsPage() {
             <Input
               value={importUrl}
               onChange={(e) => setImportUrl(e.target.value)}
-              placeholder="https://www.finn.no/job/…"
+              placeholder="https://arbeidsgiver.no/stilling/…"
               disabled={importing !== null}
               type="url"
             />

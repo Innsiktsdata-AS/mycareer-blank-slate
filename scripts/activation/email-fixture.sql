@@ -145,4 +145,3 @@ ALTER TABLE inbound_email_delivery_attempts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY old ON inbound_email_delivery_attempts FOR ALL TO authenticated USING (auth.uid()=user_id);
 GRANT ALL ON inbound_email_delivery_attempts TO anon,authenticated,service_role;
 GRANT SELECT,INSERT ON inbound_email_delivery_attempts TO sandbox_exec;
-

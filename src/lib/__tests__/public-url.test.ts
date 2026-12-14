@@ -125,3 +125,21 @@ describe("fetchPublicUrl", () => {
     expect(fetchImpl.mock.calls[1]?.[0]).toBe("https://example.org/b");
   });
 });
+
+describe("kildekrav for annonsehenting", () => {
+  it.each(["finn.no", "www.FINN.no.", "linkedin.com", "no.linkedin.com", "lnkd.in"])(
+    "stopper %s før oppslag og etter videresending",
+    async (host) => {
+      const url = `https://${host}/jobb`;
+      const resolve = vi.fn(async () => ["93.184.216.34"]);
+      const fetchImpl = vi.fn(async () => Response.redirect(url));
+      const options = { resolve, fetchImpl: fetchImpl as unknown as typeof fetch };
+      await expect(fetchPublicUrl(url, {}, options)).rejects.toThrow(/PDF/);
+      expect(resolve).not.toHaveBeenCalled();
+      expect(fetchImpl).not.toHaveBeenCalled();
+      await expect(fetchPublicUrl("https://example.org", {}, options)).rejects.toThrow(/PDF/);
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    },
+  );
+});
