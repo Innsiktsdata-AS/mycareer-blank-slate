@@ -19,3 +19,5 @@ This change is a read-only migration guard, not a migrator or a schema repair. T
 - Release orchestration is not installed by this draft. Require one writer, bounded timeouts, preflight, transaction-safe application via the supported tool, postflight, functional and role/ownership tests, immutable receipt with commit and hashes, and stop/alert on drift. Never blindly mark old migrations applied or repair journal IDs.
 - KM-02B consumes only server-verified events, with independent user preference and processing state. KM-03 owns E2E forwarding tests. Do not advertise integration as operational before evidence.
 - Human intervention only for unavailable access or explicit high-impact production change; independent code/tests can continue. No merge/deployment in this draft.
+
+See [KM-02A execution and review](km-02a-execution.md) for the subsequent implementation, test scope and remaining release gates.
