@@ -12,16 +12,20 @@ services:
     pids_limit: 64
     stop_grace_period: 190s
     environment:
+      KM_ROLE: Prod
       APPLICATION_PACKAGE_APP_URL: https://karrierenmin.no
       APPLICATION_PACKAGE_CLIENT_ENABLED: "true"
       APPLICATION_PACKAGE_WORKER_SECRET_FILE: /run/secrets/worker_secret
     secrets:
       - worker_secret
+      - km_role
     logging:
       driver: json-file
       options:
         max-size: 5m
         max-file: "2"
 secrets:
+  km_role:
+    file: /etc/karrierenmin/role
   worker_secret:
     file: ${WORKER_SECRET_FILE:?Set private worker secret file}

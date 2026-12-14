@@ -327,7 +327,7 @@ export const careerMaterialEmailFailuresQuery = (userId: string) =>
         .from("email_job_sources")
         .select("id")
         .eq("intake_mode", "career_material")
-      .eq("is_active", true)
+        .eq("is_active", true)
         .limit(1)
         .maybeSingle();
       if (!source) return [];

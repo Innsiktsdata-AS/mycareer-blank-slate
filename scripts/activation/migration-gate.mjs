@@ -35,16 +35,20 @@ function run() {
   const args=process.argv.slice(2);
   if(args.length<2) throw new Error('Usage: node scripts/activation/migration-gate.mjs ROOT LIVE_JSON [approved-pending-tag ...]');
   const [root,livePath,...pending]=args;
+  const result=checkRepo(root,JSON.parse(readFileSync(livePath,'utf8')),pending);
+  console.log(JSON.stringify(result,null,2));
+  process.exitCode=result.ok?0:1;
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
+  try { run(); } catch(error) { console.error(error.message); process.exitCode=2; }
+}
+
+export function checkRepo(root,live,pending) {
   const readJson=p=>JSON.parse(readFileSync(p,'utf8'));
   const base=readJson(join(root,'scripts/activation/migration-baseline.json'));
   const dir=join(root,'drizzle/migrations');
   const journal=readJson(join(dir,'meta/_journal.json')).entries;
   const repoDrizzle=Object.fromEntries(readdirSync(dir).filter(f=>f.endsWith('.sql')).map(f=>[f.slice(0,-4),sha256(readFileSync(join(dir,f)))]));
   const repoLegacy=readdirSync(join(root,'supabase/migrations')).filter(f=>f.endsWith('.sql')).map(f=>({path:'supabase/migrations/'+f,blob:gitBlob(readFileSync(join(root,'supabase/migrations',f)))}));
-  const result=verify({baseline:base,journal,repoDrizzle,repoLegacy,live:readJson(livePath),pending});
-  console.log(JSON.stringify(result,null,2));
-  process.exitCode=result.ok?0:1;
-}
-if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
-  try { run(); } catch(error) { console.error(error.message); process.exitCode=2; }
+  return verify({baseline:base,journal,repoDrizzle,repoLegacy,live,pending});
 }
