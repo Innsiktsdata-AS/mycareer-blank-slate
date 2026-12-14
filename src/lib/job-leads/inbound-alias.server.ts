@@ -36,7 +36,7 @@ type AliasClient = {
           val: unknown,
         ) => {
           maybeSingle: () => Promise<{
-            data: { inbound_alias_token: string | null } | null;
+            data: { is_active: boolean; inbound_alias_token: string | null } | null;
             error: unknown;
           }>;
         };
@@ -45,7 +45,7 @@ type AliasClient = {
     insert: (values: Record<string, unknown>) => {
       select: (columns: string) => {
         single: () => Promise<{
-          data: { inbound_alias_token: string | null } | null;
+          data: { is_active: boolean; inbound_alias_token: string | null } | null;
           error: { code?: string } | null;
         }>;
       };
@@ -90,11 +90,12 @@ export async function ensureInboundAlias(
 ): Promise<EnsureAliasResult> {
   const existing = await admin
     .from("email_job_sources")
-    .select("inbound_alias_token")
+    .select("inbound_alias_token, is_active")
     .eq("user_id", userId)
     .eq("intake_mode", mode)
     .maybeSingle();
 
+  if (existing.error || (existing.data && !existing.data.is_active)) return { ok: false, reason: "provisioning_failed" };
   const current = existing.data?.inbound_alias_token;
   if (typeof current === "string" && current) return { ok: true, token: current, created: false };
 
@@ -110,7 +111,7 @@ export async function ensureInboundAlias(
         is_active: true,
         label: ALIAS_LABELS[mode],
       })
-      .select("inbound_alias_token")
+      .select("inbound_alias_token, is_active")
       .single();
 
     if (!inserted.error && inserted.data?.inbound_alias_token) {
@@ -122,10 +123,11 @@ export async function ensureInboundAlias(
 
     const raced = await admin
       .from("email_job_sources")
-      .select("inbound_alias_token")
+      .select("inbound_alias_token, is_active")
       .eq("user_id", userId)
       .eq("intake_mode", mode)
       .maybeSingle();
+    if (raced.error || (raced.data && !raced.data.is_active)) return { ok: false, reason: "provisioning_failed" };
     const token2 = raced.data?.inbound_alias_token;
     if (typeof token2 === "string" && token2) return { ok: true, token: token2, created: false };
   }

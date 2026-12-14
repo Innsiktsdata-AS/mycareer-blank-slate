@@ -27,7 +27,6 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/lib/auth-context";
 import { fmtRelative, fmtDateTime, fmtDate } from "@/lib/format";
 import { effectiveCareerjetCardUrl, preferredCareerjetBrowseUrl } from "@/lib/careerjet-links";
-import { syncEmailConnection } from "@/lib/job-leads/sync.functions";
 import { importManualJobLead } from "@/lib/job-leads/import.functions";
 import {
   isLegacyScoreVersion,
@@ -241,9 +240,7 @@ function JobLeadsPage() {
   const [timeFilter, setTimeFilter] = useState<TimeFilter>("all");
   const [extentFilter, setExtentFilter] = useState<ExtentFilter>("all");
   const [engagementFilter, setEngagementFilter] = useState<EngagementFilter>("all");
-  const [fetching, setFetching] = useState(false);
   const [scoring, setScoring] = useState(false);
-  const [syncingMailbox, setSyncingMailbox] = useState(false);
   /** Optimistisk skjuling: raden forsvinner straks du velger, uten å vente på databasen. */
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -254,7 +251,6 @@ function JobLeadsPage() {
   /** Uklart selskapstreff avgjøres av deg, aldri av gjetting. */
   const [pendingMatch, setPendingMatch] = useState<PendingCompanyMatch | null>(null);
 
-  const doSyncMailbox = useServerFn(syncEmailConnection);
   const doImportManual = useServerFn(importManualJobLead);
   const doAttachJobAd = useServerFn(attachJobAdAndCompany);
   const doPromoteToOpportunity = useServerFn(promoteJobLeadToOpportunity);
@@ -308,22 +304,6 @@ function JobLeadsPage() {
         .eq("id", user!.id)
         .maybeSingle();
       return data as any;
-    },
-  });
-
-  const { data: emailConnections } = useQuery({
-    queryKey: ["email-connections", user?.id],
-    enabled: !!user,
-    staleTime: 60_000,
-    queryFn: async () => {
-      if (!user?.id) return [];
-      const { data, error } = await supabase
-        .from("email_connections")
-        .select("id, email_address, provider, status, last_sync_at")
-        .eq("user_id", user.id)
-        .eq("status", "active");
-      if (error) throw error;
-      return data ?? [];
     },
   });
 
@@ -722,29 +702,6 @@ function JobLeadsPage() {
     }
   };
 
-  const handleSyncMailbox = async () => {
-    if (!user || !emailConnections?.length) return;
-    setSyncingMailbox(true);
-    try {
-      let totalAccepted = 0;
-      let totalSkipped = 0;
-      for (const conn of emailConnections) {
-        const result = await doSyncMailbox({ data: { connectionId: conn.id } });
-        totalAccepted += result?.accepted ?? 0;
-        totalSkipped += result?.skipped ?? 0;
-      }
-      toast.success(
-        `E-post-synk fullført: ${totalAccepted} nye leads, ${totalSkipped} hoppet over.`,
-      );
-      await refreshJobLeadOverview();
-    } catch (e: any) {
-      console.error("[job-leads] mailbox sync failed", e);
-      toast.error(e?.message ?? "Synk av e-post feilet");
-    } finally {
-      setSyncingMailbox(false);
-    }
-  };
-
   const handleScorePending = async () => {
     setScoring(true);
     try {
@@ -873,66 +830,6 @@ function JobLeadsPage() {
     }
   };
 
-
-  const handleFetch = async () => {
-    setFetching(true);
-    try {
-      const { data: rawData, error } = await supabase.functions.invoke("fetch-careerjet-listings");
-      // Ved ikke-2xx (503 = midlertidig avslått) gir invoke error og data = null.
-      // Kroppen må hentes ut av error.context for at brukeren skal se årsaken
-      // i stedet for en generisk feilmelding.
-      const data = (error ? await readInvokeErrorBody(error) : rawData) as any;
-      if (data?.disabled) {
-        toast.info(
-          data?.message ??
-            "Careerjet-henting er midlertidig avslått under identity-resolverutrullingen.",
-        );
-        return;
-      }
-      if (error) {
-        toast.error(data?.error ? `Henting feilet: ${String(data.error)}` : "Henting feilet");
-        return;
-      }
-      if (!data?.ok) {
-        toast.warning(data?.message ?? "Ingen treff");
-        return;
-      }
-
-      if (data?.reason === "no_keywords") {
-        toast.warning("Legg inn søkeord i jobbpreferansene dine først.");
-        return;
-      }
-      const matched = Number((data as any).matched ?? (data as any).new_lead_links ?? 0);
-      const aiScored = Number((data as any).ai_scored ?? 0);
-      const msg = matched
-        ? [
-            `${matched} nye muligheter fra arkivet (Careerjet + NAV)`,
-            aiScored ? `${aiScored} KI-scoret` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        : "Ingen nye treff — alle aktuelle annonser er allerede koblet til deg";
-      toast.success(msg);
-
-    } finally {
-      try {
-        await refreshJobLeadOverview({ includeProfile: true });
-      } catch (e) {
-        console.warn("[job-leads] refresh after fetch failed", e);
-      }
-      setFetching(false);
-    }
-  };
-
-  /**
-   * Én handling for brukeren: hent nye annonser og vurder dem i samme operasjon.
-   * Hentingen scorer det den selv henter; vurderingen etterpå fanger opp
-   * e-postleads og rader med utdatert vurdering.
-   */
-  const handleFetchAndScore = async () => {
-    await handleFetch();
-    await handleScorePending();
-  };
 
   /**
    * Manuell import: frontend kaller kun importManualJobLead. Henting, parsing,
@@ -1278,24 +1175,13 @@ function JobLeadsPage() {
             <Sparkles className="h-6 w-6 text-primary" /> Jobb-leads
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            {profile?.listings_last_fetched_at
-              ? <>Sist hentet (Careerjet): {fmtDateTime(profile.listings_last_fetched_at)}</>
-              : "Jobb-e-post fra Gmail/Outlook/videresending · Careerjet + NAV hentes manuelt"}
+            Videresend jobbvarsler eller legg inn en annonse som tekst, PDF eller lenke.
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
-          <Button
-            onClick={handleSyncMailbox}
-            disabled={syncingMailbox || !emailConnections?.length}
-            variant="outline"
-            title={!emailConnections?.length ? "Ingen aktiv e-posttilkobling" : undefined}
-          >
-            <Mail className={`h-4 w-4 mr-2 ${syncingMailbox ? "animate-spin" : ""}`} />
-            {syncingMailbox ? "Synker e-post…" : "Synk e-post"}
-          </Button>
-          <Button onClick={handleFetchAndScore} disabled={fetching || scoring || !hasPrefs}>
-            <RefreshCw className={`h-4 w-4 mr-2 ${fetching || scoring ? "animate-spin" : ""}`} />
-            {fetching ? "Henter…" : scoring ? "Vurderer…" : "Hent og vurder nye annonser"}
+          <Button onClick={handleScorePending} disabled={scoring || !hasPrefs}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${scoring ? "animate-spin" : ""}`} />
+            {scoring ? "Vurderer…" : "Vurder eksisterende annonser"}
           </Button>
 
         </div>
@@ -1468,11 +1354,7 @@ function JobLeadsPage() {
       ) : !hasAnyRows ? (
         <EmptyState
           title="Ingen annonser ennå"
-          description={
-            hasPrefs
-              ? "Trykk «Hent fra Careerjet + NAV» eller synkroniser e-post for LinkedIn-jobbvarsler."
-              : "Sett opp søkeord og byer i profilen din først."
-          }
+          description="Videresend et jobbvarsel eller legg inn en annonse som tekst, PDF eller lenke."
         />
       ) : filteredAway ? (
         <EmptyState

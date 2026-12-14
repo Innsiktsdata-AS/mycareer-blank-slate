@@ -174,7 +174,7 @@ export const Route = createFileRoute("/api/public/inbound/job-email")({
           return finalize("unknown_alias", 404, { error: "unknown_alias" });
         }
 
-        if (!source.is_active) {
+        if (!source.is_active || (source.intake_mode !== "forwarding" && source.intake_mode !== "career_material")) {
           return finalize("rejected", 403, { error: "inactive_source" });
         }
 
@@ -317,7 +317,7 @@ export const Route = createFileRoute("/api/public/inbound/job-email")({
             userId: source.user_id,
             emailJobSourceId: source.id,
             sourceSystem: source.source_system,
-            intakeMode: source.intake_mode as "mailbox" | "forwarding",
+            intakeMode: "forwarding",
             emailConnectionId: source.email_connection_id,
             providerMessageId,
             fromAddress: emailInput.from,

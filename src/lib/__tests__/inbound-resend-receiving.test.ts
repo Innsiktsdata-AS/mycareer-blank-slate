@@ -227,7 +227,7 @@ describe("forwarding alias provisioning", () => {
           eq: () => ({
             eq: () => ({
               maybeSingle: async () => ({
-                data: { inbound_alias_token: "existing".padEnd(30, "a") },
+                data: { is_active: true, inbound_alias_token: "existing".padEnd(30, "a") },
                 error: null,
               }),
             }),
@@ -252,7 +252,7 @@ describe("forwarding alias provisioning", () => {
         select: () => ({
           eq: () => ({
             eq: () => ({
-              maybeSingle: async () => ({ data: { inbound_alias_token: existing }, error: null }),
+              maybeSingle: async () => ({ data: { is_active: true, inbound_alias_token: existing }, error: null }),
             }),
           }),
         }),
@@ -261,7 +261,7 @@ describe("forwarding alias provisioning", () => {
           existing = values["inbound_alias_token"] as string;
           return {
             select: () => ({
-              single: async () => ({ data: { inbound_alias_token: existing }, error: null }),
+              single: async () => ({ data: { is_active: true, inbound_alias_token: existing }, error: null }),
             }),
           };
         },
@@ -276,4 +276,11 @@ describe("forwarding alias provisioning", () => {
     });
     expect(String(inserted[0]!["inbound_alias_token"])).toMatch(/^[a-z2-7]{26,64}$/);
   });
+});
+
+it("never returns or reactivates a disabled alias", async () => {
+  const row = { is_active: false, inbound_alias_token: generateAliasToken() };
+  const query = { eq: () => query, maybeSingle: async () => ({ data: row, error: null }) };
+  const admin = { from: () => ({ select: () => query }) };
+  expect(await ensureForwardingAlias(admin as never, "user-1")).toMatchObject({ ok: false });
 });
