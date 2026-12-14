@@ -46,3 +46,29 @@ BEGIN
   THEN RAISE EXCEPTION 'legacy parent cascade still reachable'; END IF;
 END
 $parent$;
+--> statement-breakpoint
+-- PostgreSQL 15+. Retention removes the pointer, never the mandatory owner.
+ALTER TABLE public.job_leads
+ DROP CONSTRAINT job_leads_imported_job_email_fk,
+ ADD CONSTRAINT job_leads_imported_job_email_fk FOREIGN KEY(user_id, imported_job_email_id)
+ REFERENCES public.imported_job_emails(user_id,id) ON DELETE SET NULL (imported_job_email_id);
+--> statement-breakpoint
+ALTER TABLE public.inbound_email_deliveries
+ DROP CONSTRAINT inbound_email_deliveries_email_fkey,
+ ADD CONSTRAINT inbound_email_deliveries_email_fkey FOREIGN KEY(user_id, imported_job_email_id)
+ REFERENCES public.imported_job_emails(user_id,id) ON DELETE SET NULL (imported_job_email_id);
+--> statement-breakpoint
+-- Validate existing ownership. Stop on orphans, never purge them to make validation pass.
+ALTER TABLE public.job_leads ADD CONSTRAINT km_lead_owner
+ FOREIGN KEY(user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+--> statement-breakpoint
+ALTER TABLE public.email_connections ADD CONSTRAINT km_connection_owner
+ FOREIGN KEY(user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+--> statement-breakpoint
+-- Durable record committed in the same transaction as the Drizzle ledger.
+CREATE TABLE drizzle.km_release_receipts (
+ tag text PRIMARY KEY, revision text NOT NULL, sql_hash text NOT NULL, schema_hash text NOT NULL,
+ applied_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+--> statement-breakpoint
+REVOKE ALL ON drizzle.km_release_receipts FROM PUBLIC, anon, authenticated, service_role;

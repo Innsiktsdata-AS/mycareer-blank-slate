@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import postgres from "postgres";
-import { fingerprint, release, tag, recordReceipt } from "./km02a-release.mjs";
+import { fingerprint, release, tag, recordReceipt, exportReceipt } from "./km02a-release.mjs";
 import { sha256 } from "./migration-gate.mjs";
 
 const run = (cmd, ...args) =>
@@ -90,6 +90,27 @@ try {
   );
   const m = { tag, hash: sha256(migration), commit, before, after };
   const apply = (overrides = {}) => release(sql, { ...m, ...overrides }, commit);
+  await sql.unsafe(
+    "create schema cron; create table cron.job(jobid int, active boolean,schedule text, username text,database text,command text)",
+  );
+  const runtime = async () => (await sql.unsafe(read("scripts/activation/read-executor.sql")))[0];
+  const evidence = { migrationRole: "km_test", cronHash: (await runtime()).cron_hash };
+  await sql`insert into cron.job values(1,true,'* * * * *','test','test','career-material')`;
+  await assert.rejects(
+    release(sql, m, commit, { ...evidence, cronHash: (await runtime()).cron_hash }),
+    /runtime-drift/,
+  );
+  await sql`update cron.job set active=false`;
+  await assert.rejects(release(sql, m, commit, evidence), /runtime-drift/);
+  evidence.cronHash = (await runtime()).cron_hash;
+  console.log("PASS real SQL detects overlapping schedule and inactive schedule drift");
+  await sql`insert into job_leads(user_id) values(${randomUUID()})`;
+  await assert.rejects(
+    release(sql, m, commit, evidence),
+    (e) => e.cause?.code === "23503" || e.code === "23503",
+  );
+  assert.equal((await sql`select count(*)::int n from job_leads`)[0].n, 1);
+  await sql`delete from job_leads`;
   await assert.rejects(apply({ hash: "bad" }), /manifest/);
   await assert.rejects(apply({ commit: "bad" }), /commit/);
   await assert.rejects(apply({ before: "bad" }), /schema/);
@@ -111,10 +132,11 @@ try {
     "REVOKE indirect FROM authenticated; REVOKE UPDATE(verified_at) ON email_job_sources FROM indirect",
   );
   await sql.unsafe("GRANT UPDATE(verified_at) ON email_job_sources TO PUBLIC");
-  const receipt = await apply({ before: await fingerprint(sql) });
+  const receipt = await release(sql, { ...m, before: await fingerprint(sql) }, commit, evidence);
   assert.equal(receipt.status, "applied");
-  assert.deepEqual(JSON.parse(read(recordReceipt(root, receipt))), receipt);
-  assert.throws(() => recordReceipt(root, receipt), { code: "EEXIST" });
+  assert.throws(() => exportReceipt(root + "/absent", receipt), { code: "ENOENT" });
+  assert.equal((await sql`select count(*)::int n from drizzle.km_release_receipts`)[0].n, 1);
+
   const restarted = postgres({
     host: root,
     port,
@@ -124,7 +146,16 @@ try {
     onnotice: () => {},
   });
   try {
-    assert.equal((await release(restarted, m, commit)).status, "already-applied");
+    const replay = await release(restarted, m, commit);
+    assert.equal(replay.status, "already-applied");
+    assert.equal(replay.at, receipt.at);
+    assert.deepEqual(JSON.parse(read(exportReceipt(root, replay))), receipt);
+    assert.deepEqual(JSON.parse(read(exportReceipt(root, replay))), receipt);
+    assert.throws(() => recordReceipt(root, receipt), { code: "EEXIST" });
+    await assert.rejects(apply({ commit: "0".repeat(40) }), /commit/);
+    await sql`update drizzle.km_release_receipts set revision='unexpected'`;
+    await assert.rejects(apply(), /receipt-drift/);
+    await sql`update drizzle.km_release_receipts set revision=${commit}`;
   } finally {
     await restarted.end();
   }
@@ -244,7 +275,7 @@ try {
     ),
   );
   const connection = randomUUID();
-  await sql`insert into email_connections values(${connection})`;
+  await sql`insert into email_connections values(${connection},${users[0]})`;
   await sql`insert into email_job_sources(user_id,source_system,intake_mode,email_connection_id) values(${users[0]},'other','mailbox',${connection})`;
   await denied(
     as("authenticated", users[0], (tx) => tx`delete from email_connections where id=${connection}`),
@@ -268,12 +299,53 @@ try {
   const results = await Promise.allSettled([create("e"), create("f")]);
   assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
   assert.equal(results.find((x) => x.status === "rejected").reason.code, "23505");
+  // Both accounts own a full chain. Retention must unlink only the import.
+  for (const id of users) {
+    await sql`insert into email_connections values(${randomUUID()},${id})`;
+    const [lead] = await sql`insert into job_leads(user_id,imported_job_email_id)
+      select user_id,id from imported_job_emails where user_id=${id} returning id`;
+    await sql`insert into documentation_packages values(${lead.id})`;
+    await sql`insert into job_match_evaluations values(${lead.id})`;
+    await sql`insert into ai_integrations(user_id,email_job_source_id)
+      select user_id,id from email_job_sources where user_id=${id} and intake_mode='forwarding'`;
+    const [doc] = await sql`insert into documents(user_id) values(${id}) returning id`;
+    await sql`insert into career_material_intakes(user_id,document_id,inbound_delivery_id)
+      select user_id,${doc.id},id from inbound_email_deliveries where user_id=${id}`;
+    await sql`insert into career_material_attachments(user_id,document_id,inbound_delivery_id,parent_intake_id,intake_id)
+      select user_id,document_id,inbound_delivery_id,id,id from career_material_intakes where user_id=${id}`;
+  }
+  await sql`update imported_job_emails set retain_until=now()-interval '1 day' where user_id=${users[0]}`;
+  await sql`delete from imported_job_emails where retain_until < now()`;
+  for (const t of ["job_leads", "inbound_email_deliveries"]) {
+    const links = await sql`select user_id,imported_job_email_id from ${sql(t)}`;
+    assert.equal(links.length, 2);
+    assert.equal(links.find((r) => r.user_id === users[0]).imported_job_email_id, null);
+    assert.ok(links.find((r) => r.user_id === users[1]).imported_job_email_id);
+  }
   await sql`delete from auth.users where id=${users[0]}`;
+  tables.push(
+    "email_connections",
+    "job_leads",
+    "documents",
+    "career_material_attachments",
+    "career_material_intakes",
+    "ai_integrations",
+  );
   for (const t of tables)
     assert.deepEqual(
       (await sql`select user_id from ${sql(t)}`).map((x) => x.user_id),
       [users[1]],
     );
+  await sql`delete from auth.users where id=${users[1]}`;
+  for (const t of [...tables, "job_match_evaluations"])
+    assert.equal((await sql`select * from ${sql(t)}`).length, 0, t);
+  assert.equal(
+    (await sql`select * from documentation_packages where job_lead_id is null`).length,
+    2,
+  );
+  console.log(
+    "PASS retention and account deletion with and without retained mail, linked packages and attachments",
+  );
   console.log(
     "PASS A/B, anon, authenticated, sandbox, service, RPC idempotency, rotation, concurrent alias, cascade",
   );

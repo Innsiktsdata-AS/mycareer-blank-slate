@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { approvedInventory, checkRuntime } from "./executor-policy.mjs";
 import { checkRepo, sha256 } from "./migration-gate.mjs";
 
 export const tag = "0025_km02a_email_security";
@@ -18,7 +19,7 @@ export async function fingerprint(tx) {
   return (await query(tx, "email-fingerprint"))[0].fingerprint;
 }
 
-export async function release(client, manifest, commit) {
+export async function release(client, manifest, commit, evidence) {
   requireGate(/^[a-f0-9]{40}$/.test(commit) && manifest.commit === commit, "commit");
   const hash = sha256(read("drizzle/migrations/" + tag + ".sql"));
   requireGate(hash === manifest.hash && manifest.tag === tag, "manifest");
@@ -27,8 +28,16 @@ export async function release(client, manifest, commit) {
       "SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='30s'; SET LOCAL search_path=public,pg_catalog",
     );
     requireGate((await tx`select pg_try_advisory_xact_lock(340025) ok`)[0].ok, "busy");
+    if (evidence) {
+      checkRuntime((await query(tx, "executor"))[0], evidence);
+    } else {
+      // The unsigned path exists exclusively for the private test cluster.
+      const [local] =
+        await tx`select current_user='km_test' and inet_server_addr() is null as isolated`;
+      requireGate(local.isolated, "inventory-required");
+    }
     await tx.unsafe(
-      "LOCK TABLE drizzle.__drizzle_migrations IN SHARE ROW EXCLUSIVE MODE; LOCK TABLE supabase_migrations.schema_migrations IN SHARE MODE; LOCK TABLE public.email_connections,public.email_job_sources,public.imported_job_emails,public.inbound_email_deliveries,public.inbound_email_delivery_attempts IN ACCESS EXCLUSIVE MODE",
+      "LOCK TABLE drizzle.__drizzle_migrations IN SHARE ROW EXCLUSIVE MODE; LOCK TABLE supabase_migrations.schema_migrations IN SHARE MODE; LOCK TABLE public.job_leads,public.email_connections,public.email_job_sources,public.imported_job_emails,public.inbound_email_deliveries,public.inbound_email_delivery_attempts IN ACCESS EXCLUSIVE MODE",
     );
     const roles = await tx.unsafe(`select rolname from pg_roles where
      (rolname in ('anon','authenticated') and (rolsuper or rolbypassrls))
@@ -63,13 +72,25 @@ export async function release(client, manifest, commit) {
     requireGate(!drift.length, "indirect-acl");
     const after = await fingerprint(tx);
     requireGate(after === manifest.after, "post-schema");
+    if (!done) {
+      await tx`insert into drizzle.km_release_receipts(tag,revision,sql_hash,schema_hash)
+        values(${tag},${commit},${hash},${after})`;
+    }
+    const [record] = await tx`select revision,sql_hash,schema_hash,
+      to_char(applied_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at
+      from drizzle.km_release_receipts where tag=${tag}`;
+    requireGate(
+      record?.revision === commit && record.sql_hash === hash && record.schema_hash === after,
+      "receipt-drift",
+    );
+    if (evidence) checkRuntime((await query(tx, "executor"))[0], evidence);
     return {
       commit,
       tag,
       hash,
       after,
+      at: record.at,
       status: done ? "already-applied" : "applied",
-      at: new Date().toISOString(),
     };
   });
 }
@@ -78,6 +99,19 @@ export function recordReceipt(dir, receipt) {
   const file = join(dir, receipt.commit + "-" + receipt.at.replaceAll(":", "-") + ".json");
   writeFileSync(file, JSON.stringify(receipt), { flag: "wx", mode: 0o400 });
   return file;
+}
+
+// A retry can reconstruct the original receipt even after a crash between
+// COMMIT and export. Never silently replace a conflicting archive.
+export function exportReceipt(dir, receipt) {
+  const original = { ...receipt, status: "applied" };
+  try {
+    return recordReceipt(dir, original);
+  } catch (error) {
+    const path = join(dir, original.commit + "-" + original.at.replaceAll(":", "-") + ".json");
+    if (error.code === "EEXIST" && read(path) === JSON.stringify(original)) return path;
+    throw error;
+  }
 }
 
 async function prod() {
@@ -92,7 +126,9 @@ async function prod() {
   const path = "/etc/karrierenmin/km02a-approved.json";
   const st = statSync(path);
   requireGate(st.uid === 0 && !(st.mode & 0o022), "approval");
-  const m = JSON.parse(read(path));
+  const manifestBytes = readFileSync(path);
+  const m = JSON.parse(manifestBytes);
+  const evidence = approvedInventory(manifestBytes);
   requireGate(
     m.role === "Prod" && m.host === hostname() && m.reviewed === true && m.soleExecutor === true,
     "host",
@@ -117,8 +153,16 @@ async function prod() {
     onnotice: () => {},
   });
   try {
-    const receipt = await release(client, m, git("rev-parse", "HEAD"));
-    recordReceipt("/var/db/karrierenmin", receipt);
+    const receipt = await release(client, m, git("rev-parse", "HEAD"), evidence);
+    try {
+      exportReceipt("/var/db/karrierenmin", receipt);
+    } catch {
+      console.error(
+        "KM-02A committed. Receipt export failed. Alert Prod and retry the same manifest.",
+      );
+      process.exitCode = 3;
+      return;
+    }
     console.log(receipt.status);
   } finally {
     await client.end();
@@ -126,7 +170,9 @@ async function prod() {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   prod().catch(() => {
-    console.error("KM-02A blocked or receipt missing. Inspect privately before retry.");
+    console.error(
+      "KM-02A blocked or commit unconfirmed. Reconcile the private ledger before retry.",
+    );
     process.exitCode = 1;
   });
 }

@@ -8,7 +8,7 @@ CREATE SCHEMA auth;
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT current_setting('request.jwt.claim.sub',true)::uuid $$;
 GRANT USAGE ON SCHEMA auth TO authenticated;
 CREATE TABLE auth.users(id uuid PRIMARY KEY);
-CREATE TABLE email_connections(id uuid PRIMARY KEY);
+CREATE TABLE email_connections(id uuid PRIMARY KEY, user_id uuid NOT NULL);
 GRANT ALL ON email_connections TO authenticated,anon,service_role;
 CREATE SCHEMA drizzle;
 CREATE TABLE drizzle.__drizzle_migrations(id serial PRIMARY KEY,hash text NOT NULL,created_at bigint);
@@ -115,7 +115,7 @@ ALTER TABLE inbound_email_deliveries ADD CHECK ((alias_token ~ '^[a-z2-7]{26,64}
 ALTER TABLE inbound_email_deliveries ADD CHECK (((size_bytes IS NULL) OR (size_bytes >= 0)));
 ALTER TABLE inbound_email_deliveries ADD FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 ALTER TABLE inbound_email_deliveries ADD FOREIGN KEY (user_id, email_job_source_id) REFERENCES email_job_sources(user_id, id) ON DELETE CASCADE;
-ALTER TABLE inbound_email_deliveries ADD FOREIGN KEY (user_id, imported_job_email_id) REFERENCES imported_job_emails(user_id, id) ON DELETE SET NULL;
+ALTER TABLE inbound_email_deliveries ADD CONSTRAINT inbound_email_deliveries_email_fkey FOREIGN KEY (user_id, imported_job_email_id) REFERENCES imported_job_emails(user_id, id) ON DELETE SET NULL;
 ALTER TABLE inbound_email_deliveries ADD CHECK ((outcome = ANY (ARRAY['processing'::text, 'accepted'::text, 'duplicate'::text, 'parse_failed'::text, 'ingest_failed'::text])));
 ALTER TABLE inbound_email_deliveries ADD CHECK ((((outcome = 'processing'::text) AND (claim_token IS NOT NULL) AND (lease_expires_at IS NOT NULL)) OR (outcome <> 'processing'::text)));
 ALTER TABLE inbound_email_deliveries ADD CHECK ((provider = ANY (ARRAY['lovable'::text, 'mailgun'::text, 'resend'::text])));
@@ -145,3 +145,34 @@ ALTER TABLE inbound_email_delivery_attempts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY old ON inbound_email_delivery_attempts FOR ALL TO authenticated USING (auth.uid()=user_id);
 GRANT ALL ON inbound_email_delivery_attempts TO anon,authenticated,service_role;
 GRANT SELECT,INSERT ON inbound_email_delivery_attempts TO sandbox_exec;
+
+-- Catalog projection of immediate FK consumers. Unrelated application fields omitted.
+CREATE TABLE job_leads(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
+ email_connection_id uuid REFERENCES email_connections(id) ON DELETE SET NULL,
+ imported_job_email_id uuid,
+ CONSTRAINT job_leads_imported_job_email_fk FOREIGN KEY(user_id,imported_job_email_id)
+ REFERENCES imported_job_emails(user_id,id) ON DELETE SET NULL
+);
+CREATE TABLE ai_integrations(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+ email_job_source_id uuid REFERENCES email_job_sources(id) ON DELETE SET NULL
+);
+CREATE TABLE documents(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+ UNIQUE(id,user_id)
+);
+CREATE TABLE career_material_intakes(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL, document_id uuid NOT NULL,
+ inbound_delivery_id uuid UNIQUE REFERENCES inbound_email_deliveries(id) ON DELETE SET NULL,
+ FOREIGN KEY(document_id,user_id) REFERENCES documents(id,user_id) ON DELETE CASCADE
+);
+CREATE TABLE career_material_attachments(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL,
+ inbound_delivery_id uuid NOT NULL REFERENCES inbound_email_deliveries(id) ON DELETE CASCADE,
+ document_id uuid REFERENCES documents(id) ON DELETE SET NULL,
+ intake_id uuid REFERENCES career_material_intakes(id) ON DELETE SET NULL,
+ parent_intake_id uuid REFERENCES career_material_intakes(id) ON DELETE SET NULL
+);
+CREATE TABLE documentation_packages(job_lead_id uuid REFERENCES job_leads(id) ON DELETE SET NULL);
+CREATE TABLE job_match_evaluations(job_lead_id uuid REFERENCES job_leads(id) ON DELETE CASCADE);
