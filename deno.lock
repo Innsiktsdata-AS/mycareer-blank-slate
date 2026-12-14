@@ -33,7 +33,8 @@
     "https://deno.land/std@0.224.0/fmt/colors.ts": "508563c0659dd7198ba4bbf87e97f654af3c34eb56ba790260f252ad8012e1c5",
     "https://deno.land/std@0.224.0/internal/diff.ts": "6234a4b493ebe65dc67a18a0eb97ef683626a1166a1906232ce186ae9f65f4e6",
     "https://deno.land/std@0.224.0/internal/format.ts": "0a98ee226fd3d43450245b1844b47003419d34d210fa989900861c79820d21c2",
-    "https://deno.land/std@0.224.0/internal/mod.ts": "534125398c8e7426183e12dc255bb635d94e06d0f93c60a297723abe69d3b22e"
+    "https://deno.land/std@0.224.0/internal/mod.ts": "534125398c8e7426183e12dc255bb635d94e06d0f93c60a297723abe69d3b22e",
+    "https://esm.sh/@supabase/supabase-js@2.45.0": "36ae57c3f2dc3f94fd122a846b40a87114d29bb2f47e910cb46bee5575febf2e"
   },
   "workspace": {
     "packageJson": {
@@ -43,9 +44,10 @@
         "npm:@hookform/resolvers@^5.2.2",
         "npm:@lovable.dev/cloud-auth-js@^1.1.2",
         "npm:@lovable.dev/email-js@0.1.0",
-        "npm:@lovable.dev/vite-tanstack-config@2.27.1",
+        "npm:@lovable.dev/vite-tanstack-config@2.28.0",
         "npm:@lovable.dev/webhooks-js@^0.0.1",
-        "npm:@modelcontextprotocol/sdk@1.30.0",
+        "npm:@modelcontextprotocol/sdk@1.32.2",
+        "npm:@playwright/test@1.65.1",
         "npm:@radix-ui/react-accordion@^1.2.12",
         "npm:@radix-ui/react-alert-dialog@^1.1.15",
         "npm:@radix-ui/react-aspect-ratio@^1.1.8",
@@ -102,7 +104,7 @@
         "npm:jspdf@^4.2.1",
         "npm:lucide-react@0.575",
         "npm:nitro@3.0.260603-beta",
-        "npm:pdfjs-dist@^5.7.284",
+        "npm:pdfjs-dist@6.2.108",
         "npm:postgres@^4.1.1",
         "npm:prettier@^3.7.3",
         "npm:react-day-picker@^9.14.0",

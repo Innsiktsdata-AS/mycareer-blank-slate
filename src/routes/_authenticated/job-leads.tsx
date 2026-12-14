@@ -344,10 +344,10 @@ function JobLeadsPage() {
     },
   });
 
-  // NAV + Careerjet via unified RPC (uendret)
+  const archive = sourceFilter === "nav" || sourceFilter === "careerjet";
   const { data: cjLeads, isLoading: loadingCJ } = useQuery({
     queryKey: ["job-leads-careerjet", user?.id, effectiveStatusFilter],
-    enabled: !!user,
+    enabled: !!user && archive,
     staleTime: 60_000,
     queryFn: async () => {
       if (!user?.id) return [];
@@ -582,9 +582,11 @@ function JobLeadsPage() {
   }, [linkedinLeads, cjLeads, screeningUo, screeningUjls]);
 
   const merged: Lead[] = useMemo(() => {
-    const out = rawLeads;
+    const out = rawLeads.filter((lead) => sourceFilter === "all"
+      ? lead.source !== "nav" && lead.source !== "careerjet"
+      : lead.source === sourceFilter);
 
-    // Fritekstsøk på stilling og selskap går utenom alle andre filtre.
+    // Fritekstsøk på stilling og selskap beholder kildefilteret.
     if (searchTerm) {
       return out
         .filter((lead) => {
@@ -637,17 +639,12 @@ function JobLeadsPage() {
       afterRelevance = afterRelevance.filter((lead) => lead.screeningStatus !== "excluded");
     }
 
-    const sourceMatched =
-      sourceFilter === "all"
-        ? afterRelevance
-        : afterRelevance.filter((x) => x.source === sourceFilter);
-
     const extentMatched =
       extentFilter === "all"
-        ? sourceMatched
+        ? afterRelevance
         : extentFilter === "unspecified"
-          ? sourceMatched.filter((x) => x.work_extent == null)
-          : sourceMatched.filter((x) => x.work_extent === extentFilter);
+          ? afterRelevance.filter((x) => x.work_extent == null)
+          : afterRelevance.filter((x) => x.work_extent === extentFilter);
 
     const engagementMatched =
       engagementFilter === "all"
@@ -705,11 +702,8 @@ function JobLeadsPage() {
   const handleScorePending = async () => {
     setScoring(true);
     try {
-      // score-pending-opportunities støtter nå alle fire kilder.
-      const source =
-        sourceFilter === "all" || sourceFilter === "other" || sourceFilter === "manual"
-          ? "all"
-          : sourceFilter;
+      if (archive) return;
+      const source = sourceFilter;
       let totalEvaluated = 0;
       let totalEligible = 0;
       let totalExcluded = 0;
@@ -783,13 +777,8 @@ function JobLeadsPage() {
    * slik at en tidligere vurdering aldri blokkerer en ny etter endrede kriterier.
    */
   const handleRescoreLead = async (lead: Lead) => {
-    const body: Record<string, unknown> = { source: "all", mode: "rescore", limit: 1 };
-    if (lead.rowKind === "careerjet" || lead.rowKind === "nav") {
-      if (lead.cjBackend === "uo") body.user_opportunity_ids = [lead.rowId];
-      else body.listing_status_ids = [lead.rowId];
-    } else {
-      body.job_lead_ids = [lead.rowId];
-    }
+    if (lead.source === "careerjet" || lead.source === "nav") return;
+    const body = { source: lead.source, mode: "rescore", limit: 1, job_lead_ids: [lead.rowId] };
 
     setRescoringId(lead.id);
     try {
@@ -1179,7 +1168,7 @@ function JobLeadsPage() {
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
-          <Button onClick={handleScorePending} disabled={scoring || !hasPrefs}>
+          <Button onClick={handleScorePending} disabled={archive || scoring || !hasPrefs}>
             <RefreshCw className={`h-4 w-4 mr-2 ${scoring ? "animate-spin" : ""}`} />
             {scoring ? "Vurderer…" : "Vurder eksisterende annonser"}
           </Button>
@@ -1272,10 +1261,10 @@ function JobLeadsPage() {
         <Select value={sourceFilter} onValueChange={(v: any) => setSourceFilter(v)}>
           <SelectTrigger className="w-full sm:w-36"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Alle kilder</SelectItem>
+            <SelectItem value="all">Innsendte annonser</SelectItem>
             <SelectItem value="linkedin">LinkedIn</SelectItem>
-            <SelectItem value="careerjet">Careerjet</SelectItem>
-            <SelectItem value="nav">NAV</SelectItem>
+            <SelectItem value="careerjet">Arkiv – Careerjet</SelectItem>
+            <SelectItem value="nav">Arkiv – NAV</SelectItem>
             <SelectItem value="finn">Finn.no</SelectItem>
             <SelectItem value="manual">Manuelt lagt inn</SelectItem>
             <SelectItem value="other">Annen e-post</SelectItem>
@@ -1636,7 +1625,7 @@ function LeadCard({
             variant="ghost"
             size="sm"
             className="h-9"
-            disabled={busy || rescoring}
+            disabled={busy || rescoring || lead.source === "nav" || lead.source === "careerjet"}
             onClick={onRescore}
             title="Kjører en ny vurdering av kun denne annonsen med gjeldende kriterier."
           >
