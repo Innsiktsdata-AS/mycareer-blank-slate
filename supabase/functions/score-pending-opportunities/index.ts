@@ -4,7 +4,7 @@
 // evidence reference. Every committed replacement is written atomically with
 // its previous value through record_job_match_evaluation().
 
-import { eligible, sources, validateInput, type Validated } from "./intake.ts";
+import { selectedRows, validateInput, type Validated } from "./intake.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import {
   type AiEvaluation,
@@ -148,31 +148,8 @@ async function loadCandidates(
 ): Promise<Candidate[]> {
   const candidates: Candidate[] = [];
   {
-    let jobLeadQuery = admin
-      .from("job_leads")
-      .select(
-        "id, source_system, imported_job_email_id, mail:imported_job_emails!job_leads_imported_job_email_fk(id,user_id,intake_mode), title, company, location, work_type, posted_text, raw_snippet, raw_payload, status, qualification_status, ai_score, ai_scored_at, ai_reasoning, ai_match_highlights, ai_concerns, screening_status, screening_reasons, requirement_summary, match_score_version, match_scored_model",
-      )
-      .eq("user_id", userId)
-      .in("source_system", sources[input.source]);
-    if (input.job_lead_ids.length > 0) {
-      // Målrettet re-evaluering: eksplisitte id-er velges uten status-/
-      // qualification-filtre, slik at både nye rader og feilklassifiserte
-      // duplikater (f.eks. status 'avvist') kan scores på nytt.
-      jobLeadQuery = jobLeadQuery.in("id", input.job_lead_ids).limit(20);
-    } else {
-      jobLeadQuery = jobLeadQuery
-        .in("status", ["ny"])
-        .or("qualification_status.is.null,qualification_status.neq.rejected")
-        .limit(200);
-    }
-    const { data: jobLeadRows, error: jobLeadError } = await jobLeadQuery;
-    if (jobLeadError) {
-      throw new Error(`job_leads_select_failed:${jobLeadError.message}`);
-    }
-    for (const row of jobLeadRows ?? []) {
-      if (candidates.length >= input.limit) break;
-      if (!eligible(row, userId, input.source) || !modeMatches(row, input.mode)) continue;
+    const jobLeadRows = await selectedRows(admin, userId, input, modeMatches);
+    for (const row of jobLeadRows) {
       // Annonseteksten kan ligge tre steder. posted_text er kun en kort
       // etikett (maks ~300 tegn) og kan aldri alene regnes som full tekst.
       const descriptionRaw = jobLeadDescription(row);
