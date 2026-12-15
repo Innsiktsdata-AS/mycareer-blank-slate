@@ -166,6 +166,26 @@ try {
     /dedicated restricted role/.test(err.cause?.message ?? err.message),
   );
   await sql.unsafe("REVOKE SELECT(command) ON cron.job FROM km_career_observer");
+  await sql.unsafe("GRANT SELECT ON cron.job TO PUBLIC");
+  const restricted = async () =>
+    assert.rejects(apply({ before: await fingerprint(sql) }), (err) =>
+      /dedicated restricted role/.test(err.cause?.message ?? err.message),
+    );
+  await sql.unsafe("ALTER TABLE cron.job DISABLE ROW LEVEL SECURITY");
+  await restricted();
+  await sql.unsafe("ALTER TABLE cron.job ENABLE ROW LEVEL SECURITY");
+  await sql.unsafe("UPDATE cron.job SET username='km_career_observer'");
+  await restricted();
+  await sql.unsafe("UPDATE cron.job SET username='test'");
+  await sql.unsafe("GRANT USAGE ON SCHEMA cron TO km_career_observer");
+  await restricted();
+  await sql.unsafe("REVOKE USAGE ON SCHEMA cron FROM km_career_observer");
+  await sql.unsafe("CREATE POLICY open_jobs ON cron.job FOR SELECT USING (true)");
+  await restricted();
+  await sql.unsafe("DROP POLICY open_jobs ON cron.job");
+  await sql.unsafe("GRANT SELECT ON cron.job TO km_career_observer");
+  await restricted();
+  await sql.unsafe("REVOKE SELECT ON cron.job FROM km_career_observer");
   const receipt = await release(sql, { ...m, before: await fingerprint(sql) }, commit, evidence);
   const observerQuery = read("scripts/activation/read-career-cutover.sql");
   const observe = (query = observerQuery) =>

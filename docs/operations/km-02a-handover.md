@@ -22,6 +22,12 @@ After approval, use private directories ~/.config/karrierenmin and gh-worker or 
 
 Use `node scripts/activation/read-machine.mjs Worker` and the corresponding Prod command to capture private evidence on each host. Prod checks its loaded launchd label and existing package container. Reconcile other schedulers, actual mounts, service identities and the last successful executions independently. See [release controls](km-02a-execution.md) for the independent signature and runtime checks. If a profile is missing or the check fails, stop before release.
 
+## Hosted pg_cron preflight
+
+Before applying pending 0025, compare both live ledgers with the reviewed baseline. Never replay an installed version. Reapprove the SQL digest and catalog fingerprints after a change. A hosted PUBLIC SELECT on cron.job is compatible only when the observer lacks schema usage and creation, has no explicit table or column grants, owns no jobs and the only read policy restricts rows to the current username with RLS enabled. The grant on PUBLIC stays untouched. Check denial of raw reads as the observer again after any grant or extension change.
+
+An interactive Lovable SQL session on Prod can verify metadata. It does not supply either the direct migration connection or the unattended observer connection expected by the current clients. Keep the existing schedule running until the approved execution path, credentials, backup and rollback are verified. Never paste a migration body alone into the SQL editor.
+
 ## Dry run without changes
 
 1. Before 0025, only the reviewed migration identity may run read-career-preflight.sql inside a read-only transaction with `SET LOCAL row_security=off`. After 0025, use scripts/activation/read-career-cutover.sql as km_career_observer. An RLS error or absent state row blocks handover. Keep observed_ms as a decimal string. Save the single JSON row privately. Review other schedulers and pending HTTP requests separately. The query deliberately returns no commands or secrets.

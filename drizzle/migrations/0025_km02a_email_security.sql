@@ -109,7 +109,23 @@ BEGIN
   IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'km_career_observer'
     AND (NOT rolcanlogin OR EXISTS (SELECT FROM pg_auth_members WHERE member=pg_roles.oid)
     OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication
-    OR has_any_column_privilege(oid,'cron.job','SELECT,INSERT,UPDATE,REFERENCES')
+    OR has_any_column_privilege(oid,'cron.job','INSERT,UPDATE,REFERENCES')
+    -- Hosted pg_cron grants PUBLIC SELECT behind schema isolation and owner RLS.
+    -- Reject direct grants even when PUBLIC supplies the same privilege.
+    OR has_schema_privilege(oid,'cron','USAGE,CREATE')
+    OR EXISTS (SELECT FROM pg_class c, LATERAL aclexplode(c.relacl) a
+               WHERE c.oid='cron.job'::regclass AND a.grantee=pg_roles.oid)
+    OR EXISTS (SELECT FROM pg_attribute col, LATERAL aclexplode(col.attacl) a
+               WHERE col.attrelid='cron.job'::regclass AND a.grantee=pg_roles.oid)
+    OR (has_any_column_privilege(oid,'cron.job','SELECT') AND NOT (
+      (SELECT relrowsecurity FROM pg_class WHERE oid='cron.job'::regclass)
+      AND EXISTS (SELECT FROM pg_class c, LATERAL aclexplode(c.relacl) a
+                  WHERE c.oid='cron.job'::regclass AND a.grantee=0 AND a.privilege_type='SELECT')
+      AND (SELECT count(*)=1 AND bool_and(pg_get_expr(polqual,polrelid)
+             IS NOT DISTINCT FROM '(username = CURRENT_USER)')
+           FROM pg_policy WHERE polrelid='cron.job'::regclass AND polcmd IN ('*','r'))
+      AND NOT EXISTS (SELECT FROM cron.job WHERE username='km_career_observer')
+    ))
     OR has_any_column_privilege(oid,'public.career_material_worker_state','SELECT,INSERT,UPDATE,REFERENCES')
     OR has_table_privilege(oid,'cron.job','DELETE,TRUNCATE,TRIGGER')
     OR has_table_privilege(oid,'public.career_material_worker_state','DELETE,TRUNCATE,TRIGGER'))) THEN
