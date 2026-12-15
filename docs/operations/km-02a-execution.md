@@ -1,6 +1,6 @@
 # KM-02A execution and review
 
-Draft pending a new independent review. Only Prod may perform approved production work. This document grants no permission to merge, schedule, deploy or delete production data.
+Lovable Cloud retains the five-minute career schedule under Prod administration. Only Prod may perform approved production work. This document grants no permission to merge, schedule, deploy or delete production data.
 
 | Capability | Worker | Prod |
 |---|---|---|
@@ -20,7 +20,16 @@ Use Node 24.14.1 or later in the 24 series, npm ci and PostgreSQL 17 tools. Plac
 
 The database check creates a private socket-only cluster. It installs a catalog-derived subset with synthetic users, four ingestion tables, three verified function bodies and projected FK consumers. It tests account deletion both before and after retention, cross-owner preservation, attachments, integration links, documents, lead evaluations and package links. It also tests invalid ownership, conflicting schedules, signed inventory validation and receipt recovery. No database URL is accepted. This does not rehearse external storage, GoTrue, every application trigger or a full hosted schema.
 
-## Operational evidence required before release
+## Managed release on Prod · 15 December 2026
+
+This is the selected route. Leave the existing Lovable schedule active. Never run the optional direct procedure below in parallel. No observer login or direct PostgreSQL password is required.
+
+1. Check the target in Lovable (Karrierenmin, project `4cf3d398-92d8-4618-910c-9be52ac97cf5`), backup, rollback readiness, existing ownership, exact ledger prefix and access. Rehearse the pending migration on a matching private copy. Obtain both catalog digests using read-email-fingerprint.sql with search_path public,pg_catalog. Use read-executor.sql on the target for migrationRole and cronHash. Do not export commands. Verify no active lease and one recent healthy run.
+2. Use the root-owned approval files and Ed25519 process below. In km02a-approved.json replace the direct endpoint, database and transitionId fields with project (the exact ID above) and scheduler (`lovable-cloud`). Use the reviewed merged commit and SHA-256 of the new 0025 bytes. Never reuse the prior hash. The inventory uses the same project and scheduler, cloudCareerSchedules=1, cloudIntervalMinutes=5, backupVerified=true and rollbackReady=true only after verification. Omit cutover. Require a fresh Prod --drained report (zero local career jobs), one healthy package worker, zero package schedules and no other executors. Sign the manifest digest and private inventory outside the executor. A fresh signature is required on expiry.
+3. On the clean Prod checkout run `node scripts/activation/lovable-release.mjs`. The resulting private SQL file expires within 60 seconds of the Prod report. Use Prod's Lovable integration only, verify the project and the SHA-256 against the filename, then submit the whole file as one statement without edits. The statement locks the worker state and migration tables, validates both ledgers, schedule and schema, executes the exact approved SQL, and records the matching Drizzle timestamp, hash and receipt in the same transaction. No separate ledger update. Drift or lock errors require renewed inspection. Never retry blindly.
+4. Read the receipt for 0025 and verify revision, migration hash, catalog hash and 26 Drizzle rows. Archive the receipt privately. Confirm the unchanged five-minute schedule, next worker success and healthy package client before publishing from Prod. Confirm the live revision separately. No deployment is implied by a merge.
+
+## Inactive direct alternative and shared evidence requirements
 
 1. Follow the [credential binding procedure](km-02a-handover.md). Keep the personal owner account separate from local execution. Worker uses a scoped token and restricted metadata broker. Prod uses a read-only deploy key, a read-only release tree and separately managed execution credentials. Never give Docker control to the migration process.
 2. Run node scripts/activation/read-machine.mjs Worker or Prod locally under the applicable identity. Keep output private. Review live key registration and token scopes before signing. During migration use `Prod --drained` to check scheduler absence. After activation Prod checks its loaded scheduler and read-only role mount. Verify alternate credential paths, the full mount and external schedulers separately. Use Node 24 in the reviewed release tree. Neither psql nor gh is required by the Prod migration client.

@@ -15,16 +15,30 @@ export function checkInventory(bytes, signature, pem, manifestBytes, now = Date.
   const m = JSON.parse(manifestBytes);
   const e = JSON.parse(bytes);
   const { db, ops } = e.cutover ?? {};
-  check(
-    ops?.direction === "forward" &&
-      ops.transitionId === m.transitionId &&
-      ops.observedAt <= e.observedAt &&
-      Number(db?.observed_ms) <= e.observedAt &&
-      e.prod?.observedAt >= ops.stoppedAt &&
-      now - e.prod.observedAt <= 60000 &&
-      transition(db, ops, now) === "READY_FOR_ONE_PROD_JOB",
-    "cutover",
-  );
+  if (m.scheduler === "lovable-cloud") {
+    check(
+      e.scheduler === m.scheduler &&
+        e.project === m.project &&
+        e.prod?.careerSchedules === 0 &&
+        now - e.prod.observedAt <= 60000 &&
+        e.cloudCareerSchedules === 1 &&
+        e.cloudIntervalMinutes === 5 &&
+        e.backupVerified === true &&
+        e.rollbackReady === true &&
+        e.cutover === undefined,
+      "cloud-scheduler",
+    );
+  } else
+    check(
+      ops?.direction === "forward" &&
+        ops.transitionId === m.transitionId &&
+        ops.observedAt <= e.observedAt &&
+        Number(db?.observed_ms) <= e.observedAt &&
+        e.prod?.observedAt >= ops.stoppedAt &&
+        now - e.prod.observedAt <= 60000 &&
+        transition(db, ops, now) === "READY_FOR_ONE_PROD_JOB",
+      "cutover",
+    );
   check(
     e.manifestSha256 === sha256(manifestBytes) && e.host === m.host && e.commit === m.commit,
     "release-binding",
@@ -87,6 +101,17 @@ export function checkInventory(bytes, signature, pem, manifestBytes, now = Date.
     "executor",
   );
   check(/^[a-f0-9]{64}$/.test(e.cronHash) && /^[a-f0-9]{64}$/.test(e.auditHash), "evidence");
+  if (m.scheduler === "lovable-cloud")
+    return {
+      migrationRole: p.migrationRole,
+      cronHash: e.cronHash,
+      expires: Math.min(
+        p.observedAt + 60000,
+        w.grantExpiresAt,
+        p.grantExpiresAt,
+        w.observedAt + 1800000,
+      ),
+    };
   return { migrationRole: p.migrationRole, cronHash: e.cronHash };
 }
 

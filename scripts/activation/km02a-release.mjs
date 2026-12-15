@@ -66,6 +66,7 @@ export async function release(client, manifest, commit, evidence) {
         migrationsFolder: "drizzle/migrations",
       });
     }
+    if (!done) await tx.unsafe(read("scripts/activation/install-direct-observer.sql"));
     requireGate(await gate([]), "post-ledger");
     requireGate(!(await query(tx, "email-security-contract")).length, "acl");
     requireGate(!(await query(tx, "email-rpc")).length, "post-rpc");
@@ -138,6 +139,7 @@ async function prod() {
   requireGate(st.uid === 0 && !(st.mode & 0o022), "approval");
   const manifestBytes = readFileSync(path);
   const m = JSON.parse(manifestBytes);
+  requireGate(!m.scheduler, "direct-only");
   const evidence = approvedInventory(manifestBytes);
   requireGate(
     m.role === "Prod" && m.host === hostname() && m.reviewed === true && m.soleExecutor === true,
