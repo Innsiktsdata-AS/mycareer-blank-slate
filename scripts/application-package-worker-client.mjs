@@ -4,6 +4,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 const base = new URL(process.env.APPLICATION_PACKAGE_APP_URL ?? "https://karrierenmin.no");
 if (base.protocol !== "https:" || base.username || base.password)
   throw new Error("https_application_url_required");
+if (base.hostname !== "127.0.0.1" && base.hostname !== "localhost") {
+  if (process.env.KM_ROLE !== "Prod" || readFileSync("/run/secrets/km_role", "utf8").trim() !== "Prod")
+    throw new Error("prod_executor_required");
+}
 const secret = readFileSync(process.env.APPLICATION_PACKAGE_WORKER_SECRET_FILE, "utf8").trim();
 if (!secret) throw new Error("worker_secret_required");
 const mode = process.argv[2];

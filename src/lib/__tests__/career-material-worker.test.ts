@@ -2,6 +2,7 @@
  * Bakgrunnsarbeideren: single-flight, begrenset arbeid, kretsbryter (pause
  * med én prøve per kjøring), stopp ved 429 og trygg vedleggsbehandling.
  */
+import { tick } from "../../../scripts/activation/career-tick.mjs";
 import { describe, expect, it, vi } from "vitest";
 import { runCareerMaterialWorker } from "@/lib/career-material/worker.server";
 import type { ProcessResult } from "@/lib/career-material/store.server";
@@ -261,14 +262,12 @@ describe("runCareerMaterialWorker", () => {
   it("429 stopper kjøringen; resten venter til neste kjøring", async () => {
     const due = [1, 2, 3].map((i) => ({ intake_id: `i${i}`, user_id: "u" }));
     const { admin, calls } = fakeAdmin({ due });
-    const processIntake = vi.fn(
-      async (): Promise<ProcessResult> => ({
-        status: "failed",
-        errorCode: "rate_limited",
-        retryable: true,
-        pause: "rate_limited",
-      }),
-    );
+    const processIntake = vi.fn(async (): Promise<ProcessResult> => ({
+      status: "failed",
+      errorCode: "rate_limited",
+      retryable: true,
+      pause: "rate_limited",
+    }));
     const s = await runCareerMaterialWorker({
       admin,
       resendApiKey: "re",
@@ -283,14 +282,12 @@ describe("runCareerMaterialWorker", () => {
   it("avvisning fra analysetjenesten setter varig pause", async () => {
     const due = [1, 2].map((i) => ({ intake_id: `i${i}`, user_id: "u" }));
     const { admin, calls } = fakeAdmin({ due });
-    const processIntake = vi.fn(
-      async (): Promise<ProcessResult> => ({
-        status: "failed",
-        errorCode: "provider_blocked",
-        retryable: true,
-        pause: "provider_blocked",
-      }),
-    );
+    const processIntake = vi.fn(async (): Promise<ProcessResult> => ({
+      status: "failed",
+      errorCode: "provider_blocked",
+      retryable: true,
+      pause: "provider_blocked",
+    }));
     await runCareerMaterialWorker({ admin, resendApiKey: "re", storage: storage(), processIntake });
     expect(processIntake).toHaveBeenCalledTimes(1);
     expect(release(calls)).toMatchObject({
@@ -299,17 +296,69 @@ describe("runCareerMaterialWorker", () => {
     });
   });
 
+  it("lar planlagte kall prøve én gang under pause og gjenoppta normal drift", async () => {
+    const due = [1, 2, 3].map((i) => ({ intake_id: String(i), user_id: "u" }));
+    let paused: string | null = null;
+    for (const [fixed, count] of [
+      [false, 1],
+      [false, 1],
+      [true, 1],
+      [true, 3],
+    ] as const) {
+      const { admin, calls } = fakeAdmin({ due, paused });
+      const processIntake = vi.fn(async (): Promise<ProcessResult> =>
+        fixed
+          ? { status: "completed", created: 2, reused: 0, superseded: 0 }
+          : {
+              status: "failed",
+              errorCode: "missing_api_key",
+              retryable: true,
+              pause: "configuration",
+            },
+      );
+      const send = vi.fn(async () => {
+        const summary = await runCareerMaterialWorker({
+          admin,
+          resendApiKey: "re",
+          storage: storage(),
+          processIntake,
+        });
+        paused = summary.pausedNow;
+        return Response.json({ ok: true, summary });
+      });
+      const attempt = tick(
+        {
+          visible: true,
+          definitions: 1,
+          expected: 1,
+          overlaps: 0,
+          legacy: 0,
+          busy: false,
+          paused: paused !== null,
+          recent: false,
+          observed_ms: String(Date.now()),
+        },
+        () => "test",
+        send,
+      );
+      if (fixed) await attempt;
+      else await expect(attempt).rejects.toThrow("blocked");
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(processIntake).toHaveBeenCalledTimes(count);
+      expect(paused).toBe(fixed ? null : "configuration");
+      if (fixed && count === 1) expect(release(calls)).toMatchObject({ p_clear_pause: true });
+    }
+  });
+
   it("under pause prøves høyst ett inntak, og suksess opphever pausen", async () => {
     const due = [1, 2, 3].map((i) => ({ intake_id: `i${i}`, user_id: "u" }));
     const { admin, calls } = fakeAdmin({ due, paused: "configuration" });
-    const processIntake = vi.fn(
-      async (): Promise<ProcessResult> => ({
-        status: "completed",
-        created: 2,
-        reused: 0,
-        superseded: 0,
-      }),
-    );
+    const processIntake = vi.fn(async (): Promise<ProcessResult> => ({
+      status: "completed",
+      created: 2,
+      reused: 0,
+      superseded: 0,
+    }));
     const s = await runCareerMaterialWorker({
       admin,
       resendApiKey: "re",

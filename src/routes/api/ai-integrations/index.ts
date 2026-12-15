@@ -34,6 +34,7 @@ async function readForwardingAddress(
     .from("email_job_sources")
     .select("inbound_alias_token")
     .eq("intake_mode", "forwarding")
+    .eq("is_active", true)
     .not("inbound_alias_token", "is", null)
     .limit(1)
     .maybeSingle();

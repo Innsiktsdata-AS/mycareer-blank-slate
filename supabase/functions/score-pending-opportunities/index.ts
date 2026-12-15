@@ -4,6 +4,7 @@
 // evidence reference. Every committed replacement is written atomically with
 // its previous value through record_job_match_evaluation().
 
+import { selectedRows, validateInput, type Validated } from "./intake.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import {
   type AiEvaluation,
@@ -44,19 +45,8 @@ const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY") ?? "";
 const AI_MODEL = Deno.env.get("SCORE_PENDING_AI_MODEL") ??
   "google/gemini-2.5-flash";
 
-const ALLOWED_SOURCES = new Set([
-  "nav",
-  "careerjet",
-  "linkedin",
-  "finn",
-  "all",
-]);
-const ALLOWED_MODES = new Set(["pending", "stale", "rescore"]);
 const DESC_MAX_LEN = 6000;
 const EVIDENCE_LIMIT = 80;
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -69,87 +59,6 @@ function json(body: unknown, status = 200): Response {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
-}
-
-type Validated = {
-  source: "nav" | "careerjet" | "linkedin" | "finn" | "all";
-  mode: "pending" | "stale" | "rescore";
-  limit: number;
-  dry_run: boolean;
-  user_opportunity_ids: string[];
-  listing_status_ids: string[];
-  job_lead_ids: string[];
-};
-
-function validateIds(raw: unknown): string[] | null {
-  if (raw === undefined || raw === null) return [];
-  if (!Array.isArray(raw) || raw.length > 20) return null;
-  const result = raw.filter((value): value is string =>
-    typeof value === "string"
-  );
-  if (
-    result.length !== raw.length || result.some((value) => !UUID_RE.test(value))
-  ) return null;
-  return [...new Set(result)];
-}
-
-function validateInput(
-  raw: unknown,
-): { ok: true; value: Validated } | { ok: false; field: string } {
-  const obj = raw && typeof raw === "object"
-    ? raw as Record<string, unknown>
-    : {};
-  const source = typeof obj.source === "string"
-    ? obj.source.trim().toLowerCase()
-    : "all";
-  const mode = typeof obj.mode === "string"
-    ? obj.mode.trim().toLowerCase()
-    : "stale";
-  if (!ALLOWED_SOURCES.has(source)) return { ok: false, field: "source" };
-  if (!ALLOWED_MODES.has(mode)) return { ok: false, field: "mode" };
-
-  let limit = 20;
-  if (obj.limit !== undefined && obj.limit !== null) {
-    if (
-      typeof obj.limit !== "number" || !Number.isInteger(obj.limit) ||
-      obj.limit < 1 || obj.limit > 20
-    ) {
-      return { ok: false, field: "limit" };
-    }
-    limit = obj.limit;
-  }
-  if (obj.dry_run !== undefined && typeof obj.dry_run !== "boolean") {
-    return { ok: false, field: "dry_run" };
-  }
-  const userOpportunityIds = validateIds(obj.user_opportunity_ids);
-  const listingStatusIds = validateIds(obj.listing_status_ids);
-  const jobLeadIds = validateIds(obj.job_lead_ids);
-  if (userOpportunityIds === null) {
-    return { ok: false, field: "user_opportunity_ids" };
-  }
-  if (listingStatusIds === null) {
-    return { ok: false, field: "listing_status_ids" };
-  }
-  if (jobLeadIds === null) {
-    return { ok: false, field: "job_lead_ids" };
-  }
-  if (
-    userOpportunityIds.length + listingStatusIds.length + jobLeadIds.length > 20
-  ) {
-    return { ok: false, field: "ids" };
-  }
-  return {
-    ok: true,
-    value: {
-      source: source as Validated["source"],
-      mode: mode as Validated["mode"],
-      limit,
-      dry_run: obj.dry_run === true,
-      user_opportunity_ids: userOpportunityIds,
-      listing_status_ids: listingStatusIds,
-      job_lead_ids: jobLeadIds,
-    },
-  };
 }
 
 function cleanText(raw: unknown, max = 1000): string {
@@ -178,52 +87,6 @@ function asObject(value: unknown): Record<string, any> {
     : {};
 }
 
-function relation(value: unknown): any {
-  return Array.isArray(value) ? value[0] ?? null : value ?? null;
-}
-
-function navDescription(raw: unknown): string | null {
-  const payload = asObject(raw);
-  const detail = asObject(payload.nav_detail);
-  const candidates = [
-    asObject(detail.ad_content).description,
-    asObject(detail.json).description,
-    detail.description,
-  ];
-  return candidates.find((value) =>
-    typeof value === "string" && value.trim()
-  ) ?? null;
-}
-
-function careerjetDescription(raw: unknown): string | null {
-  const payload = asObject(raw);
-  const candidates = [
-    payload.description,
-    asObject(payload.job).description,
-    asObject(payload.result).description,
-    asObject(payload.raw_data).description,
-  ];
-  return candidates.find((value) =>
-    typeof value === "string" && value.trim()
-  ) ?? null;
-}
-
-type SourcePosting = {
-  id: string;
-  source: string;
-  listing_id: string | null;
-  posting_status: string;
-  identity_role: string | null;
-  identity_superseded_by_source_posting_id: string | null;
-  title: string | null;
-  company: string | null;
-  location: string | null;
-  description_excerpt: string | null;
-  raw_payload: unknown;
-  work_extent: string | null;
-  engagement_type: string | null;
-};
-
 type Candidate = {
   row_kind: "canonical" | "legacy" | "job_leads";
   row_id: string;
@@ -232,8 +95,7 @@ type Candidate = {
   canonical_opportunity_id: string | null;
   listing_id: string | null;
   source:
-    | "nav"
-    | "careerjet"
+    | "other"
     | "linkedin"
     | "finn"
     | "manual_url"
@@ -257,55 +119,11 @@ function candidateIntent(
     : "system_discovered";
 }
 
-function sourcePostingVisible(posting: SourcePosting): boolean {
-  return posting.source !== "careerjet" ||
-    (posting.identity_role !== "superseded" &&
-      !posting.identity_superseded_by_source_posting_id);
-}
-
 function modeMatches(row: any, mode: Validated["mode"]): boolean {
   if (mode === "rescore") return true;
   if (mode === "pending") return !row.ai_scored_at;
   return !row.match_score_version ||
     row.match_score_version !== MATCH_SCORE_VERSION;
-}
-
-async function legacyCareerjetDescription(
-  admin: any,
-  posting: SourcePosting | null,
-  title: string | null,
-  company: string | null,
-  location: string | null,
-): Promise<string | null> {
-  if (posting?.listing_id) {
-    const { data } = await admin
-      .from("job_listings")
-      .select("description")
-      .eq("id", posting.listing_id)
-      .maybeSingle();
-    if (typeof data?.description === "string" && data.description.trim()) {
-      return data.description;
-    }
-  }
-  if (!title || !company) return null;
-  let query = admin
-    .from("job_listings")
-    .select("description, location, updated_at")
-    .eq("source", "careerjet")
-    .eq("title", title)
-    .eq("employer", company)
-    .not("description", "is", null)
-    .order("updated_at", { ascending: false, nullsFirst: false })
-    .limit(8);
-  const { data } = await query;
-  const rows = Array.isArray(data) ? data : [];
-  const exact = rows.find((row: any) =>
-    location && row.location === location && row.description
-  );
-  const best = exact ?? rows
-    .filter((row: any) => typeof row.description === "string")
-    .sort((a: any, b: any) => b.description.length - a.description.length)[0];
-  return typeof best?.description === "string" ? best.description : null;
 }
 
 function currentResult(row: any): Record<string, unknown> {
@@ -329,248 +147,9 @@ async function loadCandidates(
   input: Validated,
 ): Promise<Candidate[]> {
   const candidates: Candidate[] = [];
-  const now = Date.now();
-  const targeted =
-    input.user_opportunity_ids.length + input.listing_status_ids.length +
-        input.job_lead_ids.length > 0;
-
-  // Canonical branch: NAV/Careerjet via canonical_opportunities.
-  if (
-    input.source !== "linkedin" && input.source !== "finn" &&
-    (!targeted || input.user_opportunity_ids.length > 0)
-  ) {
-    let canonicalQuery = admin
-      .from("user_opportunities")
-      .select(
-        "id, canonical_opportunity_id, legacy_listing_id, legacy_listing_status_id, card_title, card_company, card_location, card_source, status, ai_score, ai_scored_at, ai_reasoning, ai_match_highlights, ai_concerns, screening_status, screening_reasons, requirement_summary, match_score_version, match_scored_model, canonical_opportunities!inner(id, live_until)",
-      )
-      .eq("user_id", userId)
-      .in("status", ["new", "saved"])
-      .limit(200);
-    if (input.user_opportunity_ids.length > 0) {
-      canonicalQuery = canonicalQuery.in("id", input.user_opportunity_ids);
-    }
-    const { data: canonicalRows, error: canonicalError } = await canonicalQuery;
-    if (canonicalError) {
-      throw new Error(`canonical_select_failed:${canonicalError.message}`);
-    }
-
-    const filteredRows = (canonicalRows ?? []).filter((row: any) =>
-      modeMatches(row, input.mode)
-    );
-    const canonicalIds = [
-      ...new Set(filteredRows.map((row: any) => row.canonical_opportunity_id)),
-    ];
-    const linksByCanonical = new Map<
-      string,
-      Array<{ link_role: string; posting: SourcePosting }>
-    >();
-    if (canonicalIds.length > 0) {
-      const { data: links, error: linksError } = await admin
-        .from("opportunity_source_links")
-        .select(
-          "canonical_opportunity_id, link_role, source_postings!inner(id, source, listing_id, posting_status, identity_role, identity_superseded_by_source_posting_id, title, company, location, description_excerpt, raw_payload, work_extent, engagement_type)",
-        )
-        .in("canonical_opportunity_id", canonicalIds);
-      if (linksError) {
-        throw new Error(`source_select_failed:${linksError.message}`);
-      }
-      for (const link of links ?? []) {
-        const posting = relation((link as any).source_postings) as
-          | SourcePosting
-          | null;
-        if (!posting || !sourcePostingVisible(posting)) continue;
-        const list =
-          linksByCanonical.get((link as any).canonical_opportunity_id) ?? [];
-        list.push({
-          link_role: String((link as any).link_role ?? "variant"),
-          posting,
-        });
-        linksByCanonical.set((link as any).canonical_opportunity_id, list);
-      }
-    }
-
-    for (const row of filteredRows) {
-      if (candidates.length >= input.limit) break;
-      const links =
-        linksByCanonical.get((row as any).canonical_opportunity_id) ?? [];
-      const sourceLinks = input.source === "all"
-        ? links
-        : links.filter((item) => item.posting.source === input.source);
-      if (sourceLinks.length === 0) continue;
-      const canonical = relation((row as any).canonical_opportunities);
-      const liveUntil = canonical?.live_until
-        ? new Date(canonical.live_until).getTime()
-        : 0;
-      const hasActive = sourceLinks.some((item) =>
-        item.posting.posting_status === "active"
-      );
-      if (!hasActive && !(liveUntil > now)) continue;
-
-      const preferredSource = (row as any).card_source;
-      const ranked = [...sourceLinks].sort((a, b) => {
-        const aRaw = a.posting.source === "nav"
-          ? navDescription(a.posting.raw_payload)
-          : careerjetDescription(a.posting.raw_payload);
-        const bRaw = b.posting.source === "nav"
-          ? navDescription(b.posting.raw_payload)
-          : careerjetDescription(b.posting.raw_payload);
-        const aRank = (a.posting.posting_status === "active" ? 1000000 : 0) +
-          (a.posting.source === preferredSource ? 100000 : 0) +
-          (a.link_role === "primary" ? 1000 : 0) +
-          (aRaw?.length ?? a.posting.description_excerpt?.length ?? 0);
-        const bRank = (b.posting.posting_status === "active" ? 1000000 : 0) +
-          (b.posting.source === preferredSource ? 100000 : 0) +
-          (b.link_role === "primary" ? 1000 : 0) +
-          (bRaw?.length ?? b.posting.description_excerpt?.length ?? 0);
-        return bRank - aRank;
-      });
-      const selected = ranked[0]?.posting ?? null;
-      const source =
-        (selected?.source === "nav" ? "nav" : "careerjet") as Candidate[
-          "source"
-        ];
-      let descriptionRaw = source === "nav"
-        ? navDescription(selected?.raw_payload)
-        : careerjetDescription(selected?.raw_payload);
-      let descriptionComplete = !!descriptionRaw;
-      if (!descriptionRaw && source === "careerjet") {
-        descriptionRaw = await legacyCareerjetDescription(
-          admin,
-          selected,
-          (row as any).card_title,
-          (row as any).card_company,
-          (row as any).card_location,
-        );
-        descriptionComplete = !!descriptionRaw;
-      }
-      if (!descriptionRaw && selected?.description_excerpt) {
-        descriptionRaw = selected.description_excerpt;
-        descriptionComplete = false;
-      }
-      candidates.push({
-        row_kind: "canonical",
-        row_id: (row as any).id,
-        user_opportunity_id: (row as any).id,
-        listing_status_id: (row as any).legacy_listing_status_id ?? null,
-        canonical_opportunity_id: (row as any).canonical_opportunity_id,
-        listing_id: (row as any).legacy_listing_id ?? selected?.listing_id ??
-          null,
-        source,
-        title: (row as any).card_title ?? selected?.title ?? null,
-        company: (row as any).card_company ?? selected?.company ?? null,
-        location: (row as any).card_location ?? selected?.location ?? null,
-        work_type: null,
-        work_extent: selected?.work_extent ?? null,
-        engagement_type: selected?.engagement_type ?? null,
-        description: cleanText(descriptionRaw, DESC_MAX_LEN),
-        description_complete: descriptionComplete,
-        current: currentResult(row),
-      });
-    }
-  }
-
-  // Legacy branch: direct Careerjet listings.
-  if (
-    input.source !== "nav" && input.source !== "linkedin" &&
-    input.source !== "finn" &&
-    candidates.length < input.limit &&
-    (!targeted || input.listing_status_ids.length > 0)
-  ) {
-    const representedStatusIds = new Set<string>();
-    const { data: represented } = await admin
-      .from("user_opportunities")
-      .select("legacy_listing_status_id")
-      .eq("user_id", userId)
-      .not("legacy_listing_status_id", "is", null);
-    for (const row of represented ?? []) {
-      if ((row as any).legacy_listing_status_id) {
-        representedStatusIds.add((row as any).legacy_listing_status_id);
-      }
-    }
-
-    let legacyQuery = admin
-      .from("user_job_listing_status")
-      .select(
-        "id, listing_id, status, ai_score, ai_scored_at, ai_reasoning, ai_match_highlights, ai_concerns, screening_status, screening_reasons, requirement_summary, match_score_version, match_scored_model, job_listings!inner(id, source, title, employer, location, description, is_expired, expires_at)",
-      )
-      .eq("user_id", userId)
-      .in("status", ["new", "saved"])
-      .eq("job_listings.source", "careerjet")
-      .limit(200);
-    if (input.listing_status_ids.length > 0) {
-      legacyQuery = legacyQuery.in("id", input.listing_status_ids);
-    }
-    const { data: legacyRows, error: legacyError } = await legacyQuery;
-    if (legacyError) {
-      throw new Error(`legacy_select_failed:${legacyError.message}`);
-    }
-    for (const row of legacyRows ?? []) {
-      if (candidates.length >= input.limit) break;
-      if (
-        representedStatusIds.has((row as any).id) ||
-        !modeMatches(row, input.mode)
-      ) continue;
-      const listing = relation((row as any).job_listings);
-      if (!listing || listing.is_expired === true) continue;
-      if (listing.expires_at && new Date(listing.expires_at).getTime() <= now) {
-        continue;
-      }
-      const description = cleanText(listing.description, DESC_MAX_LEN);
-      candidates.push({
-        row_kind: "legacy",
-        row_id: (row as any).id,
-        user_opportunity_id: null,
-        listing_status_id: (row as any).id,
-        canonical_opportunity_id: null,
-        listing_id: (row as any).listing_id,
-        source: "careerjet",
-        title: listing.title ?? null,
-        company: listing.employer ?? null,
-        location: listing.location ?? null,
-        work_type: null,
-        work_extent: null,
-        engagement_type: null,
-        description,
-        description_complete: !!description,
-        current: currentResult(row),
-      });
-    }
-  }
-
-  // Job leads branch: LinkedIn/Finn from email intake + manual imports.
-  if (
-    input.source !== "nav" && input.source !== "careerjet" &&
-    candidates.length < input.limit &&
-    (!targeted || input.job_lead_ids.length > 0)
-  ) {
-    let jobLeadQuery = admin
-      .from("job_leads")
-      .select(
-        "id, source_system, title, company, location, work_type, posted_text, raw_snippet, raw_payload, status, qualification_status, ai_score, ai_scored_at, ai_reasoning, ai_match_highlights, ai_concerns, screening_status, screening_reasons, requirement_summary, match_score_version, match_scored_model",
-      )
-      .eq("user_id", userId);
-    if (input.job_lead_ids.length > 0) {
-      // Målrettet re-evaluering: eksplisitte id-er velges uten status-/
-      // qualification-filtre, slik at både nye rader og feilklassifiserte
-      // duplikater (f.eks. status 'avvist') kan scores på nytt.
-      jobLeadQuery = jobLeadQuery.in("id", input.job_lead_ids).limit(20);
-    } else {
-      jobLeadQuery = jobLeadQuery
-        .in("status", ["ny"])
-        .or("qualification_status.is.null,qualification_status.neq.rejected")
-        .limit(200);
-      if (input.source !== "all") {
-        jobLeadQuery = jobLeadQuery.eq("source_system", input.source);
-      }
-    }
-    const { data: jobLeadRows, error: jobLeadError } = await jobLeadQuery;
-    if (jobLeadError) {
-      throw new Error(`job_leads_select_failed:${jobLeadError.message}`);
-    }
-    for (const row of jobLeadRows ?? []) {
-      if (candidates.length >= input.limit) break;
-      if (!modeMatches(row, input.mode)) continue;
+  {
+    const jobLeadRows = await selectedRows(admin, userId, input, modeMatches);
+    for (const row of jobLeadRows) {
       // Annonseteksten kan ligge tre steder. posted_text er kun en kort
       // etikett (maks ~300 tegn) og kan aldri alene regnes som full tekst.
       const descriptionRaw = jobLeadDescription(row);

@@ -16,7 +16,7 @@ vi.stubEnv("RESEND_WEBHOOK_SECRET", SECRET);
 vi.stubEnv("RESEND_API_KEY", "re_test");
 
 const state = {
-  intakeMode: "career_material" as "career_material" | "forwarding",
+  intakeMode: "career_material" as "career_material" | "forwarding" | "mailbox",
   claimStatus: "claimed" as "claimed" | "duplicate",
   finalizes: [] as Array<{ outcome: string; reason: string | null }>,
   creates: [] as Array<Record<string, unknown>>,
@@ -170,6 +170,14 @@ beforeEach(() => {
 });
 
 describe("Resend-mottak: ruting av karrieremateriale", () => {
+  it("avviser en eldre postbokskilde før import", async () => {
+    state.intakeMode = "mailbox";
+    const res = await POST({ request: request() });
+    expect(res.status).toBe(403);
+    expect(ingestSpy).not.toHaveBeenCalled();
+    expect(state.creates).toHaveLength(0);
+  });
+
   it("karrierealias lagrer originalen og lager aldri jobb-lead", async () => {
     const res = await POST({ request: request() });
     expect(res.status).toBe(200);

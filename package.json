@@ -9,7 +9,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "vitest run --exclude 'tests/application-package/**' --exclude 'tests/browser/**'",
+    "test": "node --test scripts/activation/migration-gate.test.mjs && vitest run --exclude scripts/activation/migration-gate.test.mjs --exclude 'tests/application-package/**' --exclude 'tests/browser/**'",
     "format": "prettier --write .",
     "build:skill": "node scripts/build-skill.mjs",
     "typecheck": "tsc --noEmit",

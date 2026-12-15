@@ -117,7 +117,7 @@ export const importManualJobLead = createServerFn({ method: "POST" })
       console.error("extract-job-ad failed", extractRes.status, detail);
       throw new Error(
         jobUrl
-          ? "Kunne ikke hente eller lese annonsen fra URL-en"
+          ? "Kunne ikke hente annonsen. Lim inn teksten eller last opp en PDF."
           : "Kunne ikke tolke annonseteksten",
       );
     }

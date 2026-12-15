@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { verify, sha256, gitBlob } from './migration-gate.mjs';
+const h=sha256(Buffer.from('select 1;'));
+const h2=sha256(Buffer.from('select 2;'));
+function input(){return {baseline:{drizzle:[{tag:'0000_base',when:100,hash:h}],supabase_versions:['123'],legacy_files:[{path:'supabase/migrations/123_old.sql',blob:'old'}]},journal:[{idx:0,tag:'0000_base',when:100}],repoDrizzle:{'0000_base':h},repoLegacy:[{path:'supabase/migrations/123_old.sql',blob:'old'}],live:{drizzle:[{created_at:100,hash:h}],supabase_versions:['123']},pending:[]};}
+const fail=(mutate,code)=>{const x=input();mutate(x);const r=verify(x);assert.equal(r.ok,false);assert.ok(r.errors.includes(code),JSON.stringify(r));};
+test('exact baseline',()=>assert.equal(verify(input()).ok,true));
+test('tampered applied SQL',()=>fail(x=>x.repoDrizzle['0000_base']=h2,'immutable_drizzle_baseline_changed'));
+test('tampered live hash',()=>fail(x=>x.live.drizzle[0].hash=h2,'live_drizzle_not_exact_prefix'));
+test('missing live baseline',()=>fail(x=>x.live.drizzle=[],'live_baseline_missing'));
+test('unknown live migration',()=>fail(x=>x.live.drizzle.push({created_at:200,hash:h2}),'live_drizzle_not_exact_prefix'));
+test('duplicate ledger row',()=>fail(x=>x.live.drizzle.push({...x.live.drizzle[0]}),'duplicate_live_drizzle_timestamp'));
+test('historical migration file changed',()=>fail(x=>x.repoLegacy[0].blob='new','historical_repo_files_changed'));
+test('historical ledger changed',()=>fail(x=>x.live.supabase_versions.push('456'),'historical_live_ledger_changed'));
+test('unjournaled SQL',()=>fail(x=>x.repoDrizzle['0001_extra']=h2,'unjournaled_or_missing_sql'));
+test('explicit pending then postflight',()=>{const x=input();x.journal.push({idx:1,tag:'0001_new',when:200});x.repoDrizzle['0001_new']=h2;assert.equal(verify(x).ok,false);x.pending=['0001_new'];assert.equal(verify(x).ok,true);x.live.drizzle.push({created_at:200,hash:h2});x.pending=[];assert.equal(verify(x).ok,true);});
+test('invalid journal sequence',()=>fail(x=>x.journal[0].idx=1,'invalid_journal_order'));
+test('missing file',()=>fail(x=>delete x.repoDrizzle['0000_base'],'missing_or_invalid_sql_hash'));
+test('hash known vectors',()=>{assert.equal(sha256(Buffer.from('abc')),'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');assert.equal(gitBlob(Buffer.from('test\n')),'9daeafb9864cf43055ae93beb0afd6c7d144bfa4');});

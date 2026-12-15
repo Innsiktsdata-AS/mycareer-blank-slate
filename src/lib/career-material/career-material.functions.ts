@@ -425,6 +425,7 @@ export const getCareerNotesAddress = createServerFn({ method: "POST" })
       .from("email_job_sources")
       .select("inbound_alias_token")
       .eq("intake_mode", "career_material")
+      .eq("is_active", true)
       .not("inbound_alias_token", "is", null)
       .limit(1)
       .maybeSingle();
