@@ -43,8 +43,11 @@ export function checkInventory(bytes, signature, pem, manifestBytes, now = Date.
     "machine",
   );
   check(
-    w.principal &&
-      p.principal &&
+    w.credentialKind === "fine-grained" &&
+      p.credentialKind === "deploy-key" &&
+      /^[a-f0-9]{64}$/.test(w.principal) &&
+      /^[a-f0-9]{64}$/.test(p.principal) &&
+      [w, p].every((x) => Number.isSafeInteger(x.grantExpiresAt) && x.grantExpiresAt > now) &&
       w.principal !== p.principal &&
       w.github === "write" &&
       p.github === "read" &&

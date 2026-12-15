@@ -14,7 +14,7 @@ const run = (cmd, ...args) =>
 try {
   const role = process.argv[2];
   if (!["Worker", "Prod"].includes(role)) throw Error();
-  const { github, principal, env } = machineIdentity(role);
+  const { github, principal, credentialKind, grantExpiresAt, env } = machineIdentity(role);
   execFileSync("git", gitArgs(role, "verify"), { env, stdio: "ignore", timeout: 20000 });
   let readOnlyCheckout = false;
   try {
@@ -26,6 +26,8 @@ try {
   const report = {
     host: hostname(),
     principal,
+    credentialKind,
+    grantExpiresAt,
     github,
     readOnlyCheckout,
     commit: run("git", "rev-parse", "HEAD"),

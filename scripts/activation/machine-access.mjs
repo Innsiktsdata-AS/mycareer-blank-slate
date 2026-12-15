@@ -25,21 +25,74 @@ export function profileEnv(dir, home, path) {
   };
 }
 
-export function checkAccess(role, configured, actual, permissions) {
-  const wanted = { Worker: "write", Prod: "read" };
+// GitHub reports the account's repository role, not the effective grant of
+// a particular credential. Pin a separate independently reviewed grant.
+export const repositoryId = 1277320786;
+export function checkGrant(role, grant, digest, now = Date.now()) {
   check(
-    Object.hasOwn(wanted, role) &&
-      configured === actual &&
-      Number.isSafeInteger(actual) &&
-      actual > 0,
+    grant.role === role &&
+      grant.repositoryId === repositoryId &&
+      Number.isSafeInteger(grant.expiresAt) &&
+      grant.expiresAt > now &&
+      /^[0-9a-f]{64}$/.test(digest) &&
+      digest === grant.credentialSha256,
   );
-  check(permissions.pull === true && permissions.admin === false && permissions.maintain === false);
-  check(
-    role === "Worker"
-      ? permissions.push === true
-      : permissions.push === false && permissions.triage === false,
-  );
-  return { github: wanted[role], principal: sha256(String(actual)) };
+  if (role === "Prod") {
+    check(
+      grant.kind === "deploy-key" &&
+        grant.read_only === true &&
+        grant.enabled === true &&
+        Number.isSafeInteger(grant.keyId) &&
+        grant.keyId > 0,
+    );
+  } else {
+    check(
+      role === "Worker" &&
+        grant.kind === "fine-grained" &&
+        grant.repositoryCount === 1 &&
+        Number.isSafeInteger(grant.accountId) &&
+        grant.accountId > 0 &&
+        grant.permissions?.contents === "write" &&
+        Object.entries(grant.permissions).every(
+          ([k, v]) =>
+            k === "contents" ||
+            (k === "metadata" && v === "read") ||
+            (k === "pull_requests" && v === "write"),
+        ),
+    );
+  }
+  return {
+    github: role === "Prod" ? "read" : "write",
+    credentialKind: grant.kind,
+    principal: sha256(grant.kind + ":" + digest),
+    grantExpiresAt: grant.expiresAt,
+  };
+}
+
+function pinnedGrant(role) {
+  const dir = "/etc/karrierenmin";
+  const path = join(dir, "git-" + role.toLowerCase() + ".json");
+  for (const file of [dir, path]) {
+    const st = lstatSync(file);
+    check((file === dir ? st.isDirectory() : st.isFile()) && st.uid === 0 && !(st.mode & 0o022));
+  }
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+export function sshCommand(base) {
+  check(/^\/[a-zA-Z0-9_./-]+$/.test(base));
+  return [
+    "/usr/bin/ssh",
+    "-F /dev/null",
+    "-o BatchMode=yes",
+    "-o IdentitiesOnly=yes",
+    "-o IdentityAgent=none",
+    "-o ForwardAgent=no",
+    "-o StrictHostKeyChecking=yes",
+    "-o GlobalKnownHostsFile=/dev/null",
+    "-o UserKnownHostsFile=" + base + "/known_hosts",
+    "-i " + base + "/deploy_ed25519",
+  ].join(" ");
 }
 
 export function machineIdentity(role) {
@@ -50,38 +103,55 @@ export function machineIdentity(role) {
     const st = lstatSync(path);
     check(st.isDirectory() && st.uid === process.getuid() && !(st.mode & 0o077));
   }
-  const setting = (name) => {
+  const privatePath = (name) => {
     const path = join(base, name);
     const st = lstatSync(path);
     check(st.isFile() && st.uid === process.getuid() && !(st.mode & 0o077));
-    return readFileSync(path, "utf8").trim();
+    return path;
   };
-  check(setting("role") === role);
-  const id = Number(setting("github-id"));
+  check(readFileSync(privatePath("role"), "utf8").trim() === role);
+  const grant = pinnedGrant(role);
   const env = profileEnv(dir, homedir(), process.env.PATH);
-  const api = (endpoint) =>
-    JSON.parse(
-      execFileSync("gh", ["api", "--hostname", "github.com", endpoint], {
-        env,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-        timeout: 15000,
-      }),
-    );
-  return { ...checkAccess(role, id, api("user").id, api("repos/" + repo).permissions), env };
+  const run = (cmd, args) =>
+    execFileSync(cmd, args, {
+      env,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+      timeout: 15000,
+    }).trim();
+  if (role === "Prod") {
+    const key = privatePath("gh-prod/deploy_ed25519");
+    privatePath("gh-prod/known_hosts");
+    const pub = run("/usr/bin/ssh-keygen", ["-y", "-P", "", "-f", key]).split(/\s+/);
+    check(pub[0] === "ssh-ed25519" && pub[1]);
+    env.GIT_SSH_COMMAND = sshCommand(dir);
+    return { ...checkGrant(role, grant, sha256(pub.slice(0, 2).join(" "))), env };
+  }
+  const token = readFileSync(privatePath("gh-worker/token"), "utf8").trim();
+  check(/^github_pat_[a-zA-Z0-9_]+$/.test(token));
+  const identity = checkGrant(role, grant, sha256(token));
+  env.GH_TOKEN = token;
+  const api = (endpoint) => JSON.parse(run("gh", ["api", "--hostname", "github.com", endpoint]));
+  check(api("user").id === grant.accountId && api("repos/" + repo).id === repositoryId);
+  return { ...identity, env };
 }
 
 export function gitArgs(role, action, branch) {
   const args = [
     "-c",
     "credential.helper=",
-    "-c",
-    "credential.helper=!gh auth git-credential",
+    ...(role === "Worker" ? ["-c", "credential.helper=!gh auth git-credential"] : []),
     "-c",
     "credential.interactive=false",
   ];
   if (action === "verify" && ["Worker", "Prod"].includes(role))
-    return [...args, "ls-remote", "--exit-code", remote, "HEAD"];
+    return [
+      ...args,
+      "ls-remote",
+      "--exit-code",
+      role === "Prod" ? "git@github.com:" + repo + ".git" : remote,
+      "HEAD",
+    ];
   if (action === "fetch" && role === "Worker") return [...args, "fetch", remote];
   check(action === "push" && role === "Worker" && /^codex\/[a-zA-Z0-9._/-]+$/.test(branch));
   return [...args, "push", remote, "HEAD:refs/heads/" + branch];
