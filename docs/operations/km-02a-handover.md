@@ -8,8 +8,8 @@ Prepared only. The PR creates no GitHub identity, deploy key, database account, 
 |---|---|---|
 | OS and Codex | Dedicated local development user | Separate local operator with read-only release tree |
 | GitHub | Single-repo fine-grained token | Single-repo read-only SSH deploy key |
-| Database | Disposable tests and approved metadata broker | Separate observer, worker and authorized migration identities |
-| Jobs | No secrets, scheduler or production processes | One package worker and one career scheduler |
+| Database | Disposable tests and approved metadata broker | Authorized Lovable Cloud operations on Prod |
+| Jobs | No secrets, scheduler or production processes | One package worker, administration of the sole Lovable Cloud career schedule |
 
 One human owner may administer both credentials. The access boundary is the reviewed credential and its isolated OS account. A personal admin session in Codex, a user SSH key or a writable checkout accessible to the executor defeats this boundary. Keep interactive administration outside both machine contexts. The helper does not change the owner's account or constrain programs run outside it.
 
@@ -20,9 +20,13 @@ After approval, use private directories ~/.config/karrierenmin and gh-worker or 
 - Run `node scripts/activation/machine-access.mjs Worker verify` or substitute Prod. Only Worker supports fetch and push to the current codex/ branch. Prod verifies read access against the fixed organization repository through SSH. Supply a separate immutable release checkout at the reviewed SHA. Do not repoint older personal checkouts or modify the running service trees.
 - Before signing, the reviewer runs `node scripts/activation/review-deploy-key.mjs PRIVATE_PROD_GRANT PRIVATE_PROD_REPORT` on a separate trusted machine with gh and read access to deploy key metadata. Archive the result in the signed audit bundle. A successful clone alone cannot establish read-only scope. The signed principal values identify credentials rather than human accounts.
 
-Use `node scripts/activation/read-machine.mjs Worker` and the corresponding Prod command to capture private evidence on each host. Prod checks its loaded launchd label and existing package container. Reconcile other schedulers, actual mounts, service identities and the last successful executions independently. See [release controls](km-02a-execution.md) for the independent signature and runtime checks. If a profile is missing or the check fails, stop before release.
+Use `node scripts/activation/read-machine.mjs Worker` and the corresponding Prod command to capture private evidence on each host. Use Prod --drained to check local label absence and existing package container. Reconcile other schedulers, actual mounts, service identities and the last successful executions independently. See [release controls](km-02a-execution.md) for the independent signature and runtime checks. If a profile is missing or the check fails, stop before release.
 
-## Hosted pg_cron preflight
+## Approved production arrangement · 15 December 2026
+
+Use [the managed procedure](km-02a-execution.md). Keep exactly one active five-minute career job in Lovable Cloud and zero local career schedules. Do not create an observer, load launchd or run the direct handover. The rest of this document describes an inactive alternative requiring a new decision. Its optional observer SQL is separate from the 0025 journal entry.
+
+## Optional direct observer preflight
 
 Before applying pending 0025, compare both live ledgers with the reviewed baseline. Never replay an installed version. Reapprove the SQL digest and catalog fingerprints after a change. A hosted PUBLIC SELECT on cron.job is compatible only when the observer lacks schema usage and creation, has no explicit table or column grants, owns no jobs and the only read policy restricts rows to the current username with RLS enabled. The grant on PUBLIC stays untouched. Check denial of raw reads as the observer again after any grant or extension change.
 

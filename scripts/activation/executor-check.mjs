@@ -149,3 +149,39 @@ for (const diff of [
 ])
   assert.throws(() => checkRuntime({ ...current, ...diff }, evidence), /runtime-drift/);
 console.log("PASS signed role evidence, isolation, freshness, scheduling and runtime drift");
+
+const project = "4cf3d398-92d8-4618-910c-9be52ac97cf5";
+const scheduler = "lovable-cloud";
+const cloudBytes = Buffer.from(
+  JSON.stringify({ host: valid.host, commit: valid.commit, project, scheduler }),
+);
+function verifyCloud(changes) {
+  const bytes = Buffer.from(
+    JSON.stringify({
+      ...valid,
+      cutover: undefined,
+      project,
+      scheduler,
+      manifestSha256: sha256(cloudBytes),
+      cloudCareerSchedules: 1,
+      cloudIntervalMinutes: 5,
+      backupVerified: true,
+      rollbackReady: true,
+      ...changes,
+    }),
+  );
+  return checkInventory(bytes, sign(null, bytes, privateKey), key, cloudBytes);
+}
+assert.equal(verifyCloud({}).expires, valid.prod.observedAt + 60000);
+for (const change of [
+  { cloudCareerSchedules: 0 },
+  { cloudCareerSchedules: 2 },
+  { cloudIntervalMinutes: 10 },
+  { project: "other" },
+  { backupVerified: false },
+  { rollbackReady: false },
+  { prod: { ...valid.prod, careerSchedules: 1 } },
+  { cutover: valid.cutover },
+])
+  assert.throws(() => verifyCloud(change));
+console.log("PASS signed managed schedule, project binding, backup and rollback");

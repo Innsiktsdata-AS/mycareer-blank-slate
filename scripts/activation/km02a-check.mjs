@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import postgres from "postgres";
 import { fingerprint, release, tag, recordReceipt, exportReceipt } from "./km02a-release.mjs";
+import { cloudStatement } from "./lovable-release.mjs";
 import { sha256 } from "./migration-gate.mjs";
 
 const run = (cmd, ...args) =>
@@ -106,6 +107,7 @@ try {
   await assert.rejects(
     sql.begin(async (tx) => {
       await tx.unsafe(migration);
+      await tx.unsafe(read("scripts/activation/install-direct-observer.sql"));
       after = await fingerprint(tx);
       throw Error("dry rollback");
     }),
@@ -121,6 +123,45 @@ try {
     release(sql, m, commit, { ...evidence, cronHash: (await runtime()).cron_hash }),
     /runtime-drift/,
   );
+  // Exercise the hosted statement on the same private cluster and roll it back.
+  let cloudAfter;
+  await assert.rejects(
+    sql.begin(async (tx) => {
+      await tx.unsafe(migration);
+      cloudAfter = await fingerprint(tx);
+      throw Error("cloud-rehearsal");
+    }),
+    /cloud-rehearsal/,
+  );
+  const cloud = {
+    ...m,
+    project: "4cf3d398-92d8-4618-910c-9be52ac97cf5",
+    scheduler: "lovable-cloud",
+    after: cloudAfter,
+  };
+  const ce = { ...evidence, cronHash: (await runtime()).cron_hash };
+  const hosted = (manifest = cloud) => cloudStatement(manifest, ce, Date.now() + 60000);
+  await assert.rejects(sql.unsafe(cloudStatement(cloud, ce, 1)), /expired/);
+  await sql`update public.career_material_worker_state set last_run_at=null`;
+  await assert.rejects(sql.unsafe(hosted()), /runtime, worker/);
+  await sql`update public.career_material_worker_state set last_run_at=now()`;
+  await assert.rejects(
+    sql.unsafe(hosted({ ...cloud, after: "f".repeat(64) })),
+    /postflight failed/,
+  );
+  await assert.rejects(
+    sql.begin(async (tx) => {
+      await tx.unsafe(hosted());
+      await tx.unsafe(hosted());
+      assert.equal((await tx`select count(*)::int n from drizzle.km_release_receipts`)[0].n, 1);
+      assert.equal((await tx`select count(*)::int n from drizzle.__drizzle_migrations`)[0].n, 26);
+      assert.equal((await tx`select count(*)::int n from cron.job where active`)[0].n, 1);
+      throw Error("cloud-revert");
+    }),
+    /cloud-revert/,
+  );
+  await sql`update public.career_material_worker_state set last_run_at=now()-interval '6 minutes'`;
+  console.log("PASS hosted rollback, expiry, stale worker, replay and unchanged cloud cron");
   await sql`update cron.job set active=false`;
   const drained = await cutover();
   assert.equal(drained.expected, 1);
