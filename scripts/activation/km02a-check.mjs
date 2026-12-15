@@ -78,6 +78,29 @@ try {
   await sql`insert into drizzle.__drizzle_migrations ${sql(baseline.drizzle.map((x) => ({ hash: x.hash, created_at: x.when })))}`;
   await sql`insert into supabase_migrations.schema_migrations ${sql(baseline.supabase_versions.map((version) => ({ version })))}`;
   assert.equal((await sql.unsafe(acl)).length, 52);
+  await sql.unsafe(
+    "create schema cron; create table cron.job(jobid int, active boolean,schedule text, username text,database text,command text)",
+  );
+  await sql.unsafe(
+    "create table public.career_material_worker_state(id smallint PRIMARY KEY,lease_owner text,lease_expires_at timestamptz,paused_reason text,last_run_at timestamptz)",
+  );
+  await sql.unsafe(`
+    create role km_career_observer login;
+    alter table cron.job enable row level security;
+    alter table public.career_material_worker_state enable row level security;
+    create policy own_jobs on cron.job using (username=current_user);
+    create policy admin_only on public.career_material_worker_state using(false);
+  `);
+  const cutover = () =>
+    sql.begin("read only", async (tx) => {
+      await tx.unsafe("set local row_security=off");
+      return (await tx.unsafe(read("scripts/activation/read-career-preflight.sql")))[0];
+    });
+  await sql`insert into public.career_material_worker_state values(1,'synthetic',now()+interval '150 seconds',null,now())`;
+  assert.equal((await cutover()).busy, true);
+  await sql`update public.career_material_worker_state set lease_owner=null,paused_reason='configuration'`;
+  assert.equal((await cutover()).paused, true);
+  await sql`update public.career_material_worker_state set paused_reason=null,last_run_at=now()-interval '6 minutes'`;
   const before = await fingerprint(sql);
   let after;
   await assert.rejects(
@@ -90,19 +113,6 @@ try {
   );
   const m = { tag, hash: sha256(migration), commit, before, after };
   const apply = (overrides = {}) => release(sql, { ...m, ...overrides }, commit);
-  await sql.unsafe(
-    "create schema cron; create table cron.job(jobid int, active boolean,schedule text, username text,database text,command text)",
-  );
-  await sql.unsafe(
-    "create table public.career_material_worker_state(lease_owner text,lease_expires_at timestamptz,paused_reason text,last_run_at timestamptz)",
-  );
-  const cutover = async () =>
-    (await sql.unsafe(read("scripts/activation/read-career-cutover.sql")))[0];
-  await sql`insert into public.career_material_worker_state values('synthetic',now()+interval '150 seconds',null,now())`;
-  assert.equal((await cutover()).busy, true);
-  await sql`update public.career_material_worker_state set lease_owner=null,paused_reason='configuration'`;
-  assert.equal((await cutover()).paused, true);
-  await sql`update public.career_material_worker_state set paused_reason=null,last_run_at=now()-interval '6 minutes'`;
   const runtime = async () => (await sql.unsafe(read("scripts/activation/read-executor.sql")))[0];
   const evidence = { migrationRole: "km_test", cronHash: (await runtime()).cron_hash };
   await sql`insert into cron.job values(1,true,'*/5 * * * *','test','test','career-material')`;
@@ -118,6 +128,9 @@ try {
   assert.equal(drained.recent, false);
   assert.equal(drained.busy, false);
   await assert.rejects(release(sql, m, commit, evidence), /runtime-drift/);
+  await sql`update public.career_material_worker_state set last_run_at=now()`;
+  await assert.rejects(apply(), /career-not-quiet/);
+  await sql`update public.career_material_worker_state set last_run_at=null`;
   evidence.cronHash = (await runtime()).cron_hash;
   console.log("PASS real SQL detects overlapping schedule and inactive schedule drift");
   await sql`insert into job_leads(user_id) values(${randomUUID()})`;
@@ -148,7 +161,47 @@ try {
     "REVOKE indirect FROM authenticated; REVOKE UPDATE(verified_at) ON email_job_sources FROM indirect",
   );
   await sql.unsafe("GRANT UPDATE(verified_at) ON email_job_sources TO PUBLIC");
+  await sql.unsafe("GRANT SELECT(command) ON cron.job TO km_career_observer");
+  await assert.rejects(apply({ before: await fingerprint(sql) }), (err) =>
+    /dedicated restricted role/.test(err.cause?.message ?? err.message),
+  );
+  await sql.unsafe("REVOKE SELECT(command) ON cron.job FROM km_career_observer");
   const receipt = await release(sql, { ...m, before: await fingerprint(sql) }, commit, evidence);
+  const observerQuery = read("scripts/activation/read-career-cutover.sql");
+  const observe = (query = observerQuery) =>
+    sql.begin("read only", async (tx) => {
+      await tx.unsafe("SET LOCAL ROLE km_career_observer");
+      return (await tx.unsafe(query))[0];
+    });
+  assert.deepEqual({ ...(await observe()), observed_ms: null }, { ...drained, observed_ms: null });
+  for (const query of [
+    "select command from cron.job",
+    "select * from public.career_material_worker_state",
+  ]) {
+    await assert.rejects(observe(query), { code: "42501" });
+  }
+  for (const role of ["anon", "authenticated", "service_role", "sandbox_exec"]) {
+    await assert.rejects(
+      sql.begin(async (tx) => {
+        await tx.unsafe("SET LOCAL ROLE " + role);
+        await tx.unsafe(observerQuery);
+      }),
+      { code: "42501" },
+    );
+  }
+  await sql`update cron.job set active=true`;
+  assert.equal((await observe()).legacy, 1);
+  await sql`update cron.job set active=false`;
+  await assert.rejects(
+    sql.begin(async (tx) => {
+      await tx.unsafe(
+        "ALTER TABLE public.career_material_worker_state OWNER TO km_career_observer; ALTER TABLE public.career_material_worker_state FORCE ROW LEVEL SECURITY; ALTER FUNCTION km_ops.career_status() OWNER TO km_career_observer; GRANT USAGE ON SCHEMA cron TO km_career_observer; GRANT SELECT ON cron.job TO km_career_observer",
+      );
+      await tx.unsafe(observerQuery);
+    }),
+    { code: "42501", message: /row-level security/ },
+  );
+  console.log("PASS observer aggregate under RLS, raw data denied, incomplete definer blocked");
   assert.equal(receipt.status, "applied");
   assert.throws(() => exportReceipt(root + "/absent", receipt), { code: "ENOENT" });
   assert.equal((await sql`select count(*)::int n from drizzle.km_release_receipts`)[0].n, 1);

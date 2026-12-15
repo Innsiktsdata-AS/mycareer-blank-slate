@@ -1,3 +1,4 @@
+import { transition } from "./career-cutover.mjs";
 import { createPublicKey, verify } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { sha256 } from "./migration-gate.mjs";
@@ -13,6 +14,17 @@ export function checkInventory(bytes, signature, pem, manifestBytes, now = Date.
   check(key.asymmetricKeyType === "ed25519" && verify(null, bytes, key, signature), "signature");
   const m = JSON.parse(manifestBytes);
   const e = JSON.parse(bytes);
+  const { db, ops } = e.cutover ?? {};
+  check(
+    ops?.direction === "forward" &&
+      ops.transitionId === m.transitionId &&
+      ops.observedAt <= e.observedAt &&
+      Number(db?.observed_ms) <= e.observedAt &&
+      e.prod?.observedAt >= ops.stoppedAt &&
+      now - e.prod.observedAt <= 60000 &&
+      transition(db, ops, now) === "READY_FOR_ONE_PROD_JOB",
+    "cutover",
+  );
   check(
     e.manifestSha256 === sha256(manifestBytes) && e.host === m.host && e.commit === m.commit,
     "release-binding",
@@ -67,7 +79,7 @@ export function checkInventory(bytes, signature, pem, manifestBytes, now = Date.
     p.database === "authorized" &&
       p.migrationRole &&
       p.packageWorkers === 1 &&
-      p.careerSchedules === 1 &&
+      p.careerSchedules === 0 &&
       p.packageSchedules === 0 &&
       p.roleMountVerified === true &&
       e.otherExecutors === 0 &&

@@ -1,3 +1,4 @@
+import { validSnapshot } from "./career-cutover.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, statSync } from "node:fs";
 import { hostname } from "node:os";
@@ -19,13 +20,20 @@ export async function fingerprint(tx) {
   return (await query(tx, "email-fingerprint"))[0].fingerprint;
 }
 
+async function quiet(tx, name) {
+  const [db] = await query(tx, name);
+  requireGate(
+    validSnapshot(db, Date.now()) && db.legacy === 0 && !db.busy && !db.paused && !db.recent,
+    "career-not-quiet",
+  );
+}
 export async function release(client, manifest, commit, evidence) {
   requireGate(/^[a-f0-9]{40}$/.test(commit) && manifest.commit === commit, "commit");
   const hash = sha256(read("drizzle/migrations/" + tag + ".sql"));
   requireGate(hash === manifest.hash && manifest.tag === tag, "manifest");
   return client.begin(async (tx) => {
     await tx.unsafe(
-      "SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='30s'; SET LOCAL search_path=public,pg_catalog",
+      "SET LOCAL row_security=off; SET LOCAL lock_timeout='3s'; SET LOCAL statement_timeout='30s'; SET LOCAL search_path=public,pg_catalog",
     );
     requireGate((await tx`select pg_try_advisory_xact_lock(340025) ok`)[0].ok, "busy");
     if (evidence) {
@@ -39,6 +47,7 @@ export async function release(client, manifest, commit, evidence) {
     await tx.unsafe(
       "LOCK TABLE drizzle.__drizzle_migrations IN SHARE ROW EXCLUSIVE MODE; LOCK TABLE supabase_migrations.schema_migrations IN SHARE MODE; LOCK TABLE public.job_leads,public.email_connections,public.email_job_sources,public.imported_job_emails,public.inbound_email_deliveries,public.inbound_email_delivery_attempts IN ACCESS EXCLUSIVE MODE",
     );
+    await quiet(tx, "career-preflight");
     const roles = await tx.unsafe(`select rolname from pg_roles where
      (rolname in ('anon','authenticated') and (rolsuper or rolbypassrls))
      or (rolname in ('anon','authenticated','sandbox_exec') and pg_has_role(oid,'service_role','MEMBER'))
@@ -83,6 +92,7 @@ export async function release(client, manifest, commit, evidence) {
       record?.revision === commit && record.sql_hash === hash && record.schema_hash === after,
       "receipt-drift",
     );
+    await quiet(tx, "career-cutover");
     if (evidence) checkRuntime((await query(tx, "executor"))[0], evidence);
     return {
       commit,

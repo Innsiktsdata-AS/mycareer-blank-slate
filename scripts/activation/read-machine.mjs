@@ -9,6 +9,7 @@ const run = (cmd, ...args) =>
   execFileSync(cmd, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 16777216,
     timeout: 10000,
   }).trim();
 try {
@@ -35,13 +36,31 @@ try {
     observedAt: Date.now(),
   };
   if (role === "Prod") {
-    const job = run("/bin/launchctl", "print", "system/no.karrierenmin.career-material");
-    if (
-      !job.includes("scripts/activation/career-tick.mjs") ||
-      !/run interval = 300 seconds/.test(job)
-    )
-      throw Error();
-    report.careerSchedules = 1;
+    if (process.argv[3] === "--drained") {
+      const label = "no.karrierenmin.career-material";
+      const system = run("/bin/launchctl", "print", "system");
+      if (!system.startsWith("system = {") || system.includes(label)) throw Error();
+      try {
+        run("/bin/launchctl", "print", "system/" + label);
+        throw Error();
+      } catch (err) {
+        if (
+          err.status !== 113 ||
+          !err.stderr?.includes("Could not find service") ||
+          !err.stderr.includes(label)
+        )
+          throw err;
+      }
+      report.careerSchedules = 0;
+    } else {
+      const job = run("/bin/launchctl", "print", "system/no.karrierenmin.career-material");
+      if (
+        !job.includes("scripts/activation/career-tick.mjs") ||
+        !/run interval = 300 seconds/.test(job)
+      )
+        throw Error();
+      report.careerSchedules = 1;
+    }
     const ids = run(
       "docker",
       "--context",

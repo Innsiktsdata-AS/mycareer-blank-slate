@@ -4,6 +4,7 @@ import { lstatSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
+import { validSnapshot } from "./career-cutover.mjs";
 import postgres from "postgres";
 
 function requireOk(ok) {
@@ -17,18 +18,9 @@ function protectedFile(name, secret = false) {
 }
 
 export async function tick(state, token, send, now = Date.now()) {
-  const age = now - Number(state.observed_ms);
-  requireOk(
-    state.visible === true &&
-      state.definitions === 1 &&
-      state.expected === 1 &&
-      state.legacy === 0 &&
-      state.overlaps === 0 &&
-      state.busy === false &&
-      state.paused === false &&
-      age >= 0 &&
-      age <= 60000,
-  );
+  // Only an already enabled scheduler calls tick. During a pause the
+  // worker owns the single-probe limit. Never retry inside a tick.
+  requireOk(validSnapshot(state, now) && state.legacy === 0 && !state.busy);
   const secret = token();
   requireOk(secret && !/\s/.test(secret));
   const res = await send("https://karrierenmin.no/api/public/jobs/career-material", {
@@ -66,6 +58,7 @@ async function main() {
     url.protocol === "postgresql:" &&
       url.host === permit.endpoint &&
       url.pathname === permit.database &&
+      url.username === "km_career_observer" &&
       !url.search &&
       !url.hash,
   );
