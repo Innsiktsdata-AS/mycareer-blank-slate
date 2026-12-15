@@ -22,6 +22,7 @@ vi.stubEnv("RESEND_API_KEY", "re_test");
 type ClaimStatus = "claimed" | "duplicate" | "in_progress";
 const state: {
   claimStatus: ClaimStatus;
+  receipt?: string;
   finalizes: Array<{ outcome: string; reason: string | null }>;
 } = { claimStatus: "claimed", finalizes: [] };
 
@@ -77,7 +78,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         outcome: String(args["p_outcome"]),
         reason: (args["p_reject_reason"] as string | null) ?? null,
       });
-      return { data: [{ status: "finalized" }], error: null };
+      if (state.receipt === "throw") throw new Error("private transport details");
+      if (state.receipt === "error") return { data: null, error: { message: "private RPC details" } };
+      return { data: [{ status: state.receipt ?? "finalized" }], error: null };
     },
   },
 }));
@@ -150,6 +153,7 @@ const FETCHED = {
 
 beforeEach(() => {
   state.claimStatus = "claimed";
+  delete state.receipt;
   state.finalizes = [];
   fetchSpy.mockReset();
   parseSpy.mockReset();
@@ -170,6 +174,17 @@ describe("inbound job-email route (Resend metadata-only contract)", () => {
     expect(state.finalizes).toEqual([{ outcome: "accepted", reason: null }]);
   });
 
+  it.each(["lease_lost", "not_found", "error", "throw", "unknown"])(
+    "requests retry without a second finalization for %s",
+    async (receipt) => {
+      state.receipt = receipt;
+      const res = await POST({ request: request(body()) });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ error: "finalization_unconfirmed", retryable: true });
+      expect(state.finalizes).toEqual([{ outcome: "accepted", reason: null }]);
+    },
+  );
+
   it("never calls the Resend API for an invalid signature", async () => {
     const res = await POST({ request: request(body(), { validSignature: false }) });
     expect(res.status).toBe(401);
@@ -181,7 +196,7 @@ describe("inbound job-email route (Resend metadata-only contract)", () => {
       state.claimStatus = status;
       fetchSpy.mockClear();
       const res = await POST({ request: request(body()) });
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(status === "duplicate" ? 200 : 503);
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(state.finalizes).toEqual([]);
     }

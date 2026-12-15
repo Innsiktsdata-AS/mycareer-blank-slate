@@ -208,6 +208,10 @@ export const Route = createFileRoute("/api/public/inbound/job-email")({
           return finalize("accepted", 200, { ok: true, duplicate: true });
         }
         if (claim.status === "in_progress") {
+          // An earlier forwarding attempt may have lost its finalization response.
+          if (source.intake_mode === "forwarding") {
+            return finalize("rejected", 503, { error: "delivery_in_progress", retryable: true });
+          }
           return finalize("accepted", 200, { ok: true, duplicate: true, in_progress: true });
         }
         if (claim.status === "error") {
@@ -312,6 +316,7 @@ export const Route = createFileRoute("/api/public/inbound/job-email")({
         }
 
         // 10. Persist parsed lead and create job_lead row.
+        let importedJobEmailId: string;
         try {
           const result = await ingestParsedEmail({
             userId: source.user_id,
@@ -333,13 +338,7 @@ export const Route = createFileRoute("/api/public/inbound/job-email")({
             // no attachment pipeline. Only metadata exists on the fetched
             // email, and it is deliberately not presented as processed.
           });
-          // Terminal `accepted` only after import AND job lead are persisted.
-          await finalizeInboundDelivery(supabaseAdmin as never, {
-            deliveryId,
-            claimToken,
-            outcome: "accepted",
-            importedJobEmailId: result.importedJobEmailId,
-          });
+          importedJobEmailId = result.importedJobEmailId;
         } catch (err) {
           console.error("[inbound/job-email] ingest failed", err);
           await finalizeInboundDelivery(supabaseAdmin as never, {
@@ -351,6 +350,16 @@ export const Route = createFileRoute("/api/public/inbound/job-email")({
           return finalize("rejected", 500, { error: "ingest_failed" });
         }
 
+        // A transport failure can occur after commit. Never finalize twice.
+        const receipt = await finalizeInboundDelivery(supabaseAdmin as never, {
+          deliveryId,
+          claimToken,
+          outcome: "accepted",
+          importedJobEmailId,
+        }).catch(() => null);
+        if (receipt?.status !== "finalized") {
+          return finalize("rejected", 503, { error: "finalization_unconfirmed", retryable: true });
+        }
         return finalize("accepted", 200, { ok: true, provider: INBOUND_PROVIDER });
       },
     },
