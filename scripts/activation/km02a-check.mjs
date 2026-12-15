@@ -93,14 +93,30 @@ try {
   await sql.unsafe(
     "create schema cron; create table cron.job(jobid int, active boolean,schedule text, username text,database text,command text)",
   );
+  await sql.unsafe(
+    "create table public.career_material_worker_state(lease_owner text,lease_expires_at timestamptz,paused_reason text,last_run_at timestamptz)",
+  );
+  const cutover = async () =>
+    (await sql.unsafe(read("scripts/activation/read-career-cutover.sql")))[0];
+  await sql`insert into public.career_material_worker_state values('synthetic',now()+interval '150 seconds',null,now())`;
+  assert.equal((await cutover()).busy, true);
+  await sql`update public.career_material_worker_state set lease_owner=null,paused_reason='configuration'`;
+  assert.equal((await cutover()).paused, true);
+  await sql`update public.career_material_worker_state set paused_reason=null,last_run_at=now()-interval '6 minutes'`;
   const runtime = async () => (await sql.unsafe(read("scripts/activation/read-executor.sql")))[0];
   const evidence = { migrationRole: "km_test", cronHash: (await runtime()).cron_hash };
-  await sql`insert into cron.job values(1,true,'* * * * *','test','test','career-material')`;
+  await sql`insert into cron.job values(1,true,'*/5 * * * *','test','test','career-material')`;
+  assert.equal((await cutover()).legacy, 1);
   await assert.rejects(
     release(sql, m, commit, { ...evidence, cronHash: (await runtime()).cron_hash }),
     /runtime-drift/,
   );
   await sql`update cron.job set active=false`;
+  const drained = await cutover();
+  assert.equal(drained.expected, 1);
+  assert.equal(drained.legacy, 0);
+  assert.equal(drained.recent, false);
+  assert.equal(drained.busy, false);
   await assert.rejects(release(sql, m, commit, evidence), /runtime-drift/);
   evidence.cronHash = (await runtime()).cron_hash;
   console.log("PASS real SQL detects overlapping schedule and inactive schedule drift");

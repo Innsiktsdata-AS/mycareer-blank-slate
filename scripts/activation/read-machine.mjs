@@ -3,7 +3,7 @@
 import { execFileSync } from "node:child_process";
 import { accessSync, constants } from "node:fs";
 import { hostname } from "node:os";
-import { sha256 } from "./migration-gate.mjs";
+import { machineIdentity, gitArgs } from "./machine-access.mjs";
 
 const run = (cmd, ...args) =>
   execFileSync(cmd, args, {
@@ -14,21 +14,8 @@ const run = (cmd, ...args) =>
 try {
   const role = process.argv[2];
   if (!["Worker", "Prod"].includes(role)) throw Error();
-  const permissions = JSON.parse(
-    run("gh", "api", "repos/Innsiktsdata-AS/mycareer-blank-slate", "--jq", ".permissions"),
-  );
-  const github = permissions.admin
-    ? "admin"
-    : permissions.maintain
-      ? "maintain"
-      : permissions.push
-        ? "write"
-        : permissions.triage
-          ? "triage"
-          : permissions.pull
-            ? "read"
-            : "none";
-  const principal = sha256(run("gh", "api", "user", "--jq", ".id"));
+  const { github, principal, env } = machineIdentity(role);
+  execFileSync("git", gitArgs(role, "verify"), { env, stdio: "ignore", timeout: 20000 });
   let readOnlyCheckout = false;
   try {
     accessSync(".", constants.W_OK);
@@ -46,6 +33,13 @@ try {
     observedAt: Date.now(),
   };
   if (role === "Prod") {
+    const job = run("/bin/launchctl", "print", "system/no.karrierenmin.career-material");
+    if (
+      !job.includes("scripts/activation/career-tick.mjs") ||
+      !/run interval = 300 seconds/.test(job)
+    )
+      throw Error();
+    report.careerSchedules = 1;
     const ids = run(
       "docker",
       "--context",

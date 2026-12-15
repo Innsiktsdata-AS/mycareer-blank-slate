@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>no.karrierenmin.career-material</string>
+  <key>UserName</key><string>REPLACE_WITH_PROD_SERVICE_ACCOUNT</string>
+  <key>WorkingDirectory</key><string>/opt/karrierenmin/current</string>
+  <key>ProgramArguments</key>
+  <array><string>/opt/karrierenmin/node24/bin/node</string><string>scripts/activation/career-tick.mjs</string></array>
+  <key>StartInterval</key><integer>300</integer>
+  <key>RunAtLoad</key><false/>
+  <key>KeepAlive</key><false/>
+  <key>StandardErrorPath</key><string>/var/log/karrierenmin/career-alerts.log</string>
+  <key>StandardOutPath</key><string>/var/log/karrierenmin/career.log</string>
+</dict>
+</plist>

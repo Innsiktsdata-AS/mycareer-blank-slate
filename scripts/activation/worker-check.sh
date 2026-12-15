@@ -10,6 +10,8 @@ trap 'rm -rf "$test_home"' EXIT
   PATH="$HOME/.local/share/karrierenmin/node24/node_modules/.bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" \
   /bin/sh -ec '
     node -e "if (process.versions.node.split(\".\")[0] !== \"24\") process.exit(1)"
+    node scripts/activation/machine-check.mjs
+    node scripts/activation/cutover-check.mjs
     node scripts/activation/executor-check.mjs
     node scripts/activation/km02a-check.mjs
     npm test
