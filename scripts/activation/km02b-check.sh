@@ -9,12 +9,13 @@ trap 'pg_ctl -D "$root/db" -w stop >/dev/null && test -f "$root/db/PG_VERSION" &
   echo '\i scripts/activation/email-fixture.sql'
   echo 'BEGIN; SET LOCAL plpgsql.check_asserts=on;'
   echo '\i drizzle/migrations/0025_km02a_email_security.sql'
-  echo 'CREATE FUNCTION pg_temp.events(uuid,uuid) RETURNS TABLE(delivery_id uuid, accepted_at timestamptz) LANGUAGE sql AS $$'
+  echo 'CREATE FUNCTION pg_temp.events(uuid,uuid,timestamptz) RETURNS TABLE(delivery_id uuid, accepted_at timestamptz) LANGUAGE sql AS $$'
   cat scripts/activation/read-forwarding-event.sql
   cat <<'SQL'
 $$;
 DO $test$
 DECLARE
+  cutoff timestamptz := now() - interval '1 hour';
   u uuid := gen_random_uuid(); other_user uuid := gen_random_uuid();
   s uuid := gen_random_uuid(); d uuid := gen_random_uuid(); m uuid := gen_random_uuid();
 BEGIN
@@ -26,21 +27,36 @@ BEGIN
     VALUES(d,u,s,'resend','msg',repeat('a',26),'accepted',m,2);
   INSERT INTO inbound_email_delivery_attempts(delivery_id,user_id,attempt_number,outcome,finished_at)
     VALUES(d,u,1,'lease_expired',now()),(d,u,2,'accepted',now());
-  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
   INSERT INTO job_leads(user_id,imported_job_email_id) VALUES(u,m),(u,m);
-  ASSERT (SELECT count(*) FROM pg_temp.events(u,d))=1;
-  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(other_user,d));
+  ASSERT (SELECT count(*) FROM pg_temp.events(u,d,cutoff))=1;
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(other_user,d,cutoff));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,NULL));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,'-infinity'));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,now()));
+  UPDATE inbound_email_deliveries SET created_at=cutoff-interval '1 second';
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
+  UPDATE inbound_email_deliveries SET created_at=now();
+  UPDATE imported_job_emails SET created_at=cutoff;
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
+  UPDATE imported_job_emails SET created_at=now();
+  UPDATE inbound_email_delivery_attempts SET started_at=cutoff WHERE attempt_number=2;
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
+  UPDATE inbound_email_delivery_attempts SET started_at=now(),finished_at=now()+interval '1 day' WHERE attempt_number=2;
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
+  UPDATE inbound_email_delivery_attempts SET finished_at=now() WHERE attempt_number=2;
+  ASSERT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
   UPDATE inbound_email_deliveries SET attempt_count=1;
-  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
   UPDATE inbound_email_deliveries SET attempt_count=2,provider_message_id='other';
-  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
   UPDATE inbound_email_deliveries SET provider_message_id='msg';
   UPDATE email_job_sources SET intake_mode='career_material';
-  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
   UPDATE email_job_sources SET intake_mode='forwarding';
-  ASSERT EXISTS(SELECT FROM pg_temp.events(u,d));
+  ASSERT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
   DELETE FROM imported_job_emails WHERE id=m;
-  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d));
+  ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
 END
 $test$;
 ROLLBACK;
