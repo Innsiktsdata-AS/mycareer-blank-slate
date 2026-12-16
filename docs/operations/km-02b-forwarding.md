@@ -7,3 +7,9 @@ The webhook verifies Resend and routes by the alias intake mode. Its HTTP respon
 Treat the result as a candidate. Earlier client write permissions mean that historical records cannot automatically be trusted. The query rejects missing or infinite cutoffs, deliveries created at or before the cutoff, imports or attempts predating the delivery, and completions in the future. A timestamp alone cannot exclude records with fabricated timestamps. A production consumer must also require evidence from the trusted intake path and idempotent storage keyed by owner, event kind and delivery. Do not grant service_role access to the private migration ledger. Keep explicit user preference and processing status separate. Absence after retention is not a revocation of preference. A delivery does not establish lead qualification or permission to send messages.
 
 Run `sh scripts/activation/km02b-check.sh` on Worker with PostgreSQL 17. It uses a disposable socket-only cluster and synthetic rows.
+
+## Isolated receipt prototype
+
+The socket-only check also extracts the existing claim and finalization functions and verifies their body hashes. In a rolled-back fixture it models one server transaction that finalizes a forwarding claim and records the accepted event. Missing evidence rolls back both steps. A stale token or replay cannot mint another receipt. Receipts contain owner, event kind, delivery ID and acceptance time. The fixture keeps the receipt when delivery history expires and removes it when the owner is deleted. No preference or downstream processing flag is written.
+
+This is a database test of the transaction boundary. It assumes a server-verified webhook and models a new claim. Before activation, bind the receipt to a trusted post-cutover claim, review retention and privileges, and verify the server integration. The fixture adds no production migration or endpoint.

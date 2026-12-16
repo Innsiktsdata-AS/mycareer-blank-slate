@@ -9,6 +9,10 @@ trap 'pg_ctl -D "$root/db" -w stop >/dev/null && test -f "$root/db/PG_VERSION" &
   echo '\i scripts/activation/email-fixture.sql'
   echo 'BEGIN; SET LOCAL plpgsql.check_asserts=on;'
   echo '\i drizzle/migrations/0025_km02a_email_security.sql'
+  # Extract the two RPCs only. Never replay the historical migrations.
+  for rpc in inbound_email_claim_delivery inbound_email_finalize_delivery; do
+    sed -n "/^CREATE OR REPLACE FUNCTION public.$rpc(/,/^[$][$];/p" supabase/migrations/20260910183624_*.sql supabase/migrations/20260910184006_*.sql
+  done
   echo 'CREATE FUNCTION pg_temp.events(uuid,uuid,timestamptz) RETURNS TABLE(delivery_id uuid, accepted_at timestamptz) LANGUAGE sql AS $$'
   cat scripts/activation/read-forwarding-event.sql
   cat <<'SQL'
@@ -59,7 +63,8 @@ BEGIN
   ASSERT NOT EXISTS(SELECT FROM pg_temp.events(u,d,cutoff));
 END
 $test$;
+\i scripts/activation/km02b-receipt-test.sql
 ROLLBACK;
 SQL
 } | env -i PATH="$PATH" psql -Xq -h "$root" -p 54172 -U km_test -d postgres -v ON_ERROR_STOP=1
-echo 'PASS KM-02B forwarding evidence, owner, attempt, deduplication, routing and retention'
+echo 'PASS KM-02B forwarding evidence, owner, attempt, deduplication, routing, retention and atomic receipts'
