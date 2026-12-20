@@ -1,0 +1,15 @@
+# KM-02B · Evidence of an accepted forwarded delivery
+
+This first read-only slice is deliberately disconnected from production. Use it only after verification of 0025 and the trusted server path. Call read-forwarding-event.sql with an authenticated owner ID from the server, a delivery UUID and the server-owned cutoff timestamp recorded after independent verification of 0025. Never accept the cutoff from a client. The query returns only the stable delivery ID and completion time of the accepted attempt. It does not change preferences or processing state.
+
+The webhook verifies Resend and routes by the alias intake mode. Its HTTP response alone cannot prove finalization. For forwarding, a live lease or an unconfirmed acceptance returns HTTP 503 so that a retry can check the claim again. A failed response may follow a successful commit, so the handler never issues a second finalization for that attempt. A duplicate acknowledgement alone cannot establish an event. The reader requires persisted acceptance on both the delivery and its current attempt. It also requires the same owner, alias, message and imported record, and at least one linked lead. Duplicate lead rows cannot multiply the event. A repeated import with no surviving linked lead supplies no evidence here.
+
+Treat the result as a candidate. Earlier client write permissions mean that historical records cannot automatically be trusted. The query rejects missing or infinite cutoffs, deliveries created at or before the cutoff, imports or attempts predating the delivery, and completions in the future. A timestamp alone cannot exclude records with fabricated timestamps. A production consumer must also require evidence from the trusted intake path and idempotent storage keyed by owner, event kind and delivery. Do not grant service_role access to the private migration ledger. Keep explicit user preference and processing status separate. Absence after retention is not a revocation of preference. A delivery does not establish lead qualification or permission to send messages.
+
+Run `sh scripts/activation/km02b-check.sh` on Worker with PostgreSQL 17. It uses a disposable socket-only cluster and synthetic rows.
+
+## Isolated receipt prototype
+
+The socket-only check also extracts the existing claim and finalization functions and verifies their body hashes. In a rolled-back fixture it models one server transaction that finalizes a forwarding claim and records the accepted event. Missing evidence rolls back both steps. A stale token or replay cannot mint another receipt. Receipts contain owner, event kind, delivery ID and acceptance time. The fixture keeps the receipt when delivery history expires and removes it when the owner is deleted. No preference or downstream processing flag is written.
+
+This is a database test of the transaction boundary. It assumes a server-verified webhook and models a new claim. Before activation, bind the receipt to a trusted post-cutover claim, review retention and privileges, and verify the server integration. The fixture adds no production migration or endpoint.
