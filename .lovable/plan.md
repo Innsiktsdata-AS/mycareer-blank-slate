@@ -1,113 +1,99 @@
-# Søknadspakken: integrasjon av PR #32, migrasjonsavstemming og frontend (revisjon 2)
+# Anbefalinger som kilde i /forslag/ai
 
-Erstatter frontendplan v3 (i git-historikken). Ingenting er endret ennå. Revisjon 2 tar inn Codex' fire rettelser og presiseringene; hver av dem er kontrollert mot koden i PR-en.
+Erstatter forrige plan (søknadspakken, i git-historikken). Ingenting er endret ennå. Punktnumrene følger instruksen.
 
-## Kontrollert status
+## Kontrollert status (lest 20. des 2026, kun lesing)
 
 | Forhold | Funn |
 |---|---|
-| Lovable-koden | `c17070bf`. Ingen søknadspakke-filer, ingen `/applications/$id/pakke`. |
-| GitHub `Innsiktsdata-AS/mycareer-blank-slate` | PR #32 flettet (`32d1d700`, siste rettelse `dbef2f53`), 123 filer, 105 nye. |
-| Historikk | Delt fra `8cb5f680` (23. nov). GitHub mangler 8 Lovable-endringer; Lovable mangler PR #32. |
-| Overlapp | 7 filer: `AGENTS.md`, `package.json`, journalen og snapshot 0013–0016. Ingen i appkode. |
-| Databasen | Ingen `application_package*`-objekter, ingen nye kolonner, gammel kompetanseregel. Ingenting fra PR-en er kjørt. |
-| Serverinnstillinger | `ANTHROPIC_API_KEY` finnes. `…_RENDERER_URL`, `…_RENDERER_SECRET`, `…_WORKER_BASE_URL`, `…_WORKER_SECRET`, `…_ENABLED`, `…_PREVIEW_MODE` finnes ikke. |
-| Kodelageret | GitHub melder at det er offentlig. Bør avklares uavhengig av resten. |
+| Forslag fra attest | 32 dokumenter, én bruker. Venter: 31 resultatforslag (i 17 dokumenter) og 115 kompetansehint (i 32). Ett av hver er allerede godkjent. 15 dokumenter har ingen ventende resultatforslag. |
+| Godkjenn på hint | `career_material_approve_proposal` setter bare status for `suggest_evidence`; ingen oppføring og ingen kildekobling lages. |
+| Avventer-listen | Henter høyst 80 forslag. Med 146 ventende fra anbefalinger er listen avkortet i dag. |
+| Tallregelen | Håndheves bare i analysen. Godkjenningen kontrollerer ikke tall i redigert tekst. |
+| `attestation` | Ingen databaseregel setter den på `career_atoms`. Alle 120 aktive oppføringer har tom verdi, også den ene fra karrieremateriale. |
+| Kompetansekravet | `career_atoms_kompetanse_verified_ck` gjelder bare `confidence = 'verified'`. Godkjenningen lagrer `inferred`, så regelen holder både med og uten støttende resultat. |
+| Tilgang | Begge funksjonene kan bare kjøres av tjenesterollen. Forslag, inntak, kildekoblinger og anbefalinger har eier-lesing. |
+| `career_material_create` | Tillater bare kanal `paste`/`email` og tre kildekontekster. Inntaket har ingen kolonne for LinkedIn-rad eller forfatterens tittel. |
+| LinkedIn-anbefalinger | Mottatt med tekst: 32 synlige, 2 skjulte. Alle har tittel på forfatteren. |
+| De 32 manuelle | Teksten er ikke lik LinkedIn-teksten (ca. 65 tegn ekstra), men inneholder den. 31 av 32 synlige er dekket, én synlig er ikke lagt inn, og én skjult er lagt inn. |
+| Navnetreff | 31 titler treffer nøyaktig én mottatt anbefaling, én treffer to. |
+| Migrasjoner | 25 kjørt (0000–0024). `0025_km02a_email_security` står i journalen, men er ikke kjørt. |
 
-Bekreftet fra Codex' gjennomgang:
-- `/cv-builder` åpner `PackagePage`, som viser «ikke aktivert» når bryteren er av. I dag viser siden en «kommer snart»-side.
-- Uten renderer gir `checkPackageLayout` den blokkerende feilen `layout_unverified`, så dokumentgodkjenning stopper, ikke bare nedlasting.
-- Køtesten velger pakke med `LIMIT 1` uten eier, og testene bruker faste bruker-ID-er.
-- Tre skript peker på migrasjonsfilene med gamle navn.
+## Avvik fra instruksen som følger av funnene
 
-Uavklart: Git-panelets faktiske tilkobling og status, og hva synken gjør når den våkner.
+- Avkortingen på 80 må løses, ellers kan ikke gruppene vises komplett.
+- Duplikatvern kan ikke bygge på lik tekst alene. Regelen blir: LinkedIn-teksten finnes i et eksisterende attest-inntak for samme bruker etter normalisering. Forfatternavnet brukes som tilleggskontroll, ikke som krav (ett navn avviker).
+- Knappen i punkt 8 vil for testbrukeren gi ett nytt inntak (den ene synlige som mangler) og dermed ett modellkall. Ingen av de 32 eksisterende får nytt inntak.
 
-## Steg 1 – Samordne kodehistorikken
+## Leveranse
 
-1. PR #32 legges inn oppå gjeldende Lovable-kode, fil for fil fra den flettede commiten. Ingen hard reset, ingen erstatning av prosjektet. NAV, regnskap, adminstatistikk, varsler og nettverksforslag røres ikke.
-2. `AGENTS.md`: Codex' tre regler legges til, Lovable-reglene beholdes. `package.json` og låsefiler: se steg 1b.
-3. Prosjektminnet oppdateres: brukerbekreftelse er nok for kompetanse; resultatbelegg kreves bare for automatisk utledet kompetanse.
-4. Til Codex leveres konkret integrasjonsdiff: filliste med status (ny / ren PR-endring / håndflettet), og full diff for de håndflettede.
+### 1. Gruppering per anbefaling
+- Egen seksjon «Anbefalinger (antall)» i Avventer, med egen henting uten taket på 80. Andre forslag vises som før, uten anbefalingene.
+- Hode per kildedokument: navn uten prefikset, tittel når den er lagret på inntaket eller navnet treffer nøyaktig én mottatt anbefaling, ellers bare navn. Originalteksten vises sammenfoldet til 4 linjer med «Vis hele», utdragene markert, «Åpne originalen» og «N forslag venter».
 
-**Git-synk – behandles som uavklart.** Jeg forutsetter ikke at noe overskrives, og heller ikke at en `lovable-sync*`-gren oppstår. Før noe flettes på GitHub:
-- Henrik åpner Project settings → Git og melder hvilket kodelager og hvilken status som vises. Det er den eneste manuelle handlingen jeg trenger nå.
-- Begge historikker sikres: Lovable-siden har fire sikkerhetskopigrener av hovedgrenen; Codex merker `32d1d700` på GitHub.
-- Dukker en synkgren opp, sammenlignes innholdet mot begge sider før fletting. Den nyeste velges ikke automatisk.
-- Codex pusher ikke til `main` før dette er avklart.
+### 2. Resultatforslag
+- Redigerbart felt med forslaget, ordrett utdrag, linjen «Lagres i profilen som resultat: «tekst». Kilde: anbefaling fra Navn.», knappene «Lagre i profilen» og «Ikke relevant».
+- Tall som ikke står i utdraget gir melding ved feltet og stopper lagringen, både i skjermen og i databasen.
 
-### Steg 1b – Reproduserbar installasjon
+### 3. Kompetansehint
+- «Godkjenn» fjernes. Redigerbart kompetansenavn, utdrag, «Legg til som kompetanse» og «Ikke relevant».
+- Lagring gir en kompetanseoppføring med brukerens tekst og anbefalingen som kilde. Lagrede resultater fra samme anbefaling er forhåndsvalgt som støtte og kan velges bort.
+- Analysen lager fortsatt aldri kompetanse fra attester.
 
-- `engines`, `.nvmrc` (Node 24.14.1), testskriptene og `@playwright/test` beholdes fra PR-en.
-- Begge låsefiler holdes konsistente med flettet `package.json`: `bun.lock` (det Lovable bygger med) og `package-lock.json` (npm 11.11.0, uten `legacy-peer-deps`/`force`).
-- Bevis: ren installasjon fra tom `node_modules` med låste avhengigheter for begge (`bun install --frozen-lockfile` og `npm ci`), etterfulgt av typesjekk og bygg. Resultatet leveres til Codex.
-- `packageManager: npm` beholdes hvis Lovables bygg tåler feltet. Hvis ikke, fjernes bare det feltet, og valget dokumenteres i `docs/operations/` med begrunnelse.
+### 4. Rolle
+- Valgfritt felt «Gjelder rollen» med brukerens aktive roller. Serveren avviser rolle som ikke er brukerens egen eller ikke er aktiv.
 
-## Steg 2 – Migrasjonsavstemming (stopper for Codex før kjøring)
+### 5. Databasefunksjonen
+- `career_material_approve_proposal` utvides med `p_convert_to_atom_type`, `p_evidence_atom_ids` og `p_parent_atom_id`, alle med standard `NULL`. Gammel signatur fjernes i samme migrasjon, og bare tjenesterollen får kjøre den nye.
+- Nye avvisninger: omgjøring på annet enn kompetansehint, støtte som ikke er brukerens egne aktive resultater, rolle som ikke er brukerens egen aktive rolle, tall utenfor utdraget.
+- Låst rad, idempotens, eierkontroll og kildekobling beholdes uendret.
 
-Lovables 0013–0017 og journalen beholdes urørt. Foreslått nummerering, kontrollert på nytt som ledig rett før kjøring:
+### 5b. `attestation` (trenger eget ja)
+Ingen regel setter verdien i dag. Forslag: funksjonen setter `bekreftet_tredjepart` på resultater lagret fra en anbefaling. Kompetanse får ingen egen verdi, siden den belegges gjennom resultatene. Følger:
+- De to skjermene som viser merkelappen «Bekreftet av tredjepart» får teksten «Omtalt av en annen person», siden ordet «bekreftet» ikke skal brukes.
+- Oversiktstallet for attesterte oppføringer på dashbordet begynner å telle disse.
+- Uten ja merkes oppføringene bare med `basis: tredjepartsutsagn` og kildekoblingen, og resten av planen er uendret.
 
-| Codex (PR #32) | Nytt | Innhold |
-|---|---|---|
-| `0013_application_packages` | `0018` | 6 tabeller, kø/lease/kvittering, 2 kolonner på `cv_document_blocks` |
-| `0014_application_package_dialog` | `0019` | Lemper `career_atoms_kompetanse_verified_ck`; dialogfunksjoner |
-| `0015_application_package_review_headroom` | `0020` | Modellprofiler v2 i `ai.model_profiles`; romsligere kallgrense, samme dollartak |
-| `0016_application_package_fact_selection` | `0021` | Fravalg av fakta bevares |
+### 6. Massehandling
+- «Ikke relevant for alle gjenstående» per gruppe, med bekreftelsesdialog. Ingen «Lagre alle», og ingen avkrysning for massegodkjenning på anbefalinger.
 
-Avstemmingsdokumentet til Codex inneholder:
-- **Verktøyets håndtering, konkret:** hver fil sendes ordrett som én migrasjon. Verktøyet oppretter en tom Drizzle-migrasjon med neste ledige nummer, skriver SQL-en uendret, lager journalpost med nytt tidsstempel og snapshot med `prevId` lik forrige snapshot, kjører Drizzles sjekk og bruker migrasjonen i én transaksjon. Feiler den, rulles fil og journalpost tilbake. Tre av Codex' tidsstempler er eldre enn `0017` og ville ellers blitt hoppet over stille.
-- **Likhet:** SHA-256 per SQL-fil før og etter, og `--> statement-breakpoint`-inndelingen.
-- **Skjemaavhengigheter:** alle tabeller, kolonner, typer, funksjoner og skjemaer SQL-en leser eller endrer, kontrollert mot databasen (ikke bare `ai.model_profiles`); navnekollisjoner; at ingen eksisterende `career_atoms`-rad bryter ny regel.
-- **Historikk:** `lov_database--migration_history` (inspeksjon) for å bekrefte at journal og brukt historikk stemmer før kjøring.
-- **Rettigheter:** forventet `REVOKE`/`GRANT` per funksjon og RLS per tabell, og kontroll etterpå.
-- **Låser:** hvilke setninger som tar eksklusiv lås på tabeller med ekte data (`career_atoms`, `cv_document_blocks`), radantall og forventet varighet, og forslag til kjøretidspunkt.
-- Testskriptene som peker på gamle filnavn (`setup-application-package-local.mjs`, `run-application-package-local.mjs`, `application-package-fresh-schema.mjs`) oppdateres til nye navn.
+### 7. Tekster
+- Bokmål, uten «verifisert», «bekreftet» og «kvalitetssikret». «KI-forslag» på modellens tekst. Én setning per kort om hva lagring gjør. «Trygghet: lavere» byttes for anbefalinger med teksten fra instruksen.
 
-**Stopp:** ingen kjøring før Codex har kvittert. Databasen er felles for forhåndsvisning og karrierenmin.no. 0019 kan i tillegg be om din godkjenning i en dialog.
-
-## Steg 3 – Frontend, og fungerende innganger med bryteren av
-
-- **Bryteren av = dagens oppførsel.** `/cv-builder`, `/cover-letters`, `applications/new`, `applications/$id` og sidemenyen viser nøyaktig det de viser i dag når `APPLICATION_PACKAGE_ENABLED` ikke er på; den nye flyten vises bare når serveren melder at den er aktivert. Hver inngang kontrolleres i nettleser i begge tilstander før publisering. Kan en inngang ikke bevares slik, publiseres ikke den ruteendringen.
-- Eksisterende komponenter, `contract.ts`, `package.functions.ts` og `dialog-readiness.ts` gjenbrukes. Ingen nye API-er eller typer.
-- Kontroll og rettelser mot kravene: fem faser i fast rekkefølge; ett spørsmål om gangen; serverkvittert lagring og gjenåpning; én konkret neste handling; tre separate beslutninger (bekrefte fakta, velge formulering, godkjenne dokumentversjon) med respekt for senere fravalg; dokumentasjon som frivillig støtte; norsk grensesnitt og valgt dokumentspråk; nøytral bakgrunn for uavklarte forhold; PDF og bilde bare når serveren tilbyr dem.
-
-## Steg 4 – Produksjonsavhengigheter
-
-- **Renderer er nødvendig for hele forløpet**, også dokumentgodkjenning. Krav: driftet utenfor Lovable-hostingen (LibreOffice og pdfinfo kan ikke kjøre der), HTTPS-adresse som appserveren når, delt hemmelighet, og samme fontmiljø som malen forutsetter. Aksept: en faktisk render-test fra appserveren med et syntetisk dokument som gir riktig hash og sidetall. Uten bestått test aktiveres ikke funksjonen.
-- **Arbeider:** hemmelighet genereres her; base-URL er karrierenmin.no, aldri lokal adresse. Planlagt køkjøring som sikkerhetsnett (forslag hvert 5. minutt), direkte start fra brukerens handling som hovedvei. Opprettes ved aktivering.
-- `APPLICATION_PACKAGE_PREVIEW_MODE` settes ikke i produksjon.
-
-## Steg 5 – Test og aktivering
-
-Fire adskilte nivåer, rapportert hver for seg:
-1. **Vanlig testkjøring:** hele samlingen (687 i dag) pluss pakkens enhetstester, typesjekk og bygg. Ingen database, ingen modellkall.
-2. **Lokale integrasjonstester:** Codex' SQL-tester og nettlesertester kjøres bare i isolert testdatabase. De kjøres ikke mot produksjon, heller ikke med `ROLLBACK`.
-3. **Betalte modelltester:** egne, eksplisitte kjøringer av hele modellkontrakten per trinn. Jeg oppgir forventet kostnad og ber om klarsignal før hver kjøring. Ett lite kall regnes ikke som bevis.
-4. **Produksjon:** egne avgrensede kontroller skrevet for formålet, med nyopprettede syntetiske brukere, entydige ID-er, eieravgrensning i hver spørring og opprydding. Deretter kontrollert aktivering og røykprøve: innlogging, lagring og gjenåpning, faktabekreftelse og fravalg, språkvalg, låste avsnitt, CV-godkjenning, valgfritt brev, faktisk Word-nedlasting, mobil. Aldri Henriks fakta eller dokumenter.
-
-Full funksjonstest krever aktivert funksjon i et avgrenset testmiljø før produksjon. Prosjektet har én database for forhåndsvisning og produksjon, så det miljøet må enten være Codex' isolerte oppsett eller et eget testprosjekt; se åpent punkt 2.
-
-**Mandat:** produksjonsaktivering er allerede autorisert når de tekniske kontrollene er bestått; jeg ber ikke om nytt generelt samtykke. Jeg avklarer bare konkrete nye kostnader og manuelle handlinger.
+### 8. LinkedIn-importen
+- Importkortet viser «Bruk anbefalingene som kilde (N)» etter fullført import når det finnes mottatte, synlige anbefalinger med tekst. Dialogen lister navn og tittel, skjulte i egen liste som velges én for én. Ingenting sendes før brukeren trykker.
+- Hver valgt anbefaling blir et inntak av typen attest med tittelen «LinkedIn-anbefaling fra Navn», behandlet av den vanlige bakgrunnsarbeideren.
+- Inntaket lagrer LinkedIn-raden og forfatterens navn og tittel.
+- Duplikatvern som beskrevet over, også ved ny import av samme fil. Dagsgrensen på 40 inntak gjelder; overskytende meldes og kan sendes neste dag.
+- Meldingen i kildegjennomgangen og `docs/linkedin-import-contract-v1.md` oppdateres med den nye regelen.
 
 ## Rekkefølge
 
-```text
-1 kode inn + 1b installasjonsbevis  ->  integrasjonsdiff til Codex
-2 avstemming  ==STOPP: Codex kvitterer==>  kjør 0018-0021  ->  avgrensede produksjonskontroller
-3 frontend med bryter av = dagens oppførsel  ->  nivå 1 og 2
-==STOPP: renderer bestått, hemmeligheter, nivå 3, gjennomløp i testmiljø==>  aktivering + røykprøve
-```
+1. Migrasjonsfil `0026` med låsevern, pluss tester mot en isolert lokal database.
+2. Serverfunksjoner og skjermer.
+3. Verifikasjon punkt 1–3 og 6 lokalt; punkt 4 i preview på din konto, bare visning.
+4. Diff til Codex. Migrasjonen kjøres i produksjon etter 0025, av Prod, med mindre du ber meg kjøre den.
+5. Etter migrasjonen: tilbakelesing av signatur og rettigheter, deretter punkt 5 (knappen) og publisering når du sier fra.
 
-## Åpne punkter
-
-1. Hvem drifter rendereren, og på hvilken HTTPS-adresse?
-2. Hvilket avgrenset testmiljø brukes til full funksjonstest?
-3. Hva viser Git-panelet?
-4. Skal kodelageret være offentlig?
+Preview bruker samme database som den publiserte siden. Fram til migrasjonen er kjørt vil lagring fra de nye kortene feile i preview. Den publiserte siden berøres ikke før publisering.
 
 ## Tekniske detaljer
 
-- Import fra `codeload.github.com/…/tar.gz/32d1d700` til `/tmp`, kopiert etter PR-ens filliste; `.git` berøres ikke; `routeTree.gen.ts` lages av bygget.
-- Rene PR-endringer: `app-sidebar.tsx`, `cv-upload-flow.tsx`, `cv-uploader.tsx`, `ai-model/types.ts`, `career-facts/approved-facts.ts`, `career-facts.functions.ts`, fire rutefiler, `_shared/claude/client.ts`, `generate-cover-letter/index.ts` (edge-funksjonen deployes på nytt, og eksisterende brevflyt regresjonstestes).
-- Bryterlogikken leses fra eksisterende `package.functions.ts` (`enabled`); ingen ny bryter.
-- `/api/internal/application-package-worker` krever `x-worker-secret` og svarer 503 med bryteren av.
-- Tunge kommandoer kjøres én om gangen med maks to arbeidere.
+- Migrasjon `0026_career_material_recommendation_sources.sql`:
+  - `DROP FUNCTION` gammel signatur og `CREATE` ny i samme transaksjon; `REVOKE` fra `public`, `anon`, `authenticated`; `GRANT` til `service_role`.
+  - Omgjøring: `atom_kind 'evidens'`, `atom_type 'skill'`, `confidence 'inferred'`, `user_confirmed true`, `source_type 'career_material'`, `structured_data.basis 'tredjepartsutsagn'`, `evidence_atom_ids` fra validert liste eller tom.
+  - Talltokens som i `numberTokens` (`\d+(?:[.,]\d+)*` uten skilletegn) sammenlignes med `source_quote`.
+  - Nye statuser: `convert_not_allowed`, `evidence_not_found`, `parent_not_found`, `unsupported_number`.
+  - `career_material_intakes`: kanal `linkedin` i sjekken, nye kolonner `linkedin_staging_record_id uuid`, `author_name text`, `author_headline text` (uten fremmednøkkel, siden importrader kan ryddes). `documents.source_context` får `career_material_linkedin`.
+  - `career_material_create` får tilsvarende valgfrie parametre med standard `NULL`.
+  - Ingen eksisterende forslag endres.
+- `src/lib/career-material/career-material.functions.ts`: `approveSchema` og kallet utvides; nye parametre sendes som eksplisitt `null`. Tallkontroll med `numbersSupported` før kallet.
+- Rene hjelpefunksjoner (`normalizeForMatch`, `numberTokens`, `numbersSupported`) flyttes til en delt fil og reeksporteres fra `analysis.server.ts`, uten endret oppførsel, slik at skjermen kan markere utdrag.
+- Nye filer: `src/components/review/recommendation-group.tsx`, `src/lib/queries/recommendation-proposals.ts`, `src/lib/linkedin/recommendation-sources.functions.ts` (+ `.server.ts`), `src/components/linkedin/recommendation-source-dialog.tsx`.
+- Endres: `atom-review-page.tsx`, `atom-review-proposal-copy.ts`, `linkedin-import-card.tsx`, `engine.server.ts` (bare meldingsteksten), `store.server.ts`, de to merkelappfilene ved ja på 5b, `AGENTS.md` (regel om brukerlagret kompetanse fra attest).
+- Tester: enhetstester for gruppering, tallregel, utvalg og duplikatvern; SQL-tester for de tre lagringstilfellene, dobbeltkall, de tre avvisningene og bruker B mot bruker A; nettlesertest for de to gruppene.
+- Kontrolleres først i bygget: at `getApprovedCareerFacts` tar med en brukerlagret kompetanse uten støttende resultat.
+
+## Sluttrapport
+
+Punktvis mot nummereringen, med forventet og observert resultat, avvik og tolkninger, avsluttet med GO eller BLOCKED.
